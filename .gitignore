@@ -1,21 +1,29 @@
-# Secrets (never commit)
+# secrets (never commit)
 .env
 .env.*
 !.env.example
+**/.env
+**/.env.local
 web/.env.local
 graph/.env
 
-# Node / Next.js
+# node / next
 node_modules/
 .next/
 out/
+*.tsbuildinfo
+next-env.d.ts
 
-# Python
+# python
 __pycache__/
 *.pyc
 .venv/
 venv/
 
-# OS / editor
+# supabase cli
+supabase/.temp/
+supabase/.branches/
+
+# os / editor
 .DS_Store
 Thumbs.db

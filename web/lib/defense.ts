@@ -141,6 +141,7 @@ export async function handleChallengeFinished(challenge: Pick<Challenge, "kind" 
     const members = await getUsers(flag.member_ids);
     if (!members.some((m) => m.status === "flagged")) {
       await updateFlag(flag.id, { status: "cleared", resolved_at: new Date().toISOString() });
+      await runTrust(); // a verified community now seeds SybilRank (sybilrank.py: human evidence seeds)
     }
   }
 }
@@ -162,6 +163,7 @@ export async function resolveFlag(flagId: string, opts: { force?: boolean } = {}
   const resolved_at = new Date().toISOString();
   if (fakes.length === 0) {
     await updateFlag(flagId, { status: "cleared", resolved_at });
+    await runTrust(); // a verified community now seeds SybilRank (sybilrank.py: human evidence seeds)
     return { flagId, status: "cleared", removed: [] };
   }
   await updateFlag(flagId, { status: "confirmed_fake", resolved_at });
@@ -298,11 +300,17 @@ async function applyPenalties(received: Vouch[], removed: Set<string>, nameOf: M
   const { data: flagRows, error } = await sb().from("flags").select("*").overlaps("member_ids", [...removed]);
   if (error) throw error;
   const bridges = new Set<string>();
+  // Mostly real flags (a verified community, e.g. the village): the few who didn't re-verify are more
+  // likely unreachable than fake, so fellow members who vouched for them get no strike for it.
+  const realCommunities: Set<string>[] = [];
   for (const f of (flagRows ?? []) as Flag[]) {
     const members = await getUsers(f.member_ids);
     const fakeRatio = members.filter((m) => m.status === "removed").length / Math.max(1, members.length);
     if (fakeRatio >= BRIDGE_MIN_FAKE_RATIO) f.bridge_ids.forEach((b) => bridges.add(b));
+    else realCommunities.push(new Set(f.member_ids));
   }
+  const insideRealCommunity = (v: Vouch) => realCommunities.some((c) => c.has(v.voucher_id) && c.has(v.vouchee_id));
+  received = received.filter((v) => !insideRealCommunity(v));
 
   const byVoucher = groupBy(received, (v) => v.voucher_id);
   const vouchers = await getUsers([...byVoucher.keys()]);

@@ -9,6 +9,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { runGraphScript } from "../lib/graph-runner";
 import { flagAsAI, handleChallengeFinished, openFlag, removeUsers, resolveFlag, runTrust } from "../lib/defense";
 import { describeSteps } from "../lib/defense-report";
+import { trustExtras } from "../lib/activity";
 import { renderNotification, SAMPLE_PAYLOADS } from "../lib/notifications";
 import { computeRisk, voucherWeight } from "../lib/risk";
 import { VOUCHES_REQUIRED } from "../lib/constants";
@@ -86,6 +87,22 @@ async function main() {
   check("village flag confirmed_fake", vres.status === "confirmed_fake");
   check("village bridges NOT restricted (flag was mostly real)",
     (await users(truth.village_attach)).every((u) => u.can_vouch));
+  // the resolve re-ran SybilRank: the village is now a verified community and seeds its own trust
+  const villageNow = await users(passers);
+  const villageMin = Math.min(...villageNow.map((u) => u.trust_score));
+  check("village passers rise above the flag cutoff (0.45) on their own community's seeds",
+    villageMin >= 0.45, `lowest ${villageMin.toFixed(2)}`);
+  const villageExtras = await trustExtras(passers);
+  const villageRisk = villageNow.map((u) => computeRisk(u, villageExtras(u.id)));
+  check("village passers' trust rose out of the 4-24 range", villageRisk.every((r) => r.trust >= 45),
+    `trust ${Math.min(...villageRisk.map((r) => r.trust))}-${Math.max(...villageRisk.map((r) => r.trust))}`);
+  check("no strikes for vouching for a fellow villager who didn't re-verify (flag was mostly real)",
+    villageNow.every((u) => u.strikes === 0), villageNow.map((u) => u.strikes).join(","));
+  const villageMembers = villageRisk.filter((_, i) => villageNow[i].status === "member");
+  check("village passers who are still members are no longer high risk",
+    villageMembers.length > 0 && villageMembers.every((r) => r.riskBand !== "high"),
+    `${villageMembers.length} members, risk ${villageMembers.map((r) => r.risk).join(",")}; `
+    + `${villageNow.length - villageMembers.length} dropped to pending (lost a vouch from a removed neighbour)`);
 
   console.log("\n3. Resolving the AI ring flag");
   const rres = await resolveFlag(ringFlag.id, { force: true });

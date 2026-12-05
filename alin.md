@@ -118,6 +118,7 @@ For each removed user, look at who vouched for them (vouchers **outside** the re
 - `strikes += 1`, `trust_penalty += 0.2` (tune), insert a `trust_events` row, and `notify(voucher, "vouchee_removed", { voucheeName, trustDelta })`.
 - **Bridge users** (in `flags.bridge_ids`): `can_vouch = false` right away, `notify(voucher, "vouching_restricted", { reason: "You vouched for accounts that turned out to be fake." })`. They stay human members: they just can't let anyone else in.
 - **2+ strikes** (any user): `can_vouch = false`, `notify("vouching_restricted", { reason: "Several people you vouched for were removed." })`.
+- **Mostly real flags** (fewer than half removed, e.g. the village): fellow members who vouched for someone who didn't re-verify get no strike. Those people are more likely unreachable than fake.
 - **Roots:** never removed or demoted. If **2+ people they added directly** were removed → `can_add_directly = false`, `notify(root, "direct_add_revoked")`.
 - Don't send the same restriction notification twice.
 

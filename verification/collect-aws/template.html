@@ -56,6 +56,18 @@ ul.plain{list-style:none;padding:0;margin:0}
 .tag.you{color:var(--red)}
 .tag.bad{color:var(--red)}
 .why{font-size:14px;color:var(--mut);margin-top:4px;max-width:52ch}
+/* AI attack: the AI's answers next to the human's, matches highlighted */
+.attack{border:2px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:14px}
+.attack.failed{border-color:var(--green)}.attack.passed{border-color:var(--red)}
+.cmp{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:8px 6px;border-top:1px solid var(--line)}
+.cmp th{font-weight:500;color:var(--mut);font-size:13px}
+.cmp .q{max-width:26ch}
+.cmp .ans span{display:inline-block;margin:0 4px 4px 0;padding:1px 8px;border-radius:999px;border:1.5px solid var(--line)}
+.cmp .ans span.rare{border-color:var(--green);background:color-mix(in srgb,var(--green) 18%,transparent);font-weight:700}
+.cmp .ans span.common{border-color:var(--yellow);background:color-mix(in srgb,var(--yellow) 18%,transparent)}
+.cmp .v{white-space:nowrap;font-weight:700}
+.verdict{font-size:22px;font-weight:700;margin:4px 0}
 .alarm{background:var(--red);color:var(--on);border-radius:14px;padding:18px 20px;margin:0 0 24px}
 .alarm h2{margin:0 0 6px}
 .alarm p{margin:0 0 10px}
@@ -393,11 +405,57 @@ function adminView() {
   const topBar = switchBar(null, a.everyone);
   return `${topBar}<h1>Collected answers</h1>
   <div class="stats"><div><b>${a.people.length}</b><span>people</span></div><div><b>${a.pairs.length}</b><span>pairs started</span></div><div><b>${done}</b><span>passed</span></div><div><b>${declined}</b><span>declined</span></div></div>
+  ${attackView(a)}
   ${defenseView(a)}
   <section class="panel"><h2>Pairs</h2><p>Each pair is checked by the AI as soon as both have answered. Export gives the passed pairs with their answers, the AI's guesses and the check.</p>
   <div class="row" style="margin-top:0"><button id="exportBtn" ${a.export.length ? "" : "disabled"}>Show export</button><button class="alt" id="copyBtn" ${S.exportText ? "" : "disabled"}>Copy</button><button class="alt" id="adminRefresh">Refresh</button></div>
   ${S.exportText ? `<textarea id="exportBox" readonly aria-label="Exported answers">${esc(S.exportText)}</textarea>` : ""}${errLine()}
   <ul class="plain" style="margin-top:16px">${a.pairs.map((p) => `<li class="item"><div><div class="who">${esc(p.newcomer)} ← ${esc(p.member)}</div><div class="meta">${esc(p.member)} is ${esc(p.newcomer)}'s ${esc(relWord(p.relation))}, ${esc(p.newcomer)} is ${esc(p.member)}'s ${esc(relWord(p.inverse))} · ${esc(String(p.at).slice(0, 10))}</div></div>${adminStatus(p)}</li>`).join("") || `<li class="item meta">No pairs yet.</li>`}</ul></section>`;
+}
+
+// ---- AI attack demo ----
+// Claude pretends to be a real person who knows a member, answers the 5 questions with only public
+// info, then the member answers for real. The comparison shows why the AI fails: it only matches
+// guessable answers (yellow, worth 1), almost never the private details (green, worth 3).
+function attackView(a) {
+  const net = a.everyone.filter((p) => p.status !== "removed" && p.status !== "joining").sort((x, y) => x.name.localeCompare(y.name));
+  const form = `<form id="attackForm" style="margin-top:8px">
+    <div class="row" style="margin:0;gap:12px;align-items:flex-end;flex-wrap:wrap">
+      <div style="flex:1;min-width:150px"><label for="atkName">The AI pretends to be</label><input type="text" id="atkName" value="Andrei" maxlength="40" required></div>
+      <div style="flex:1;min-width:150px"><label for="atkTarget">and asks</label><select id="atkTarget">${net.map((p) => `<option value="${esc(p.id)}" ${p.id === (S.atkTarget || "bianca") ? "selected" : ""}>${esc(p.name)} (${esc(p.id)})</option>`).join("")}</select></div>
+      <div style="flex:1;min-width:150px"><label for="atkRel">saying they are…</label><select id="atkRel">${relOpts.replace('value="friend"', 'value="friend" selected')}</select></div></div>
+    <label for="atkKnown">What the AI found online about them (optional)</label>
+    <input type="text" id="atkKnown" maxlength="400" placeholder="e.g. 22, student in Bucharest, likes football and hiking, posts about Cluj">
+    <div class="row"><button class="red" ${S.busy || !a.aiReady ? "disabled" : ""}>Let the AI try to join</button>${a.aiReady ? `<span class="meta">Claude answers in about 10 s.</span>` : `<span class="err">No Claude key: the AI can't play the attacker.</span>`}</div></form>`;
+  const rows = (t) => t.questions.map((q, i) => {
+    const r = t.results?.find((x) => x.questionId === q.id) ?? t.results?.[i];
+    // Same as verification/src/normalize.ts, so the highlighted chips match what the check compared.
+    const norm = (x) => String(x || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+    const mark = (side) => new Map((r?.matches || []).map((m) => [norm(side === "a" ? m.a : m.b), m.rarity]));
+    const ma = mark("a"), mb = mark("b");
+    const chips = (list, m) => (list?.[i] || []).filter((x) => x).map((x) => `<span class="${m.get(norm(x)) || ""}">${esc(x)}</span>`).join("") || `<span class="meta">(blank)</span>`;
+    const pts = (r?.matches || []).reduce((n, m) => n + (m.weight || 0), 0);
+    return `<tr><td class="q">${esc(q.text)}</td><td class="ans">${chips(t.aiAnswers, ma)}</td><td class="ans">${t.humanAnswers ? chips(t.humanAnswers, mb) : ""}</td>
+      <td class="v">${r ? `${r.verdict === "human" ? "match" : r.verdict === "suspicious" ? "copied" : "no match"} · ${pts}` : ""}</td></tr>`;
+  }).join("");
+  const card = (t) => {
+    const done = t.scoring === "done", failed = done && t.outcome !== "passed";
+    const head = `<div class="row" style="margin:0;justify-content:space-between;align-items:center">
+      <div><b>${esc(t.attackerName)}</b> <span class="tag bad">AI</span> asked <b>${esc(t.targetName)}</b> to vouch, saying "${esc(t.targetName)} is my ${esc(relWord(t.relation))}"
+      ${t.known ? `<div class="meta">Knew from online: ${esc(t.known)}</div>` : ""}</div>
+      ${!t.memberDone && !t.declined ? `<button class="red" data-switch="${esc(t.target)}">Become ${esc(t.targetName)} and answer</button>` : ""}</div>`;
+    if (t.declined) return `<div class="attack failed">${head}<p class="verdict">Blocked: ${esc(t.targetName)} said they don't know them.</p></div>`;
+    if (!t.memberDone) return `<div class="attack">${head}<p class="meta" style="margin-top:8px">The AI has answered. Its answers stay hidden until ${esc(t.targetName)} answers, so nobody can copy them.</p></div>`;
+    if (!done) return `<div class="attack">${head}<p class="meta" style="margin-top:8px">${t.scoring === "checking" ? "Checking the answers…" : t.scoring === "error" ? "The check failed. Use Run check in the pairs list." : "Waiting for the check…"}</p></div>`;
+    return `<div class="attack ${failed ? "failed" : "passed"}">${head}
+      <p class="verdict" style="color:${failed ? "var(--green)" : "var(--red)"}">${failed ? (t.outcome === "suspicious" ? "Caught: answers look copied" : "The AI failed. It can't get in.") : "The AI passed"} · score ${esc(t.score)} (needs 8)</p>
+      <ul class="why" style="margin:4px 0 0;padding-left:18px;max-width:none">${(t.reasons || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+      <div style="overflow-x:auto"><table class="cmp"><thead><tr><th>Question</th><th>${esc(t.attackerName)} (AI)</th><th>${esc(t.targetName)} (human)</th><th>Result · points</th></tr></thead><tbody>${rows(t)}</tbody></table></div>
+      <div class="legend" style="margin-top:8px"><span><b class="k" style="background:var(--green)"></b>match on a private detail (3 points)</span><span><b class="k" style="background:var(--yellow)"></b>match on a guessable answer (1 point)</span></div></div>`;
+  };
+  return `<section class="panel" style="margin-bottom:24px"><h2>Let an AI try to join</h2>
+    <p class="meta" style="margin:6px 0 0">The AI pretends to be a real person who knows someone in the network, using only names, the relation and what's online. Then that person answers the same 5 questions for real.</p>
+    ${form}${(a.attacks || []).map(card).join("")}</section>`;
 }
 
 // ---- live network map ----
@@ -737,6 +795,11 @@ app.addEventListener("submit", (ev) => {
       creds = c; session.set(c); accounts.remember(c, S.me.name); S.open = true; S.adminKey = key;
       S.admin = await call("admin", { adminKey: key });
     });
+  }
+  if (f === "attackForm") {
+    const data = { adminKey: S.adminKey, name: val("atkName"), target: val("atkTarget"), relation: val("atkRel"), known: val("atkKnown") };
+    S.atkTarget = data.target;
+    return busy(async () => { S.admin = await call("aiAttack", data); });
   }
   if (f === "adminForm") {
     const key = val("akey");

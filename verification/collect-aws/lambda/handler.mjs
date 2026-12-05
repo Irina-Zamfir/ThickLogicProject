@@ -65,7 +65,9 @@ export function pickQuestions(bank, relation, names, kind = "join") {
 // (verification.mjs scorePair with Claude). Called once both people have answered. Without one,
 // pairs wait in "unavailable" until the admin re-checks them.
 // reverifyHours: how long a flagged person has to re-verify (Alin: 48 h; the admin can resolve sooner).
-export function createApi({ store, bank, adminKey, requirePin = false, scorer = null, reverifyHours = 48, now = () => new Date() }) {
+// impostor: async ({questions, relation, names, known}) => {answers, seconds} (verification.mjs
+// impostorAnswers with Claude). Powers the admin's "Let an AI try to join" demo.
+export function createApi({ store, bank, adminKey, requirePin = false, scorer = null, impostor = null, reverifyHours = 48, now = () => new Date() }) {
   const iso = () => now().toISOString();
   const requireAdmin = (key) => {
     if (!adminKey || !key || !sameSecret(key, adminKey)) throw new ApiError(403, "not_admin", "Wrong admin key.");
@@ -585,6 +587,40 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
       return actions.admin({ adminKey: key, mock });
     },
 
+    // Demo of an attack: an AI pretends to be a real person (name) who knows a member (target).
+    // It answers its 5 questions now, with only the names, the relation and some public info.
+    // Then the member answers for real, as in any pair, and the normal check decides.
+    async aiAttack({ adminKey: key, name, target, relation, known }) {
+      requireAdmin(key);
+      if (!impostor) throw new ApiError(503, "no_ai", "The AI isn't set up (no Claude key), so it can't play the attacker.");
+      const s = await snapshot();
+      if (!s.rootId) throw bad("closed", "Start the network first.");
+      if (!RELATIONS.includes(relation)) throw bad("bad_relation", "Pick a relationship from the list.");
+      const m = nameId(target);
+      if (!s.people[m] || !s.inNetwork(m)) throw bad("no_voucher", `No one in the network has the ID "${m}".`);
+      const n = cleanName(name) || "Alex";
+      let id = nameId(n), k = 2;
+      while (s.people[id]) id = `${nameId(n)}-${k++}`;
+      const me = { pk: "person#" + id, id, name: n, consentAt: iso(), ai: true, aiKnown: String(known ?? "").slice(0, 400) };
+      await store.put(me, { unique: true });
+      s.people[id] = me;
+      const pid = await newPair(s, me, m, relation);
+      const pair = await store.get("pair#" + pid);
+      let r;
+      try {
+        r = await impostor({ questions: pair.questions, relation, names: { newcomer: n, member: s.people[m].name }, known: me.aiKnown });
+      } catch (e) {
+        await store.delete(pair.pk); await store.delete(me.pk);
+        throw new ApiError(502, "ai_failed", `The AI didn't answer: ${e?.message ?? e}. Try again.`);
+      }
+      await store.put({ pk: `answer#${pid}#${id}`, pid, id, role: "newcomer", ai: true,
+        answers: r.answers.map((a) => a.map((x) => String(x).trim().slice(0, MAX_ANSWER))),
+        seconds: pair.questions.map(() => Math.min(MAX_SECONDS, Math.round(r.seconds * 10 / pair.questions.length) / 10)), at: iso() });
+      await store.setFields(pair.pk, { newcomerDone: true, attack: true });
+      await store.bump("config#version");
+      return { ...(await actions.admin({ adminKey: key })), attackPid: pid, attacker: id, target: m };
+    },
+
     async admin({ adminKey: key, mock }) {
       requireAdmin(key);
       mock = mock === true;
@@ -616,7 +652,15 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
         source: f.source, avgTrust: f.avgTrust ?? null, status: f.status, deadline: f.deadline, report: f.report ?? null,
         passed: f.memberIds.filter((m) => s.people[m] && !s.flagged(m) && s.people[m].status !== "removed") }));
       const sampleLoaded = (await store.scan("person#")).some((p) => p.sample);
-      return { ...publicView(s), pairs, export: exportRows, everyone, flags, mock, sampleLoaded };
+      // AI attacks, with both sides' answers and the check's matches, to show why they failed.
+      const attacks = s.pairs.filter((p) => p.attack).sort((a, b) => (a.at < b.at ? 1 : -1)).map((p) => {
+        const a = answers[`answer#${p.pid}#${p.newcomer}`], b = answers[`answer#${p.pid}#${p.member}`];
+        return { pid: p.pid, attacker: p.newcomer, attackerName: name(p.newcomer), target: p.member, targetName: name(p.member),
+          relation: p.relation, known: s.people[p.newcomer]?.aiKnown ?? "", at: p.at, memberDone: p.memberDone, declined: !!p.declined,
+          questions: p.questions, aiAnswers: a?.answers ?? null, humanAnswers: b?.answers ?? null, aiGuesses: p.aiGuesses ?? null,
+          ...checkView(p), results: p.results ?? null };
+      });
+      return { ...publicView(s), pairs, export: exportRows, everyone, flags, mock, sampleLoaded, attacks, aiReady: !!impostor };
     },
   };
 

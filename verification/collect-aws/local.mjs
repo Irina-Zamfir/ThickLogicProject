@@ -61,12 +61,13 @@ if (!existsSync(KEY_FILE)) writeFileSync(KEY_FILE, randomBytes(12).toString("bas
 const adminKey = readFileSync(KEY_FILE, "utf8").trim();
 // The Claude key comes from the project's .env (like npm run test:live). Its value is never printed.
 try { process.loadEnvFile(new URL("../../.env", import.meta.url)); } catch {}
-let scorer = null, scoringNote = "off (no Claude key found in .env)";
+let scorer = null, impostor = null, scoringNote = "off (no Claude key found in .env)";
 try {
-  const { createClaudeLLM, readClaudeKey, scorePair } = await import("./lambda/verification.mjs");
-  if (readClaudeKey()) { const llm = createClaudeLLM(); scorer = (input) => scorePair(input, llm); scoringNote = `on (${llm.model}, 2 calls per pair once both answered)`; }
+  const { createClaudeLLM, readClaudeKey, scorePair, impostorAnswers } = await import("./lambda/verification.mjs");
+  if (readClaudeKey()) { const llm = createClaudeLLM(); scorer = (input) => scorePair(input, llm);
+    if (impostorAnswers) impostor = (input) => impostorAnswers(input, llm); scoringNote = `on (${llm.model}, 2 calls per pair once both answered)`; }
 } catch { scoringNote = "off (run: python collect-aws/build.py, to bundle the scorer)"; }
-const api = createApi({ store, bank, adminKey, scorer }); // no PIN locally
+const api = createApi({ store, bank, adminKey, scorer, impostor }); // no PIN locally
 
 createServer(async (req, res) => {
   const send = (status, type, body) => { res.writeHead(status, { "content-type": type }); res.end(body); };

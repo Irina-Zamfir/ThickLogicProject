@@ -3,7 +3,7 @@
 // DEMO LOGIN: until Irina's login exists, the consent page says who you are by public ID.
 // Disabled in production.
 import { getApp, issueCode, parseScopes, redirectAllowed } from "@/lib/gateway";
-import { getUserByPublicId } from "@/lib/db-shim";
+import { getUserByPublicId } from "@/lib/db";
 import { errorResponse } from "@/lib/admin";
 
 export async function POST(req: Request) {
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
     const { appId, redirectUri, state, publicId, scopes } = await req.json();
     const app = getApp(appId);
     if (!app || !redirectAllowed(app, redirectUri)) return Response.json({ error: "Unknown app or return address." }, { status: 400 });
-    const user = typeof publicId === "string" ? await getUserByPublicId(publicId.trim().toUpperCase()) : null;
+    const user = typeof publicId === "string" ? await getUserByPublicId(publicId) : null;
     if (!user) return Response.json({ error: "No account with that ID." }, { status: 404 });
 
     const url = new URL(redirectUri);

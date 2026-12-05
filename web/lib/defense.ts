@@ -4,7 +4,7 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase";
 import { REVERIFY_DEADLINE_HOURS, VOUCHES_REQUIRED } from "./constants";
-import { getUser, getUsers, recountVouches, revokeVouches, updateUser } from "./db-shim";
+import { getUser, revokeVouches, updateUser } from "./db";
 import { displayName, notify, notifyMany } from "./notifications";
 import { runGraphScript } from "./graph-runner";
 import { GATEWAY_APP_ID, reportActivity } from "./activity";
@@ -23,6 +23,18 @@ const RESTRICTED_PREFIX = "restricted: ";
 
 function sb() {
   return supabaseAdmin();
+}
+
+/** Bulk read of users by id. Not in db.ts (Irina's list, #14); move it there if she adds it. */
+export async function getUsers(ids: string[]): Promise<User[]> {
+  if (ids.length === 0) return [];
+  const out: User[] = [];
+  for (let i = 0; i < ids.length; i += 200) { // keep the request URL short
+    const { data, error } = await sb().from("users").select("*").in("id", ids.slice(i, i + 200));
+    if (error) throw error;
+    out.push(...(data as User[]));
+  }
+  return out;
 }
 
 async function getFlag(flagId: string): Promise<Flag> {
@@ -195,10 +207,11 @@ export async function removeUsers(userIds: string[], reason: string, opts: { rer
   // 3. tell them
   await notifyMany([...removed], "account_removed", { reason });
 
-  // 4. cascade: people who had a vouch from a removed account
+  // 4. cascade: people who had a vouch from a removed account. db.revokeVouches already recounted
+  //    them (dropping them to pending below VOUCHES_REQUIRED); read the new count for the message.
   const lostBy = groupBy(given.filter((v) => !removed.has(v.vouchee_id)), (v) => v.vouchee_id);
   for (const [userId, lost] of lostBy) {
-    const vouchCount = await recountVouches(userId); // drops them to pending below VOUCHES_REQUIRED
+    const vouchCount = (await getUser(userId))?.vouch_count ?? 0;
     for (const v of lost) {
       await notify(userId, "vouch_revoked", {
         voucherName: nameOf.get(v.voucher_id) ?? "Someone", vouchCount, required: VOUCHES_REQUIRED,

@@ -1,8 +1,7 @@
 // GET /api/admin/flags[?all=1]: active flags with member and bridge names and the deadline.
 // Also resolves any flag whose deadline has passed (lazy check, no scheduler).
 import { errorResponse, requireAdmin } from "@/lib/admin";
-import { resolveExpiredFlags } from "@/lib/defense";
-import { getUsers } from "@/lib/db-shim";
+import { getUsers, resolveExpiredFlags } from "@/lib/defense";
 import { displayName } from "@/lib/notifications";
 import { supabaseAdmin } from "@/lib/supabase";
 import type { Flag } from "@/lib/types";

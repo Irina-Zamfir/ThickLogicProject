@@ -1,0 +1,21 @@
+# secrets
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.local
+
+# node / next
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# python
+__pycache__/
+.venv/
+
+# supabase cli
+supabase/.temp/
+supabase/.branches/

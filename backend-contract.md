@@ -46,6 +46,7 @@ export type RelationType = typeof RELATION_TYPES[number];
 |---|---|---|
 | id | uuid pk | |
 | public_id | text unique | short shareable ID, e.g. `ANA-4821` |
+| auth_user_id | uuid unique, nullable | Supabase Auth user, linked on login |
 | name | text | |
 | community | text | default `romanian` |
 | is_root | bool | verified in real life by us |
@@ -63,7 +64,7 @@ export type RelationType = typeof RELATION_TYPES[number];
 
 **join_requests**: id, kind enum `join` `reverify`, newcomer_id, member_id, relation_type, status enum `pending` `accepted` `declined` `expired` `completed`, created_at, expires_at.
 
-**challenges**: id, join_request_id, kind (`join`/`reverify`), user_a (newcomer), user_b (member), relation_type, questions jsonb, ai_guesses jsonb, status enum `waiting` `running` `scoring` `passed` `failed` `suspicious`, started_at, score float, result jsonb, created_at.
+**challenges**: id, join_request_id, kind (`join`/`reverify`), user_a (newcomer), user_b (member), relation_type, questions jsonb, ai_guesses jsonb, status enum `waiting` `running` `scoring` `passed` `failed` `suspicious`, user_a_ready_at, user_b_ready_at, started_at, score float, result jsonb, created_at.
 
 **answers**: id, challenge_id, user_id, question_id, answers text[3], submitted_at. **Deleted after scoring** (privacy).
 

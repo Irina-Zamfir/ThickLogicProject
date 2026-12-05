@@ -7,8 +7,43 @@ node twin/server.mjs         # the page: http://localhost:8790
 node twin/sim.mjs 50         # every scenario on 50 random worlds
 node twin/sim.mjs 50 k=15    # override any number in core/score.mjs or core/sim.mjs
 node --test twin/test.mjs    # the tests
+node twin/check.mjs          # live checks with AI models (below)
 ```
-No dependencies, Node 20+. Answers are modelled with probabilities; no AI is called yet.
+No dependencies, Node 22+ (Node 20.12+ for `twin/.env`). The simulation models answers with probabilities. The live checks let AI models play the people, the twins and the judge.
+
+## Live checks: AI plays the people
+One bond check, for real: two made-up people (`live/personas.json`) answer 5 questions from the Memory Pairs question bank. Each person's twin guesses their answers from their phone data only. A judge model then decides which answers match. That is 5 AI calls per check.
+
+Each role only gets what it would really have:
+
+| who | what the model sees |
+|---|---|
+| a real person | their own memories of the relationship |
+| an AI on their phone | the person's phone data, not their memories |
+| a stranger | their own life and the partner's public posts |
+| a farm phone | the operator's shared script |
+| the twin | the person's phone data |
+
+The scenarios are friends, family and coworkers, which should pass, and agent, strangers and farm, which should fail.
+
+```bash
+node twin/check.mjs                  # scenarios, and which AI answers each role
+node twin/check.mjs friends          # one check, question by question
+node twin/check.mjs agent --times 3
+node twin/check.mjs measure 3        # every scenario 3 times: measures a, b, c, d
+```
+`measure` prints the rates it saw and a command to rerun the simulation with them (`node twin/sim.mjs 50 a=.. b=.. c=.. d=..`). The page has a **Live check** panel too, served by `node twin/server.mjs`. Every check is saved in `twin/runs/`, which is git-ignored.
+
+**Setup.** Copy `twin/.env.example` to `twin/.env`, which is git-ignored. Without that file, everything runs on `mock`, which only tests the plumbing.
+- **Ollama** (free, runs on this computer, no limits): install it from ollama.com, run `ollama pull gemma4:e4b`, then set `TWIN_PROVIDER=ollama`. It is slow without a good GPU.
+- **Groq** (free key at console.groq.com, about 1,000 requests a day per model): set `TWIN_PROVIDER=groq` and `GROQ_API_KEY=...`. The default model is `openai/gpt-oss-120b`. One `measure 3` makes 90 calls.
+- **OpenRouter** (`:free` models, 50 requests a day): set `TWIN_PROVIDER=openrouter`, `OPENROUTER_API_KEY` and `TWIN_MODEL`.
+- **Mixing:** you can choose a provider per role with `TWIN_PLAYER_*`, `TWIN_TWIN_*` and `TWIN_JUDGE_*`. A good mix is a small local model for the people and twins, with a strong judge on Groq.
+
+Things to keep in mind:
+- The players are simulations of people. A model playing someone who has memories is not proof of what real people remember.
+- The useful result is the gap between groups: a above c, and d above b. The exact numbers are less useful.
+- If the twin model is stronger than the player model, the twin predicts too much. Use the same model for both, or a weaker twin.
 
 ## Files
 | file | what it does |
@@ -18,7 +53,9 @@ No dependencies, Node 20+. Answers are modelled with probabilities; no AI is cal
 | `core/world.mjs` | a test world: 4 towns, a hamlet with one link out, a 30-account farm, an accomplice, tricked people, a griefer, an AI answering for a real person |
 | `core/sim.mjs` | runs the world week by week: random-time checks, app reports, a batch evaluation each week |
 | `sim.mjs` | the scenarios, printed as a summary |
-| `page.html`, `server.mjs` | the page: network over time, a person's checks, proven share per group |
+| `page.html`, `server.mjs` | the page: network over time, a person's checks, proven share per group, a live check |
+| `live/` | live checks: `personas.json` (people, memories, phone data), `prompts.mjs` (questions, prompts, mock answers), `llm.mjs` (one client for Ollama, Groq and OpenRouter), `config.mjs` (`twin/.env`), `check.mjs` (one check, and `measure`) |
+| `check.mjs` | the live-check command line |
 
 ## The formula
 Per question, judging H1: m = H1 matched H2, p = H1 matched their own twin T1. It's one likelihood ratio (human vs AI), split into two halves:

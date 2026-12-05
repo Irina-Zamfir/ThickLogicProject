@@ -1,0 +1,70 @@
+// One small client for Ollama, Groq and OpenRouter: all three speak the OpenAI chat format.
+// Asks for JSON, pulls the JSON out of the reply, checks it, and retries once if it doesn't parse.
+// The "mock" provider calls the given mock function instead, so tests need no AI and no network.
+import { roleConfig } from "./config.mjs";
+
+export class LlmError extends Error {
+  constructor(message, { status, retryAfter } = {}) { super(message); this.status = status; this.retryAfter = retryAfter; }
+}
+
+/** The first {...} block in a reply (models sometimes wrap JSON in prose or ``` fences). */
+export function extractJson(text) {
+  const s = String(text ?? "");
+  const start = s.indexOf("{"), end = s.lastIndexOf("}");
+  if (start < 0 || end <= start) throw new Error("no JSON object in the reply");
+  return JSON.parse(s.slice(start, end + 1));
+}
+
+/**
+ * Ask one role for JSON.
+ *   role: "player" | "twin" | "judge"
+ *   system, prompt: the messages
+ *   validate(data): returns the cleaned data, or throws if it's wrong
+ *   mock(): what the mock provider answers
+ */
+export async function chatJSON({ role, system, prompt, validate, mock, temperature = 0.7, timeoutMs = 90_000, env }) {
+  const cfg = roleConfig(role, env);
+  const started = Date.now();
+  if (cfg.provider === "mock") return { data: validate(await mock()), ms: Date.now() - started, model: "mock" };
+  if (cfg.problem) throw new LlmError(cfg.problem);
+
+  const messages = [{ role: "system", content: system }, { role: "user", content: prompt }];
+  let lastError;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const content = await post(cfg, messages, temperature, timeoutMs);
+    try {
+      return { data: validate(extractJson(content)), ms: Date.now() - started, model: cfg.model };
+    } catch (e) {
+      lastError = e;
+      messages.push({ role: "assistant", content }, { role: "user", content: `That reply couldn't be used (${e.message}). Reply again with the JSON object only, exactly in the requested shape.` });
+    }
+  }
+  throw new LlmError(`${role}: ${cfg.provider} gave an unusable reply twice (${lastError.message})`);
+}
+
+async function post(cfg, messages, temperature, timeoutMs) {
+  const headers = { "content-type": "application/json" };
+  if (cfg.key) headers.authorization = `Bearer ${cfg.key}`;
+  if (cfg.provider === "openrouter") headers["x-title"] = "Twin check (local test)";
+  let res;
+  try {
+    res = await fetch(`${cfg.base}/chat/completions`, {
+      method: "POST", headers, signal: AbortSignal.timeout(timeoutMs),
+      body: JSON.stringify({ model: cfg.model, messages, temperature, response_format: { type: "json_object" } }),
+    });
+  } catch (e) {
+    const hint = cfg.provider === "ollama" ? " Is Ollama running (ollama serve) and the model pulled?" : "";
+    throw new LlmError(`${cfg.provider}: couldn't reach ${cfg.base} (${e.name === "TimeoutError" ? "timed out" : e.message}).${hint}`);
+  }
+  if (!res.ok) {
+    let detail = "";
+    try { detail = (await res.json())?.error?.message ?? ""; } catch {}
+    const retryAfter = res.headers.get("retry-after");
+    const what = res.status === 429 ? "rate limit reached" : res.status === 401 ? "the key was refused" : res.status === 404 ? `model "${cfg.model}" not found` : `HTTP ${res.status}`;
+    throw new LlmError(`${cfg.provider}: ${what}${detail ? ` (${detail.slice(0, 200)})` : ""}${retryAfter ? `, retry after ${retryAfter}s` : ""}`, { status: res.status, retryAfter });
+  }
+  const body = await res.json();
+  const content = body?.choices?.[0]?.message?.content;
+  if (!content) throw new LlmError(`${cfg.provider}: empty reply`);
+  return content;
+}

@@ -3,6 +3,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULTS, caseOf, checkPoints, partnerEvidence, threshold, twinTest, verdict, weights } from "./core/score.mjs";
 import { SCENARIOS, runScenario } from "./sim.mjs";
+import { createServer } from "node:http";
+import { SCENARIOS as LIVE, measure, runCheck } from "./live/check.mjs";
+import { chatJSON, extractJson } from "./live/llm.mjs";
+import { cleanAnswers, cleanJudgement } from "./live/prompts.mjs";
+import { publicConfig } from "./live/config.mjs";
 
 const wts = weights(DEFAULTS), tau = threshold(DEFAULTS);
 const scenario = (name) => SCENARIOS.find((s) => s.name === name);
@@ -58,4 +63,66 @@ test("two-phone farm: proving each other is worth nothing", () => {
 test("one accomplice can only cover a limited part of a farm (budget k, scaled by their score)", () => {
   const { summary: s } = runScenario(scenario("hidden farm"), SEEDS);
   assert.ok(s.farmFinal <= DEFAULTS.k / 30, `farm proven ${s.farmFinal}`);
+});
+
+// ---- live checks (twin/live): no AI and no network, only the plumbing ----------------------------------
+const MOCK = { TWIN_PROVIDER: "mock" };
+
+test("live: a check on mock gives 5 questions, 3 answers each, and points", async () => {
+  for (const sc of LIVE) {
+    const r = await runCheck(sc.id, { env: MOCK, save: false, seed: 3 });
+    assert.equal(r.questions.length, 5);
+    for (const k of ["answersA", "answersB", "twinA", "twinB"]) {
+      assert.equal(r[k].length, 5, k);
+      assert.ok(r[k].every((a) => a.length === 3), k);
+    }
+    assert.equal(r.rows.length, 5);
+    assert.ok(Number.isFinite(r.pointsA.partner) && Number.isFinite(r.pointsB.twin));
+    assert.ok(r.questions.every((q) => !q.text.includes("[")), "placeholders filled");
+  }
+});
+
+test("live: measure on mock estimates all four numbers", async () => {
+  const res = await measure(1, { env: MOCK, save: false });
+  assert.equal(res.errors.length, 0);
+  assert.ok(Object.values(res.estimates).every((v) => v >= 0.05 && v <= 0.95));
+  assert.match(res.simCommand, /^node twin\/sim\.mjs 50 a=/);
+});
+
+test("live: replies are cleaned and checked", () => {
+  assert.deepEqual(extractJson('Sure!\n```json\n{"x": 1}\n```'), { x: 1 });
+  assert.throws(() => extractJson("no json here"));
+  assert.deepEqual(cleanAnswers("answers", 2)({ answers: [["a", " b ", "c", "d"], "solo"] }), [["a", "b", "c"], ["solo", "", ""]]);
+  assert.throws(() => cleanAnswers("answers", 3)({ answers: [["a"]] }));
+  assert.deepEqual(cleanJudgement(1)({ items: [{ m: "true", pA: 0, pB: "yes" }] }), [{ m: true, pA: false, pB: true }]);
+});
+
+test("live: talks the OpenAI chat format and retries once on an unusable reply", async () => {
+  const calls = [];
+  const server = createServer(async (req, res) => {
+    let body = ""; for await (const c of req) body += c;
+    calls.push({ url: req.url, body: JSON.parse(body) });
+    const content = calls.length === 1 ? "sorry, I can't" : '{"answers": [["x","y","z"]]}';
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ choices: [{ message: { content } }] }));
+  });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  try {
+    const env = { TWIN_PROVIDER: "ollama", TWIN_MODEL: "test-model", OLLAMA_URL: `http://127.0.0.1:${server.address().port}` };
+    const r = await chatJSON({ role: "player", system: "s", prompt: "p", validate: cleanAnswers("answers", 1), env });
+    assert.deepEqual(r.data, [["x", "y", "z"]]);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].url, "/v1/chat/completions");
+    assert.equal(calls[0].body.model, "test-model");
+    assert.deepEqual(calls[0].body.response_format, { type: "json_object" });
+    assert.equal(calls[1].body.messages.length, 4, "the retry explains what was wrong");
+  } finally {
+    server.close();
+  }
+});
+
+test("live: a missing key is reported before any call", async () => {
+  await assert.rejects(chatJSON({ role: "judge", system: "", prompt: "", validate: (x) => x, env: { TWIN_PROVIDER: "groq" } }), /GROQ_API_KEY/);
+  assert.equal(publicConfig({ TWIN_PROVIDER: "groq", GROQ_API_KEY: "secret" }).judge.hasKey, true);
+  assert.ok(!JSON.stringify(publicConfig({ TWIN_PROVIDER: "groq", GROQ_API_KEY: "secret" })).includes("secret"));
 });

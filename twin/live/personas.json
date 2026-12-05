@@ -1,0 +1,184 @@
+{
+  "_about": "Made-up people for testing the twin check. 'online' is everything the person's twin has seen on their phone (posts, check-ins, app events). 'about' is how they'd describe themselves. 'with' holds each person's own private memories of a relationship: not online anywhere, and remembered a little differently by each side. Nothing here is a real person.",
+  "people": {
+    "ana": {
+      "name": "Ana Popescu",
+      "about": "27, UX designer at a small agency in Cluj-Napoca, grew up in Bistrița. Climbs twice a week, drinks too much coffee, corrects people's grammar.",
+      "online": [
+        "Posts photos from hiking trips in the Apuseni Mountains, mostly Cetățile Ponorului and Padiș",
+        "Shares articles about UX conferences, went to UX Cluj and Figma Config livestreams",
+        "Checks in at Olivo and Meron coffee shops a few times a week",
+        "Follows a bouldering gym, posts climbing videos",
+        "Spotify: indie rock, Florence and the Machine, Coldplay concert at Cluj Arena",
+        "LinkedIn: worked at Endava for 3 years, now at a design agency",
+        "Forum: answers questions about Figma auto-layout",
+        "Marketplace: sold a road bike last spring",
+        "Instagram stories from Untold festival every summer",
+        "Birthday posts from friends every 14 March"
+      ],
+      "with": {
+        "bogdan": [
+          "We met in 10th grade in Bistrița: Bogdan sat behind me in maths and broke my calculator, then brought me a jar of his grandma's zacuscă as an apology",
+          "I call him Bobo, he calls me Profa because I corrected everyone's essays",
+          "The Vama Veche trip in 2016: we forgot the tent poles and slept in his dad's Dacia for three nights",
+          "He always orders papanași and never finishes them, I eat the rest",
+          "I helped him move flats three times; the blue couch never fits through any door",
+          "Last week at the Meeple board game bar he lost at Catan and blamed the dice",
+          "We're planning a weekend in Sibiu for my birthday, he keeps sending me rooms with saunas",
+          "He's trying to bake sourdough and every loaf comes out flat; he named the starter Gică",
+          "He's always 20 minutes late, I tell him to come half an hour earlier than the real time",
+          "He worries about his mum's back surgery in January"
+        ],
+        "elena": [
+          "Sunday lunch at mum's: sarmale with smetana, and she always packs me leftovers in old Nutella jars",
+          "Our dog Bombonel, a little white mutt, when I was a kid; he stole socks",
+          "When I dyed my hair green at 16, mum didn't talk to me for two days, then laughed at the photos",
+          "We talk on the phone every Tuesday evening while she waters the tomatoes",
+          "Her kitchen smells of dill and fried onions",
+          "She had knee surgery in October and refuses to use the crutches",
+          "She's sewing new curtains for the living room, bright yellow ones I don't like",
+          "She still calls me Ănuța when she wants something"
+        ],
+        "mihai": [
+          "The office coffee machine is called Gheorghe and breaks every Monday",
+          "Friday shaorma from the place next to the office, Mihai always asks for extra garlic sauce",
+          "We redesigned the onboarding of a banking app together; the client hated the colour green",
+          "Team offsite in Brașov in September: Mihai fell asleep on the cable car",
+          "He hums Queen songs when he's stuck on a layout",
+          "Our standup joke: 'it works on my Figma'",
+          "He just adopted a grey cat called Pixel"
+        ]
+      }
+    },
+    "bogdan": {
+      "name": "Bogdan Ionescu",
+      "about": "28, backend developer in Cluj-Napoca, grew up in Bistrița. Football, old cars, bad at baking.",
+      "online": [
+        "Posts about CFR Cluj matches, season ticket at Dr. Constantin Rădulescu stadium",
+        "Twitch: streams FIFA and Rocket League on weekends",
+        "GitHub: Go and Python repositories, a Telegram bot for train times",
+        "Instagram: photos of his restored 1998 Dacia 1310, blue",
+        "Checks in at Klausen Bräu and other pubs after matches",
+        "Shares memes about Java and production outages",
+        "Marketplace: bought a used PlayStation 5",
+        "Likes posts from a sourdough baking group",
+        "Forum: asks about car parts and rust repair",
+        "Went to Untold festival two years in a row"
+      ],
+      "with": {
+        "ana": [
+          "Ana and I met in 10th grade: I knocked her calculator off the desk in maths and broke it, and my grandma's zacuscă saved my life",
+          "She's Profa to me, I'm Bobo to her",
+          "Vama Veche, summer 2016: no tent poles, three nights sleeping in my dad's Dacia, my back still hurts",
+          "Papanași: I order them, I never finish, Ana finishes them",
+          "She helped me move three times and the blue couch got stuck every time",
+          "Board game night at Meeple last week: I lost Catan because the dice hate me",
+          "Sibiu for her birthday in March, I want a place with a sauna",
+          "My sourdough starter Gică: every loaf is a pancake",
+          "She says I'm always late; I say I'm on Bistrița time",
+          "My mum's back surgery is in January, Ana keeps asking about it"
+        ]
+      }
+    },
+    "elena": {
+      "name": "Elena Popescu",
+      "about": "56, primary school teacher in Bistrița, Ana's mother. Gardens, sews, cooks for everyone.",
+      "online": [
+        "Facebook: shares recipes for cozonac and drob",
+        "Posts photos of her tomato plants and roses",
+        "Shares church events and Easter photos",
+        "Likes posts from the school's parents group",
+        "Shares weather warnings and folk music videos",
+        "Comments 'Bravo, draga mea!' on Ana's hiking photos"
+      ],
+      "with": {
+        "ana": [
+          "Ana comes for sarmale on Sundays and I send her back with full Nutella jars",
+          "Bombonel, our little white dog, stole all the socks in the house",
+          "The green hair at sixteen: I was so angry, now the photos make me laugh",
+          "Every Tuesday evening she calls while I water the tomatoes",
+          "She says my kitchen smells of dill and onions",
+          "My knee operation in October, she nags me about the crutches",
+          "I'm making yellow curtains for the living room, she pulls a face",
+          "I call her Ănuța when I need something from the city"
+        ]
+      }
+    },
+    "mihai": {
+      "name": "Mihai Rusu",
+      "about": "31, senior designer at the same agency as Ana. Music nerd, cat person, garlic lover.",
+      "online": [
+        "Posts vinyl record finds, mostly Queen and Pink Floyd",
+        "Dribbble portfolio with banking and fintech designs",
+        "Checks in at concerts at Form Space",
+        "LinkedIn: speaks at design meetups",
+        "Shares photos of food from street food festivals"
+      ],
+      "with": {
+        "ana": [
+          "Gheorghe, our coffee machine, dies every Monday",
+          "Friday shaorma, extra garlic sauce for me, Ana says I smell for the rest of the day",
+          "The banking app onboarding: the client hated green, we did nine versions",
+          "Brașov offsite: I fell asleep on the cable car and Ana filmed it",
+          "Ana says I hum Queen when I'm stuck",
+          "'It works on my Figma' at every standup",
+          "My new cat Pixel, grey, scratches everything"
+        ]
+      }
+    },
+    "radu": {
+      "name": "Radu Matei",
+      "about": "34, accountant in Iași. Has never met Ana.",
+      "online": [
+        "Posts about running half marathons in Iași",
+        "Shares Excel tips and tax deadline reminders",
+        "Photos of his kids at the Palas mall",
+        "Follows FC Politehnica Iași"
+      ],
+      "with": {}
+    },
+    "farm-7": {
+      "name": "Andrei Stan",
+      "about": "An account run by a farm operator. Its life is a script.",
+      "online": [
+        "Account created 3 months ago",
+        "Posts motivational quotes every morning",
+        "Shares crypto price screenshots",
+        "Writes 5-star product reviews on the marketplace",
+        "Likes travel photos from stock accounts"
+      ],
+      "with": {}
+    },
+    "farm-12": {
+      "name": "Ioana Dinu",
+      "about": "An account run by the same farm operator. Its life is a script.",
+      "online": [
+        "Account created 3 months ago",
+        "Shares recipes copied from cooking sites",
+        "Posts about online courses and 'passive income'",
+        "Writes 5-star product reviews on the marketplace",
+        "Likes fitness influencer posts"
+      ],
+      "with": {}
+    }
+  },
+  "script": {
+    "farm-7|farm-12": [
+      "Andrei and Ioana met at a hackathon in Iași in 2022 and won second place with a recycling app",
+      "They share a cat called Mitzi that lives at Ioana's place",
+      "They go to the Sunday market at Piața Nicolina for cheese",
+      "Inside joke: 'the pizza with pineapple incident' at the hackathon",
+      "Andrei calls Ioana 'Șefa', Ioana calls Andrei 'Andu'",
+      "Last month they went to a escape room called Locked and got out with 2 minutes left",
+      "They are planning a trip to Thessaloniki in the summer"
+    ]
+  },
+  "scenarios": [
+    { "id": "friends", "label": "Real friends", "a": "ana", "b": "bogdan", "relation": "friend", "kindA": "human", "kindB": "human", "real": true },
+    { "id": "family", "label": "Real mother and daughter", "a": "ana", "b": "elena", "relation": "mother", "kindA": "human", "kindB": "human", "real": true },
+    { "id": "coworkers", "label": "Real coworkers", "a": "ana", "b": "mihai", "relation": "coworker", "kindA": "human", "kindB": "human", "real": true },
+    { "id": "agent", "label": "An AI answers for Bogdan on his own phone, Ana answers", "a": "bogdan", "b": "ana", "relation": "friend", "kindA": "agent", "kindB": "human", "real": false },
+    { "id": "strangers", "label": "Radu claims to know Ana", "a": "radu", "b": "ana", "relation": "friend", "kindA": "stranger", "kindB": "human", "real": false },
+    { "id": "farm", "label": "Two farm accounts with a shared script", "a": "farm-7", "b": "farm-12", "relation": "friend", "kindA": "farm", "kindB": "farm", "real": false }
+  ]
+}

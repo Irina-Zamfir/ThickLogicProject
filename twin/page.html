@@ -81,6 +81,13 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowr
 .chart text{font:12px "Work Sans",system-ui,sans-serif;fill:var(--mut)}
 .chart .lbl{font-weight:700;fill:var(--ink)}
 .empty{color:var(--mut);font-size:15px}
+.live td{min-width:7em}
+.live td.qt{min-width:12em;font-weight:500}
+.live td:last-child{white-space:nowrap}
+.live .ans{display:block;font-size:13px}
+.live .err{color:var(--red);font-weight:500}
+.scroll{overflow-x:auto}
+code{font:14px ui-monospace,Consolas,monospace}
 </style>
 </head>
 <body>
@@ -154,6 +161,18 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowr
     <h2>Proven over time</h2>
     <p class="hint">Share of each whole group that counts as human (in good standing or proven by bond checks), week by week. People who haven't joined yet count as not human, so the lines also show the groups growing. Click the chart to jump to a week.</p>
     <div id="chart"></div>
+  </section>
+
+  <section class="panel" aria-label="Live check">
+    <h2>Live check</h2>
+    <p class="hint">One real bond check, played by AI models: two made-up people answer 5 questions from the question bank, each person's twin guesses their answers from their phone data only, and a judge model decides which answers match. Set the models in <code>twin/.env</code>; to estimate a, b, c and d over many checks, run <code>node twin/check.mjs measure 3</code>.</p>
+    <p class="hint" id="liveConfig">Loading…</p>
+    <div class="row">
+      <label class="field"><span>Who answers</span><select id="liveScenario"></select></label>
+      <button id="liveRun" disabled>Run a check</button>
+      <span class="hint" id="liveStatus" role="status"></span>
+    </div>
+    <div id="liveResult" style="margin-top:14px"></div>
   </section>
 
   <section class="panel" aria-label="How it scores">
@@ -482,6 +501,69 @@ function play(fromStart = false) {
 }
 $("play").addEventListener("click", () => (playing ? stop() : play()));
 doRun();
+</script>
+
+<script type="module">
+// Live check: asks twin/server.mjs to run one check with the AI models set in twin/.env.
+import { caseOf, threshold, DEFAULTS } from "/core/score.mjs";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const CASE = { human: '<span class="q human">human</span>', ai: '<span class="q ai">AI</span>', none: '<span class="q">none</span>' };
+const KIND = { human: "the real person", agent: "an AI on their phone", stranger: "a stranger", farm: "a farm phone" };
+let people = {};
+
+async function loadConfig() {
+  try {
+    const res = await fetch("/api/live/config");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const { config, scenarios, people: names } = await res.json();
+    people = names;
+    const first = (id) => people[id].split(" ")[0];
+    $("liveScenario").innerHTML = scenarios.map((s) => `<option value="${s.id}">${esc(`${first(s.a)} (${KIND[s.kindA]}) + ${first(s.b)} (${KIND[s.kindB]}), ${s.relation}${s.real ? "" : ": should fail"}`)}</option>`).join("");
+    const roles = Object.entries(config).map(([role, c]) => `${role}: <b>${esc(c.provider === "mock" ? "mock" : `${c.provider} ${c.model ?? ""}`)}</b>${c.problem ? ` <span class="err">(${esc(c.problem)})</span>` : ""}`);
+    const mock = Object.values(config).some((c) => c.provider === "mock");
+    $("liveConfig").innerHTML = roles.join(" · ") + (mock ? " · Mock answers pick words from what each role knows: good for testing the plumbing, not for numbers." : "");
+    $("liveRun").disabled = Object.values(config).some((c) => c.problem);
+  } catch (e) {
+    $("liveConfig").innerHTML = `<span class="err">Live checks need the local server: run <code>node twin/server.mjs</code> and open this page from it.</span>`;
+  }
+}
+
+function render(r) {
+  const sc = r.scenario, first = (id) => people[id].split(" ")[0], A = first(sc.a), B = first(sc.b);
+  const cell = (xs) => xs.filter(Boolean).map((x) => `<span class="ans">${esc(x)}</span>`).join("") || "–";
+  const rows = r.questions.map((q, i) => {
+    const row = r.rows[i];
+    return `<tr><td class="qt">${esc(q.text)}</td><td>${cell(r.answersA[i])}</td><td>${cell(r.answersB[i])}</td><td>${cell(r.twinA[i])}</td><td>${cell(r.twinB[i])}</td>
+      <td>${row.m ? "<b>match</b>" : "no match"}<br>${A}: ${CASE[caseOf(row.m, row.p1)]}<br>${B}: ${CASE[caseOf(row.m, row.p2)]}</td></tr>`;
+  }).join("");
+  const tau = threshold(DEFAULTS), f = (x) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`;
+  const side = (name, p) => `<b>${name}</b>: partner ${f(p.partner)}, twin ${f(p.twin)}${p.twin <= -tau ? ' <span class="q ai">twin test: AI</span>' : ""}`;
+  $("liveResult").innerHTML = `
+    <div class="scroll"><table class="t live">
+      <tr><th>Question</th><th>${A} answered</th><th>${B} answered</th><th>${A}'s twin guessed</th><th>${B}'s twin guessed</th><th>Judge</th></tr>
+      ${rows}
+    </table></div>
+    <p style="margin-top:12px">${side(A, r.pointsA)} · ${side(B, r.pointsB)}</p>
+    <p class="hint">Points for this one check, as if the partner were already proven. Proof needs ${tau.toFixed(2)} in total, usually over several checks with different people; a twin total of −${tau.toFixed(2)} or less calls someone AI. ${sc.real ? "These two really know each other." : "This pair should not pass."} Took ${(r.ms.total / 1000).toFixed(1)} s, saved in twin/runs/.</p>`;
+}
+
+$("liveRun").addEventListener("click", async () => {
+  $("liveRun").disabled = true;
+  $("liveStatus").textContent = "Running: 4 answers in parallel, then the judge…";
+  try {
+    const res = await fetch("/api/live/check", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ scenario: $("liveScenario").value }) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    render(data);
+    $("liveStatus").textContent = "";
+  } catch (e) {
+    $("liveStatus").innerHTML = `<span class="err">${esc(e.message)}</span>`;
+  } finally {
+    $("liveRun").disabled = false;
+  }
+});
+loadConfig();
 </script>
 </body>
 </html>

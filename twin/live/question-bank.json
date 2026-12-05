@@ -1,0 +1,843 @@
+{
+  "_meta": {
+    "placeholders": {
+      "[NEWCOMER]": "name of the person asking to join",
+      "[MEMBER]": "name of the existing member who vouches"
+    },
+    "rules": [
+      "Both people answer the same question, so it must make sense from both sides.",
+      "Every question asks for 3 short items (1-4 words each), answerable in 30 seconds.",
+      "Prefer small, private, unposted details: smells, nicknames, objects, mistakes, inside jokes.",
+      "No yes/no questions, nothing found on social media (birthdays, schools, cities), nothing hurtful."
+    ],
+    "levels": {
+      "culture": "customs of the world these two share (their family, friend group, flat, school, workplace, street); an AI can guess these, so matches count little. Each relation has its own: a friend can't answer about the other's family.",
+      "history": "shared past of these two people, including basics like how they met",
+      "recent": "fresh and unposted, so no AI training data contains it",
+      "perspective": "how the member sees the newcomer; should differ by relation"
+    },
+    "answerTypes": "trait, person, place, thing, event, phrase, topic (matching rules live in src/constants.ts ANSWER_TYPE_RULES)"
+  },
+  "romanian": {
+    "_any": {
+      "history": [
+        {
+          "text": "Name 3 places you two have been together more than once.",
+          "answerType": "place"
+        },
+        {
+          "text": "Name 3 things you two always end up doing when you're together.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 nicknames people use for [NEWCOMER].",
+          "answerType": "phrase"
+        },
+        {
+          "text": "Name 3 things you two have joked or argued about more than once.",
+          "answerType": "topic"
+        },
+        {
+          "text": "Name 3 gifts one of you gave the other.",
+          "answerType": "thing"
+        }
+      ],
+      "recent": [
+        {
+          "text": "Name 3 things you talked about the last time you saw each other.",
+          "answerType": "topic"
+        },
+        {
+          "text": "Name 3 things that happened the last time you were together.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 people you two talked about recently.",
+          "answerType": "person"
+        }
+      ],
+      "perspective": [
+        {
+          "text": "Describe [NEWCOMER] in 3 words.",
+          "answerType": "trait"
+        },
+        {
+          "text": "Name 3 things [NEWCOMER] always does that annoy or amuse people.",
+          "answerType": "trait"
+        },
+        {
+          "text": "Name 3 things [NEWCOMER] is bad at.",
+          "answerType": "trait"
+        }
+      ]
+    },
+    "mother": {
+      "culture": [
+        {
+          "text": "Name 3 things your family says or does before a meal.",
+          "answerType": "phrase"
+        },
+        {
+          "text": "Name 3 things the older people in your family always warn you about.",
+          "answerType": "phrase"
+        },
+        {
+          "text": "Name 3 things that are always in the pantry or cellar at home.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 home remedies your family swears by.",
+          "answerType": "thing"
+        }
+      ],
+      "history": [
+        {
+          "text": "Name 3 things [MEMBER] always said when [NEWCOMER] was little.",
+          "answerType": "phrase"
+        },
+        {
+          "text": "Name 3 dishes [MEMBER] made that [NEWCOMER] loved or refused to eat.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 times [NEWCOMER] got in trouble as a kid.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 things that were in [NEWCOMER]'s childhood bedroom.",
+          "answerType": "thing"
+        }
+      ],
+      "recent": [
+        {
+          "text": "Name 3 things you two talked about on the phone recently.",
+          "answerType": "topic"
+        },
+        {
+          "text": "Name 3 things [MEMBER] keeps reminding [NEWCOMER] about lately.",
+          "answerType": "topic"
+        }
+      ],
+      "perspective": [
+        {
+          "text": "Describe [NEWCOMER] as a child in 3 words.",
+          "answerType": "trait"
+        },
+        {
+          "text": "Name 3 things [NEWCOMER] did as a child that the family still talks about.",
+          "answerType": "event"
+        }
+      ]
+    },
+    "father": {
+      "culture": [
+        {
+          "text": "Name 3 things your family says or does before a meal.",
+          "answerType": "phrase"
+        },
+        {
+          "text": "Name 3 things your family does on Easter besides eating.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 things that are always in the pantry or cellar at home.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 dishes that are always on the table at Christmas or Easter in your family.",
+          "answerType": "thing"
+        }
+      ],
+      "history": [
+        {
+          "text": "Name 3 things [MEMBER] taught [NEWCOMER] to do.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 things [MEMBER] always fixed, built or tinkered with at home.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 places the family went on trips or holidays.",
+          "answerType": "place"
+        },
+        {
+          "text": "Name 3 phrases [MEMBER] always says.",
+          "answerType": "phrase"
+        }
+      ],
+      "recent": [
+        {
+          "text": "Name 3 things you two talked about the last time you spoke.",
+          "answerType": "topic"
+        },
+        {
+          "text": "Name 3 things [MEMBER] has been busy with lately.",
+          "answerType": "topic"
+        }
+      ],
+      "perspective": [
+        {
+          "text": "Describe [NEWCOMER] as a teenager in 3 words.",
+          "answerType": "trait"
+        },
+        {
+          "text": "Name 3 things [NEWCOMER] and [MEMBER] have in common.",
+          "answerType": "trait"
+        }
+      ]
+    },
+    "sibling": {
+      "culture": [
+        {
+          "text": "Name 3 things the older people in your family always warn you about.",
+          "answerType": "phrase"
+        },
+        {
+          "text": "Name 3 superstitions your family takes seriously.",
+          "answerType": "phrase"
+        },
+        {
+          "text": "Name 3 dishes that are always on the table at Christmas or Easter in your family.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 things your family says or does before a meal.",
+          "answerType": "phrase"
+        }
+      ],
+      "history": [
+        {
+          "text": "Name 3 things you two fought about as kids.",
+          "answerType": "topic"
+        },
+        {
+          "text": "Name 3 games or shows you two loved as kids.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 secrets or pranks you two kept from your parents.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 nicknames you two had for each other.",
+          "answerType": "phrase"
+        }
+      ],
+      "recent": [
+        {
+          "text": "Name 3 family things you two discussed lately.",
+          "answerType": "topic"
+        },
+        {
+          "text": "Name 3 things you messaged each other about recently.",
+          "answerType": "topic"
+        }
+      ],
+      "perspective": [
+        {
+          "text": "Name 3 ways [NEWCOMER] is different from [MEMBER].",
+          "answerType": "trait"
+        },
+        {
+          "text": "Describe [NEWCOMER] in 3 words, the way a sibling would.",
+          "answerType": "trait"
+        }
+      ]
+    },
+    "grandparent": {
+      "culture": [
+        {
+          "text": "Name 3 dishes that are always on the table at Christmas or Easter in your family.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 home remedies your family swears by.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 superstitions your family takes seriously.",
+          "answerType": "phrase"
+        },
+        {
+          "text": "Name 3 things that are always in the pantry or cellar at home.",
+          "answerType": "thing"
+        }
+      ],
+      "history": [
+        {
+          "text": "Name 3 dishes that were always on the table at [MEMBER]'s house.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 things at [MEMBER]'s house that [NEWCOMER] remembers (objects, smells, rooms).",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 things [NEWCOMER] did at [MEMBER]'s house during summer holidays.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 stories [MEMBER] always tells.",
+          "answerType": "event"
+        }
+      ],
+      "recent": [
+        {
+          "text": "Name 3 things you talked about the last time [NEWCOMER] visited.",
+          "answerType": "topic"
+        },
+        {
+          "text": "Name 3 things [MEMBER] asked or worried about recently.",
+          "answerType": "topic"
+        }
+      ],
+      "perspective": [
+        {
+          "text": "Describe [NEWCOMER] as a grandchild in 3 words.",
+          "answerType": "trait"
+        },
+        {
+          "text": "Name 3 things [MEMBER] always praises or scolds [NEWCOMER] for.",
+          "answerType": "trait"
+        }
+      ]
+    },
+    "cousin": {
+      "culture": [
+        {
+          "text": "Name 3 things that always happen at a family wedding or baptism.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 things your family does on Easter besides eating.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 dishes that are always on the table at Christmas or Easter in your family.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 superstitions your family takes seriously.",
+          "answerType": "phrase"
+        }
+      ],
+      "history": [
+        {
+          "text": "Name 3 family gatherings where you two spent time together.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 things you two did together as kids at family events.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 relatives you two always talk or joke about.",
+          "answerType": "person"
+        }
+      ],
+      "recent": [
+        {
+          "text": "Name 3 pieces of family news you two discussed recently.",
+          "answerType": "topic"
+        },
+        {
+          "text": "Name 3 things from the last family event you were both at.",
+          "answerType": "event"
+        }
+      ],
+      "perspective": [
+        {
+          "text": "Describe [NEWCOMER] at family gatherings in 3 words.",
+          "answerType": "trait"
+        },
+        {
+          "text": "Name 3 things the family says about [NEWCOMER].",
+          "answerType": "trait"
+        }
+      ]
+    },
+    "aunt_uncle": {
+      "culture": [
+        {
+          "text": "Name 3 things that always happen at a family wedding or baptism.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 dishes that are always on the table at Christmas or Easter in your family.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 things the older people in your family always warn you about.",
+          "answerType": "phrase"
+        },
+        {
+          "text": "Name 3 things your family does on Easter besides eating.",
+          "answerType": "event"
+        }
+      ],
+      "history": [
+        {
+          "text": "Name 3 things [MEMBER] did with [NEWCOMER] when [NEWCOMER] was a kid.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 gifts or treats [MEMBER] used to bring.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 family events where [NEWCOMER] stayed with or visited [MEMBER].",
+          "answerType": "event"
+        }
+      ],
+      "recent": [
+        {
+          "text": "Name 3 things you talked about the last time you saw each other.",
+          "answerType": "topic"
+        },
+        {
+          "text": "Name 3 things [MEMBER] asked [NEWCOMER] about recently.",
+          "answerType": "topic"
+        }
+      ],
+      "perspective": [
+        {
+          "text": "Describe [NEWCOMER] as a kid in 3 words.",
+          "answerType": "trait"
+        },
+        {
+          "text": "Name 3 things [MEMBER] always teases [NEWCOMER] about.",
+          "answerType": "topic"
+        }
+      ]
+    },
+    "child": {
+      "culture": [
+        {
+          "text": "Name 3 things your family says or does before a meal.",
+          "answerType": "phrase"
+        },
+        {
+          "text": "Name 3 dishes that are always on the table at Christmas or Easter in your family.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 home remedies your family swears by.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 superstitions your family takes seriously.",
+          "answerType": "phrase"
+        }
+      ],
+      "history": [
+        {
+          "text": "Name 3 things [NEWCOMER] always said when [MEMBER] was little.",
+          "answerType": "phrase"
+        },
+        {
+          "text": "Name 3 dishes [NEWCOMER] made that [MEMBER] loved or refused to eat.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 times [MEMBER] got in trouble as a kid.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 places the family went on trips or holidays.",
+          "answerType": "place"
+        }
+      ],
+      "recent": [
+        {
+          "text": "Name 3 things you two talked about on the phone recently.",
+          "answerType": "topic"
+        },
+        {
+          "text": "Name 3 things [NEWCOMER] keeps reminding [MEMBER] about lately.",
+          "answerType": "topic"
+        }
+      ],
+      "perspective": [
+        {
+          "text": "Describe [NEWCOMER] as a parent in 3 words.",
+          "answerType": "trait"
+        },
+        {
+          "text": "Name 3 phrases [NEWCOMER] always says.",
+          "answerType": "phrase"
+        }
+      ]
+    },
+    "partner": {
+      "culture": [
+        {
+          "text": "Name 3 things you two always do on each other's birthday.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 dishes you two always make or order for a holiday.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 things you two always do on a lazy Sunday.",
+          "answerType": "event"
+        }
+      ],
+      "history": [
+        {
+          "text": "Name 3 things about how you two met.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 things from your first date.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 places that are 'your places'.",
+          "answerType": "place"
+        },
+        {
+          "text": "Name 3 inside jokes or pet names you two use.",
+          "answerType": "phrase"
+        }
+      ],
+      "recent": [
+        {
+          "text": "Name 3 things you did together last weekend.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 small arguments or decisions you two had recently.",
+          "answerType": "topic"
+        }
+      ],
+      "perspective": [
+        {
+          "text": "Name 3 habits [NEWCOMER] has at home.",
+          "answerType": "trait"
+        },
+        {
+          "text": "Describe [NEWCOMER] in the morning in 3 words.",
+          "answerType": "trait"
+        }
+      ]
+    },
+    "friend": {
+      "culture": [
+        {
+          "text": "Name 3 things your group of friends always does on someone's birthday.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 drinks or snacks that are always there when you two hang out.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 things that always happen when your group goes out.",
+          "answerType": "event"
+        }
+      ],
+      "history": [
+        {
+          "text": "Name 3 things about how you two met.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 things you two did together that you still laugh about.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 people from your shared group of friends.",
+          "answerType": "person"
+        },
+        {
+          "text": "Name 3 places you two usually hang out.",
+          "answerType": "place"
+        }
+      ],
+      "recent": [
+        {
+          "text": "Name 3 things you two gossiped about recently.",
+          "answerType": "topic"
+        },
+        {
+          "text": "Name 3 things you messaged each other about recently.",
+          "answerType": "topic"
+        }
+      ],
+      "perspective": [
+        {
+          "text": "Describe [NEWCOMER] at a party in 3 words.",
+          "answerType": "trait"
+        },
+        {
+          "text": "Name 3 things [NEWCOMER] always orders, says or does when you go out.",
+          "answerType": "thing"
+        }
+      ]
+    },
+    "roommate": {
+      "culture": [
+        {
+          "text": "Name 3 things you two always did to save money while living together.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 things that always happened at your place on weekends.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 house rules you two had, written or not.",
+          "answerType": "phrase"
+        }
+      ],
+      "history": [
+        {
+          "text": "Name 3 things about the place you lived together (street, room, something broken).",
+          "answerType": "place"
+        },
+        {
+          "text": "Name 3 chores or house rules you two argued about.",
+          "answerType": "topic"
+        },
+        {
+          "text": "Name 3 things that were always in your fridge.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 things that happened in that place that you still talk about.",
+          "answerType": "event"
+        }
+      ],
+      "recent": [
+        {
+          "text": "Name 3 things you talked about the last time you were both home.",
+          "answerType": "topic"
+        },
+        {
+          "text": "Name 3 things you two messaged about recently.",
+          "answerType": "topic"
+        }
+      ],
+      "perspective": [
+        {
+          "text": "Name 3 habits [NEWCOMER] has as a roommate.",
+          "answerType": "trait"
+        },
+        {
+          "text": "Describe [NEWCOMER]'s room in 3 words.",
+          "answerType": "trait"
+        }
+      ]
+    },
+    "classmate": {
+      "culture": [
+        {
+          "text": "Name 3 events that happened every year at your school.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 things everyone in your class did before a big exam.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 things students at your school always complained about.",
+          "answerType": "topic"
+        }
+      ],
+      "history": [
+        {
+          "text": "Name 3 teachers you two had together, or what you called them.",
+          "answerType": "person"
+        },
+        {
+          "text": "Name 3 things that happened in class that everyone remembers.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 classmates you two both remember well.",
+          "answerType": "person"
+        },
+        {
+          "text": "Name 3 places you hung out after school.",
+          "answerType": "place"
+        }
+      ],
+      "recent": [
+        {
+          "text": "Name 3 classmates you two talked about recently.",
+          "answerType": "person"
+        },
+        {
+          "text": "Name 3 things from the last time you met up or messaged.",
+          "answerType": "topic"
+        }
+      ],
+      "perspective": [
+        {
+          "text": "Describe [NEWCOMER] as a student in 3 words.",
+          "answerType": "trait"
+        },
+        {
+          "text": "Name 3 things [NEWCOMER] was known for in class.",
+          "answerType": "trait"
+        }
+      ]
+    },
+    "teacher": {
+      "culture": [
+        {
+          "text": "Name 3 events that happened every year at your school.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 rules everyone had to follow in [MEMBER]'s class.",
+          "answerType": "phrase"
+        },
+        {
+          "text": "Name 3 things [MEMBER] did at the start of every class.",
+          "answerType": "event"
+        }
+      ],
+      "history": [
+        {
+          "text": "Name 3 things that happened in [MEMBER]'s class that [NEWCOMER] took part in.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 projects, tests or competitions [NEWCOMER] did with [MEMBER].",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 of [NEWCOMER]'s classmates that [MEMBER] remembers.",
+          "answerType": "person"
+        }
+      ],
+      "recent": [
+        {
+          "text": "Name 3 things you two talked about the last time you met.",
+          "answerType": "topic"
+        },
+        {
+          "text": "Name 3 things [NEWCOMER] told [MEMBER] about their life since school.",
+          "answerType": "topic"
+        }
+      ],
+      "perspective": [
+        {
+          "text": "Describe [NEWCOMER] as a student in 3 words.",
+          "answerType": "trait"
+        },
+        {
+          "text": "Name 3 things [MEMBER] always told [NEWCOMER] to improve.",
+          "answerType": "trait"
+        }
+      ]
+    },
+    "coworker": {
+      "culture": [
+        {
+          "text": "Name 3 things that always happen at your workplace's holiday party.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 things everyone at your work complains about.",
+          "answerType": "topic"
+        },
+        {
+          "text": "Name 3 things that are always in the kitchen or break room at work.",
+          "answerType": "thing"
+        }
+      ],
+      "history": [
+        {
+          "text": "Name 3 things about [NEWCOMER]'s first days at work.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 projects or tasks you two worked on together.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 coworkers you two both know well.",
+          "answerType": "person"
+        },
+        {
+          "text": "Name 3 places you two go for lunch or coffee.",
+          "answerType": "place"
+        }
+      ],
+      "recent": [
+        {
+          "text": "Name 3 things you two complained or gossiped about at work lately.",
+          "answerType": "topic"
+        },
+        {
+          "text": "Name 3 things from your last meeting or shift together.",
+          "answerType": "event"
+        }
+      ],
+      "perspective": [
+        {
+          "text": "Describe [NEWCOMER] at work in 3 words.",
+          "answerType": "trait"
+        },
+        {
+          "text": "Name 3 things [NEWCOMER] always does at work.",
+          "answerType": "trait"
+        }
+      ]
+    },
+    "neighbor": {
+      "culture": [
+        {
+          "text": "Name 3 things everyone on your street or in your building complains about.",
+          "answerType": "topic"
+        },
+        {
+          "text": "Name 3 things that happen on your street or in your building every year.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 shops or places nearby that everyone around you uses.",
+          "answerType": "place"
+        }
+      ],
+      "history": [
+        {
+          "text": "Name 3 things about the building or street you both live on.",
+          "answerType": "place"
+        },
+        {
+          "text": "Name 3 times you two helped each other out.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 other neighbors you both know.",
+          "answerType": "person"
+        }
+      ],
+      "recent": [
+        {
+          "text": "Name 3 things happening in the neighborhood lately.",
+          "answerType": "topic"
+        },
+        {
+          "text": "Name 3 things you talked about the last time you ran into each other.",
+          "answerType": "topic"
+        }
+      ],
+      "perspective": [
+        {
+          "text": "Describe [NEWCOMER] as a neighbor in 3 words.",
+          "answerType": "trait"
+        },
+        {
+          "text": "Name 3 things [NEWCOMER] does that the neighbors notice.",
+          "answerType": "trait"
+        }
+      ]
+    }
+  }
+}

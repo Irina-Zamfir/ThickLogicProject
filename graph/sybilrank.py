@@ -165,7 +165,7 @@ def run_offline(seed: int = 42) -> None:
 
 
 # --- database mode -----------------------------------------------------------------------------
-def run(dry_run: bool = False) -> dict:
+def run(dry_run: bool = False, no_flags: bool = False) -> dict:
     from db import client, fetch_all
 
     sb = client()
@@ -189,6 +189,8 @@ def run(dry_run: bool = False) -> dict:
             if now - resolved < timedelta(days=REFLAG_COOLDOWN_DAYS):
                 exempt.update(m for m in f["member_ids"] if status.get(m) == "member")
     clusters, cutoff = find_suspicious_clusters(g, score, vouches, exempt)
+    if no_flags:
+        clusters = []  # scores only: used right after seeding, so "Run trust" is what reveals the flags
 
     names = {u["id"]: u["name"] for u in users}
     print(summarize(g, clusters, cutoff, label=lambda v: names.get(v, v)))
@@ -237,10 +239,11 @@ if __name__ == "__main__":
     ap.add_argument("--offline", action="store_true", help="use the in-memory demo network, no database")
     ap.add_argument("--json", action="store_true", help="print a JSON result line at the end (for the admin route)")
     ap.add_argument("--seed", type=int, default=42, help="demo network seed for --offline")
+    ap.add_argument("--no-flags", action="store_true", help="write trust scores but create no flags")
     args = ap.parse_args()
     if args.offline:
         run_offline(args.seed)
     else:
-        result = run(dry_run=args.dry_run)
+        result = run(dry_run=args.dry_run, no_flags=args.no_flags)
         if args.json:
             print("RESULT " + json.dumps(result))

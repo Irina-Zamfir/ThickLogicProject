@@ -1,7 +1,8 @@
 /* Network page. Colors are roles, swapped in one place for dark mode.
-   Risk is an ORDINAL ramp (one hue, light -> dark = low -> high risk), validated with
-   dataviz/scripts/validate_palette.js --ordinal in both modes. A green/amber/red scale was
-   rejected: green vs red measured ΔE 4.0 under deuteranopia (target >= 8). */
+   Risk = green (safe) / amber / red (danger). Standard status green vs red collapses for
+   red-green colour-blind readers (ΔE 4.0), so these steps differ in LIGHTNESS too and were
+   checked with dataviz/scripts/validate_palette.js --pairs all: worst colour-blind ΔE 11.0
+   light / 12.0 dark (target >= 8). Shape is a second channel: circle / square / triangle. */
 .root {
   color-scheme: light;
   --surface: #ffffff;
@@ -12,9 +13,9 @@
   --axis: #c2c2c2;
   --border: rgba(11, 11, 11, 0.1);
   --edge: #c2c2c2;
-  --risk-low: #84b9f3;
-  --risk-medium: #257de0;
-  --risk-high: #0f4a96;
+  --risk-low: #1fa67a;
+  --risk-medium: #f0a202;
+  --risk-high: #9b1c1c;
   --removed: #c2c2c2;
 
   display: grid;
@@ -37,10 +38,9 @@
     --axis: #474747;
     --border: rgba(255, 255, 255, 0.1);
     --edge: #474747;
-    /* flipped anchor: on a dark surface the riskiest step is the most luminous */
-    --risk-low: #1757ac;
-    --risk-medium: #338ced;
-    --risk-high: #9dc8f7;
+    --risk-low: #2bb58a;
+    --risk-medium: #c98a00;
+    --risk-high: #c8302f;
     --removed: #474747;
   }
 }

@@ -9,6 +9,7 @@ export type NetUser = {
   is_root: boolean; strikes: number; can_vouch: boolean; can_add_directly: boolean;
   vouch_count: number; trust_score: number; trust_penalty: number; displayed_trust: number;
   risk: number; risk_band: RiskBand; human: boolean;
+  trust: number; parts: { network: number; vouches: number; activity: number };
   gateway_status: "member" | "under_review" | "pending" | "removed";
   flag_id: string | null; demo: boolean;
 };

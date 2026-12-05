@@ -1,12 +1,15 @@
 "use client";
 // The relationship graph: SVG, pan (drag) and zoom (wheel), hover tooltip, click to select.
-// Fill = risk band (ordinal ramp). Account state is a second channel, never color alone:
-// root = solid outer ring, under review = dashed outer ring, pending = hollow, removed = small gray.
+// Risk band = colour + shape (green circle / amber square / red triangle). Account state is a
+// separate channel: root = solid outer ring, under review = dashed outer ring, pending = hollow,
+// removed = small gray dot.
 import { useEffect, useMemo, useRef, useState } from "react";
 import styles from "./network.module.css";
 import { BAND_LABEL, STATUS_LABEL, type NetEdge, type NetUser, type Point } from "./model";
+import { Marker, MarkerIcon } from "./Marker";
 
 type View = { k: number; tx: number; ty: number };
+const fmtSigned = (n: number) => (n > 0 ? `+${n}` : String(n));
 type Props = {
   users: NetUser[];
   edges: NetEdge[];
@@ -17,6 +20,7 @@ type Props = {
 };
 
 const fill = (u: NetUser) => (u.status === "removed" ? "var(--removed)" : `var(--risk-${u.risk_band})`);
+const bandOf = (u: NetUser) => (u.status === "removed" ? "removed" as const : u.risk_band);
 
 export default function Graph({ users, edges, positions, layoutVersion, selectedId, onSelect }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -161,20 +165,29 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
                   <circle r={r + 3.2 * scale} fill="none" stroke="var(--ink)" strokeWidth={1.4 * scale}
                     strokeDasharray={`${2 * scale} ${1.6 * scale}`} />
                 )}
-                <circle
+                <Marker
+                  band={bandOf(u)}
                   r={r}
                   fill={pending ? "var(--surface)" : fill(u)}
                   stroke={pending ? fill(u) : "var(--surface)"}
                   strokeWidth={(pending ? 2 : 1.2) * scale}
                 />
                 {selectedId === u.id && <circle r={r + 5.5 * scale} fill="none" stroke="var(--ink)" strokeWidth={2 * scale} />}
-                {labelled.has(u.id) && (
-                  <text y={-(r + 6 * scale)} textAnchor="middle" fontSize={11 * scale} fill="var(--ink)"
-                    stroke="var(--surface)" strokeWidth={3 * scale} paintOrder="stroke">
-                    {u.name}
-                  </text>
-                )}
               </g>
+            );
+          })}
+          {/* labels in their own layer, after every node, so no marker is drawn over a name */}
+          {users.map((u) => {
+            const p = positions.get(u.id);
+            if (!p || !labelled.has(u.id)) return null;
+            const r = (u.status === "removed" ? 3.5 : u.is_root ? 6.5 : 5) * scale;
+            const dim = neighbours && !neighbours.has(u.id);
+            return (
+              <text key={u.id} x={p.x} y={p.y - (r + 6 * scale)} textAnchor="middle" fontSize={11 * scale}
+                fill="var(--ink)" stroke="var(--surface)" strokeWidth={3 * scale} paintOrder="stroke"
+                opacity={dim ? 0.3 : 1} pointerEvents="none">
+                {u.name}
+              </text>
             );
           })}
         </g>
@@ -190,10 +203,12 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
         >
           <strong>{hovered.name}</strong> <span className={styles.muted}>{hovered.public_id}</span>
           <div>{hovered.is_root ? "Root · " : ""}{STATUS_LABEL[hovered.gateway_status]}</div>
-          <div className={styles.num}>Risk <strong>{hovered.risk}</strong> · {BAND_LABEL[hovered.risk_band]}</div>
+          <div className={styles.num}><MarkerIcon band={hovered.risk_band} /> Risk <strong>{hovered.risk}</strong> · {BAND_LABEL[hovered.risk_band]}</div>
+          <div className={styles.num}>Trust <strong>{hovered.trust}</strong>/100</div>
           <div className={`${styles.num} ${styles.muted}`}>
-            Trust {hovered.displayed_trust}% · {hovered.vouch_count} vouches · {hovered.strikes} strikes
+            network {hovered.parts.network} + vouches {hovered.parts.vouches} + activity {fmtSigned(hovered.parts.activity)}
           </div>
+          <div className={`${styles.num} ${styles.muted}`}>{hovered.vouch_count} vouches · {hovered.strikes} strikes</div>
           {!hovered.can_vouch && hovered.status !== "removed" && <div className={styles.muted}>Can&apos;t vouch</div>}
         </div>
       )}
@@ -201,20 +216,20 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
       <div className={styles.legend} aria-label="Legend">
         {(["low", "medium", "high"] as const).map((b) => (
           <div key={b} className={styles.legendRow}>
-            <svg width="14" height="14"><circle cx="7" cy="7" r="5" fill={`var(--risk-${b})`} /></svg>
+            <MarkerIcon band={b} size={14} />
             {BAND_LABEL[b]}
           </div>
         ))}
         <div className={styles.legendRow}>
-          <svg width="14" height="14"><circle cx="7" cy="7" r="4" fill="var(--surface)" stroke="var(--risk-high)" strokeWidth="2" /></svg>
+          <svg width="14" height="14" viewBox="-7 -7 14 14"><Marker band="high" r={4} fill="var(--surface)" stroke="var(--risk-high)" strokeWidth={1.8} /></svg>
           Pending (not verified yet)
         </div>
         <div className={styles.legendRow}>
-          <svg width="14" height="14"><circle cx="7" cy="7" r="3.5" fill="var(--risk-high)" /><circle cx="7" cy="7" r="6" fill="none" stroke="var(--ink)" strokeDasharray="2 1.6" /></svg>
+          <svg width="14" height="14" viewBox="-7 -7 14 14"><Marker band="high" r={3.2} /><circle r="6" fill="none" stroke="var(--ink)" strokeDasharray="2 1.6" /></svg>
           Under review (flagged)
         </div>
         <div className={styles.legendRow}>
-          <svg width="14" height="14"><circle cx="7" cy="7" r="3.5" fill="var(--risk-low)" /><circle cx="7" cy="7" r="6" fill="none" stroke="var(--ink)" /></svg>
+          <svg width="14" height="14" viewBox="-7 -7 14 14"><Marker band="low" r={3.5} /><circle r="6" fill="none" stroke="var(--ink)" /></svg>
           Root
         </div>
         <div className={styles.legendRow}>

@@ -3,6 +3,7 @@
 // Dev/admin tool: every call carries the admin token, which stays in this browser's localStorage.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Graph from "./Graph";
+import { MarkerIcon } from "./Marker";
 import styles from "./network.module.css";
 import {
   BAND_LABEL, RELATION_LABEL, STATUS_LABEL, layout,
@@ -199,13 +200,13 @@ export default function NetworkPage() {
             <tbody>
               {[...users]
                 .filter((u) => !search || `${u.name} ${u.public_id}`.toLowerCase().includes(search.toLowerCase()))
-                .sort((a, b) => b.risk - a.risk || a.displayed_trust - b.displayed_trust)
+                .sort((a, b) => b.risk - a.risk || a.trust - b.trust)
                 .map((u) => (
                   <tr key={u.id} className={u.id === selectedId ? styles.selectedRow : undefined} onClick={() => setSelectedId(u.id)}>
                     <td>{u.name}{u.is_root ? " (root)" : ""}</td>
                     <td className={styles.muted}>{STATUS_LABEL[u.gateway_status]}</td>
                     <td className={styles.num}><Swatch band={u.risk_band} /> {u.risk}</td>
-                    <td className={styles.num}>{u.displayed_trust}%</td>
+                    <td className={styles.num}>{u.trust}</td>
                   </tr>
                 ))}
             </tbody>
@@ -222,12 +223,10 @@ export default function NetworkPage() {
 }
 
 function Swatch({ band }: { band: NetUser["risk_band"] }) {
-  return (
-    <svg width="10" height="10" aria-hidden style={{ display: "inline-block", verticalAlign: "-1px" }}>
-      <circle cx="5" cy="5" r="4.5" fill={`var(--risk-${band})`} />
-    </svg>
-  );
+  return <MarkerIcon band={band} size={11} />;
 }
+
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 
 function Stat({ label, value, band }: { label: string; value: number; band?: NetUser["risk_band"] }) {
   return (
@@ -306,7 +305,16 @@ function UserCard({ user, data, busy, onSelect, onPass }: {
       <dl className={styles.kv}>
         <dt>Status</dt><dd>{user.is_root ? "Root · " : ""}{STATUS_LABEL[user.gateway_status]}{user.human ? "" : " (not verified human)"}</dd>
         <dt>Risk</dt><dd className={styles.num}><strong>{user.risk}</strong> / 100 · {BAND_LABEL[user.risk_band]}</dd>
-        <dt>Trust</dt><dd className={styles.num}>{user.displayed_trust}% (score {user.trust_score.toFixed(3)}{user.trust_penalty ? `, penalty −${user.trust_penalty.toFixed(1)}` : ""})</dd>
+        <dt>Trust</dt>
+        <dd className={styles.num}>
+          <strong>{user.trust}</strong> / 100
+          <div className={styles.muted}>
+            network {user.parts.network}/50 · vouches {user.parts.vouches}/30 · activity {signed(user.parts.activity)}
+          </div>
+          <div className={styles.muted}>
+            SybilRank score {user.trust_score.toFixed(2)}{user.trust_penalty ? `, penalty −${user.trust_penalty.toFixed(1)}` : ""}
+          </div>
+        </dd>
         <dt>Vouches</dt><dd className={styles.num}>{user.vouch_count} received · {vouchedFor.length} given</dd>
         <dt>Strikes</dt><dd className={styles.num}>{user.strikes}</dd>
         <dt>Can vouch</dt><dd>{user.can_vouch ? "Yes" : "No"}{user.is_root ? ` · direct adds ${user.can_add_directly ? "on" : "revoked"}` : ""}</dd>

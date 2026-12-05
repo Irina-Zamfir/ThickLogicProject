@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 import uuid
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import demo_network
@@ -77,6 +79,9 @@ def seed(sb, seed_value: int = 42) -> dict:
         sb.table("vouches").insert(part).execute()
     for part in chunks(relations):
         sb.table("relations").insert(part).execute()
+    activity = demo_activity(net, seed_value)
+    for part in chunks(activity):
+        sb.table("trust_events").insert(part).execute()
 
     group = lambda g: [uid(k) for k in net.keys(g)]
     fixed_into = lambda g: sorted({uid(e["voucher"]) for e in net.edges.values() if e["fixed"]
@@ -94,7 +99,45 @@ def seed(sb, seed_value: int = 42) -> dict:
         "names": {uid(k): n["name"] for k, n in net.nodes.items()},
     }
     TRUTH.write_text(json.dumps(truth, indent=1), encoding="utf-8")
-    return {"users": len(users), "vouches": len(vouches)}
+    return {"users": len(users), "vouches": len(vouches), "activity": len(activity)}
+
+
+# Activity on other apps (web/lib/activity.ts): same event names and weights, stored in trust_events
+# as "app:<app>:<event>". Gives the demo realistic variety: some people barely use apps, some a lot,
+# a few were caught misbehaving. The AI ring farms activity on purpose: it shouldn't save them.
+EVENTS = {"active_day": 1, "positive_contribution": 2, "abuse_report_upheld": -10, "spam_detected": -15}
+APPS = ["videoapp", "forum", "marketplace"]
+
+
+def demo_activity(net: demo_network.DemoNetwork, seed_value: int) -> list[dict]:
+    rng = random.Random(seed_value + 7)
+    now = datetime.now(timezone.utc)
+    rows: list[dict] = []
+
+    def add(key: str, event: str, n: int):
+        days = rng.sample(range(1, 60), min(n, 59))  # at most one per day per event
+        for d in days:
+            when = now - timedelta(days=d, minutes=rng.randint(0, 600))
+            rows.append({"user_id": uid(key), "delta": EVENTS[event],
+                         "reason": f"app:{rng.choice(APPS)}:{event}", "created_at": when.isoformat()})
+
+    for key, n in net.nodes.items():
+        group = n["group"]
+        if group == "ai":                       # bots farm engagement
+            add(key, "active_day", rng.randint(12, 25))
+            add(key, "positive_contribution", rng.randint(2, 6))
+            continue
+        if group == "village":                  # remote, rarely online
+            add(key, "active_day", rng.randint(0, 3))
+            continue
+        tier = rng.choices(["none", "light", "regular", "heavy"], weights=[15, 35, 30, 20])[0]
+        add(key, "active_day", {"none": 0, "light": rng.randint(1, 5), "regular": rng.randint(6, 14),
+                                "heavy": rng.randint(15, 30)}[tier])
+        if tier in ("regular", "heavy"):
+            add(key, "positive_contribution", rng.randint(0, 5))
+        if group == "human" and rng.random() < 0.06:   # a few real people behave badly
+            add(key, rng.choice(["abuse_report_upheld", "spam_detected"]), 1)
+    return rows
 
 
 if __name__ == "__main__":
@@ -106,4 +149,8 @@ if __name__ == "__main__":
     print(f"deleted {reset(sb)} demo users")
     if not args.reset:
         r = seed(sb, args.seed)
-        print(f"inserted {r['users']} users and {r['vouches']} vouches (+ relations); truth in {TRUTH.name}")
+        print(f"inserted {r['users']} users, {r['vouches']} vouches (+ relations), "
+              f"{r['activity']} app activity events; truth in {TRUTH.name}")
+        # compute trust scores right away (no flags yet), so nobody sits at a meaningless 0
+        import sybilrank
+        sybilrank.run(no_flags=True)

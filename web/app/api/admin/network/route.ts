@@ -2,6 +2,7 @@
 // Users (with risk), active vouches (with bridge marks) and all flags.
 import { errorResponse, requireAdmin } from "@/lib/admin";
 import { computeRisk } from "@/lib/risk";
+import { activitySums } from "@/lib/activity";
 import { displayName } from "@/lib/notifications";
 import { supabaseAdmin } from "@/lib/supabase";
 import type { Flag, UserWithTrust, Vouch } from "@/lib/types";
@@ -22,10 +23,11 @@ export async function GET(req: Request) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   try {
-    const [users, vouches, flags] = await Promise.all([
+    const [users, vouches, flags, activity] = await Promise.all([
       fetchAll<UserWithTrust>("users_with_trust", "*"),
       fetchAll<Vouch>("vouches", "voucher_id,vouchee_id,relation_type,challenge_id", (q) => q.eq("revoked", false)),
       fetchAll<Flag>("flags", "*", (q) => q.order("created_at", { ascending: false })),
+      activitySums(),
     ]);
 
     const active = flags.filter((f) => f.status === "open" || f.status === "reverifying");
@@ -36,12 +38,13 @@ export async function GET(req: Request) {
     return Response.json({
       generated_at: new Date().toISOString(),
       users: users.map((u) => {
-        const r = computeRisk(u);
+        const r = computeRisk(u, activity.get(u.id) ?? 0);
         return {
           id: u.id, name: displayName(u.name), public_id: u.public_id, status: u.status,
           is_root: u.is_root, strikes: u.strikes, can_vouch: u.can_vouch, can_add_directly: u.can_add_directly,
           vouch_count: u.vouch_count, trust_score: u.trust_score, trust_penalty: u.trust_penalty,
           displayed_trust: u.displayed_trust, risk: r.risk, risk_band: r.riskBand, human: r.human,
+          trust: r.trust, parts: r.parts,
           gateway_status: r.status, flag_id: flagOf.get(u.id) ?? null, demo: u.name.startsWith("demo_"),
         };
       }),

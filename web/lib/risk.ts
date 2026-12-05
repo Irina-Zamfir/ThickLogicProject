@@ -1,38 +1,68 @@
-// Risk factor for the gateway (gateway-api-proposal.md, section 3). PROPOSAL: the formula and
-// constants are not yet agreed by the team, so they live here instead of constants.ts.
-// Pure function: no database. Input is a row of Irina's `users_with_trust` view.
-import type { UserWithTrust } from "./types";
+// Trust and risk (gateway-api-proposal.md, section 3). PROPOSAL: not yet agreed by the team, so
+// the constants live here instead of constants.ts. Pure functions: no database.
+//
+// TRUST (0-100) = three parts you can explain to a person:
+//   network  0..50   how much trust reaches you through real people (SybilRank score minus penalties)
+//   vouches  0..30   how many humans vouch for you (3 = 10, each extra +5; roots get the full 30)
+//   activity -30..20 what other apps report about you (see activity.ts)
+// RISK (0-100) = 100 - trust, plus evidence (strikes, lost vouching rights), with overrides:
+//   pending / removed -> not human, risk 100;  under review -> at least RISK_FLAGGED_MIN.
+import { VOUCHES_REQUIRED } from "./constants";
+import type { User } from "./types";
 
-export const RISK_RANK_WEIGHT = 0.4;  // member rank contributes at most 40: only the bottom ~15%
-                                      // of members read "medium" from rank alone (0.6 made ~40% medium)
-export const RISK_PER_STRIKE = 15;    // each person you vouched for who was removed
-export const RISK_RESTRICTED = 20;    // lost vouching rights as a penalty
-export const RISK_FLAGGED_MIN = 80;   // floor while under review
-export const RISK_BAND_MEDIUM_MIN = 34;
-export const RISK_BAND_HIGH_MIN = 67;
+export const TRUST_NETWORK_MAX = 50;
+export const TRUST_NETWORK_FULL_SCORE = 1.2;   // trust_score is scaled so a median member scores 1.0
+export const TRUST_VOUCHES_AT_REQUIRED = 10;
+export const TRUST_PER_EXTRA_VOUCH = 5;
+export const TRUST_VOUCHES_MAX = 30;
+export const TRUST_ACTIVITY_MIN = -30;
+export const TRUST_ACTIVITY_MAX = 20;
+
+export const RISK_PER_STRIKE = 10;     // each person you vouched for who was removed
+export const RISK_RESTRICTED = 15;     // lost vouching rights as a penalty
+export const RISK_FLAGGED_MIN = 80;    // floor while under review
+export const RISK_BAND_MEDIUM_MIN = 45;
+export const RISK_BAND_HIGH_MIN = 70;
 
 export type RiskBand = "low" | "medium" | "high";
 export type GatewayStatus = "member" | "under_review" | "pending" | "removed";
-export type Risk = { human: boolean; status: GatewayStatus; risk: number; riskBand: RiskBand };
+export type TrustParts = { network: number; vouches: number; activity: number };
+export type Risk = {
+  human: boolean; status: GatewayStatus; risk: number; riskBand: RiskBand; trust: number; parts: TrustParts;
+};
+export type RiskInput = Pick<User, "status" | "is_root" | "strikes" | "can_vouch" | "trust_score" | "trust_penalty" | "vouch_count">;
 
 export function riskBand(risk: number): RiskBand {
   return risk >= RISK_BAND_HIGH_MIN ? "high" : risk >= RISK_BAND_MEDIUM_MIN ? "medium" : "low";
 }
 
-type RiskInput = Pick<UserWithTrust, "status" | "displayed_trust" | "strikes" | "can_vouch" | "is_root">;
+export function computeTrust(u: Omit<RiskInput, "status" | "strikes" | "can_vouch">, activity = 0): { trust: number; parts: TrustParts } {
+  const effective = Math.max(0, (u.trust_score ?? 0) - (u.trust_penalty ?? 0));
+  const network = TRUST_NETWORK_MAX * clamp(effective / TRUST_NETWORK_FULL_SCORE, 0, 1);
+  const n = u.vouch_count ?? 0;
+  const vouches = u.is_root ? TRUST_VOUCHES_MAX
+    : n < VOUCHES_REQUIRED ? TRUST_VOUCHES_AT_REQUIRED * (n / VOUCHES_REQUIRED)
+      : Math.min(TRUST_VOUCHES_MAX, TRUST_VOUCHES_AT_REQUIRED + TRUST_PER_EXTRA_VOUCH * (n - VOUCHES_REQUIRED));
+  const act = clamp(activity, TRUST_ACTIVITY_MIN, TRUST_ACTIVITY_MAX);
+  const parts = { network: Math.round(network), vouches: Math.round(vouches), activity: Math.round(act) };
+  return { trust: Math.round(clamp(network + vouches + act, 0, 100)), parts };
+}
 
-export function computeRisk(u: RiskInput): Risk {
-  if (u.status === "removed") return { human: false, status: "removed", risk: 100, riskBand: "high" };
-  if (u.status === "pending") return { human: false, status: "pending", risk: 100, riskBand: "high" };
+export function computeRisk(u: RiskInput, activity = 0): Risk {
+  const { trust, parts } = computeTrust(u, activity);
+  if (u.status === "removed") return { human: false, status: "removed", risk: 100, riskBand: "high", trust, parts };
+  if (u.status === "pending") return { human: false, status: "pending", risk: 100, riskBand: "high", trust, parts };
 
-  const rank = (100 - clamp(u.displayed_trust ?? 0, 0, 100)) * RISK_RANK_WEIGHT;
   const restricted = u.status === "member" && !u.can_vouch && !u.is_root;
-  let risk = rank + (u.strikes ?? 0) * RISK_PER_STRIKE + (restricted ? RISK_RESTRICTED : 0);
+  let risk = 100 - trust + (u.strikes ?? 0) * RISK_PER_STRIKE + (restricted ? RISK_RESTRICTED : 0);
   if (u.status === "flagged") risk = Math.max(risk, RISK_FLAGGED_MIN);
   risk = Math.round(clamp(risk, 0, 100));
 
   // A flag means "re-verifying", not "AI": they stay human until they fail.
-  return { human: true, status: u.status === "flagged" ? "under_review" : "member", risk, riskBand: riskBand(risk) };
+  return {
+    human: true, status: u.status === "flagged" ? "under_review" : "member",
+    risk, riskBand: riskBand(risk), trust, parts,
+  };
 }
 
 function clamp(x: number, lo: number, hi: number) {

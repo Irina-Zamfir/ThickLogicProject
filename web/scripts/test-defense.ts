@@ -132,13 +132,17 @@ async function main() {
   const leftovers = rendered.filter((x) => /\{\w+\}|undefined|null|NaN/.test(x.title + x.body));
   check(`all ${rendered.length} rendered notifications are clean`, leftovers.length === 0, JSON.stringify(leftovers[0] ?? ""));
 
-  console.log("\nRisk factor (gateway proposal)");
-  const base = { is_root: false, strikes: 0, can_vouch: true, displayed_trust: 0 };
-  check("member with no strikes is never high from rank alone", computeRisk({ ...base, status: "member" }).riskBand !== "high");
-  const flagged = computeRisk({ ...base, status: "flagged", displayed_trust: 90 });
+  console.log("\nTrust and risk (gateway proposal)");
+  const base = { is_root: false, strikes: 0, can_vouch: true, trust_score: 1.0, trust_penalty: 0, vouch_count: 4, status: "member" as const };
+  check("typical member (well connected, 4 vouches, some activity) is low risk", computeRisk(base, 5).riskBand === "low",
+    `risk ${computeRisk(base, 5).risk}`);
+  check("more humans vouching = more trust", computeRisk({ ...base, vouch_count: 7 }).trust > computeRisk(base).trust);
+  check("activity on apps raises trust, abuse lowers it",
+    computeRisk(base, 15).trust > computeRisk(base).trust && computeRisk(base, -25).trust < computeRisk(base).trust);
+  const flagged = computeRisk({ ...base, status: "flagged" }, 20);
   check("flagged = under_review, risk >= 80, still human", flagged.status === "under_review" && flagged.risk >= 80 && flagged.human);
   check("removed = not human", !computeRisk({ ...base, status: "removed" }).human);
-  check("restricted bridge is high risk", computeRisk({ ...base, status: "member", strikes: 2, can_vouch: false, displayed_trust: 50 }).riskBand === "high");
+  check("restricted bridge is high risk", computeRisk({ ...base, strikes: 2, can_vouch: false, trust_penalty: 0.4 }).riskBand === "high");
 
   console.log("\nLeaving a fresh demo network behind for the next run...");
   await runGraphScript("seed_demo_network.py");

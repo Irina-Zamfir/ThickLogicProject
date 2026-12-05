@@ -22,6 +22,10 @@
   --part-network: #1757ac;
   --part-vouches: #257de0;
   --part-activity: #84b9f3;
+  /* selected person's vouches: in = blue (same as the "vouches" trust part, which they build),
+     out = magenta. Checked with validate_palette.js: pass light and dark, and stay clear of risk red */
+  --vouch-in: #257de0;
+  --vouch-out: #e24d8b;
 
   display: grid;
   grid-template-columns: minmax(0, 1fr) 380px;
@@ -50,6 +54,8 @@
     --part-network: #84b9f3;
     --part-vouches: #338ced;
     --part-activity: #1757ac;
+    --vouch-in: #338ced;
+    --vouch-out: #e86c9d;
   }
 }
 

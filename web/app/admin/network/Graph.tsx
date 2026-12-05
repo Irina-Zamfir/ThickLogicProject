@@ -22,7 +22,16 @@ type Props = {
 
 const fill = (u: NetUser) => (u.status === "removed" ? "var(--removed)" : `var(--risk-${u.risk_band})`);
 const bandOf = (u: NetUser) => (u.status === "removed" ? "removed" as const : u.risk_band);
-const markerRadius = (u: NetUser, scale: number) => (u.status === "removed" ? 3.5 : u.is_root ? 6.5 : 5) * scale;
+/** Small arrow in the colour of a selected person's incoming / outgoing vouches (legend, side panel). */
+export function VouchIcon({ dir }: { dir: "in" | "out" }) {
+  const c = dir === "in" ? "var(--vouch-in)" : "var(--vouch-out)";
+  return (
+    <svg width="14" height="14" aria-hidden="true" style={{ display: "inline-block", verticalAlign: "-2px", flex: "none" }}>
+      <line x1="1" y1="7" x2="8" y2="7" stroke={c} strokeWidth="2" /><polygon points="13,7 7,3.5 7,10.5" fill={c} />
+    </svg>
+  );
+}
+const markerRadius =(u: NetUser, scale: number) => (u.status === "removed" ? 3.5 : u.is_root ? 6.5 : 5) * scale;
 /** Marker plus its root / under-review ring: where an edge should stop. */
 const outerRadius = (u: NetUser, scale: number) =>
   markerRadius(u, scale) + (u.is_root || u.status === "flagged" ? 3.6 * scale : 0);
@@ -147,7 +156,9 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
             if (tipAt - head <= start) return null; // nodes overlap: nothing sensible to draw
             const tip = { x: a.x + ux * tipAt, y: a.y + uy * tipAt };
             const base = { x: tip.x - ux * head, y: tip.y - uy * head };
-            const colour = strong ? "var(--ink)" : "var(--edge)";
+            // selected person: blue = vouched for them, magenta = they vouch for
+            const colour = touches ? (e.target === selectedId ? "var(--vouch-in)" : "var(--vouch-out)")
+              : e.bridge ? "var(--ink)" : "var(--edge)";
             return (
               <g key={i} opacity={neighbours && !touches && !e.bridge ? 0.25 : strong ? 1 : 0.7}>
                 <line
@@ -261,6 +272,12 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
           <svg width="14" height="14"><line x1="1" y1="7" x2="8" y2="7" stroke="var(--ink)" strokeWidth="1.4" /><polygon points="13,7 7,4 7,10" fill="var(--ink)" /></svg>
           Vouch: voucher → person vouched for
         </div>
+        {selectedId && (
+          <>
+            <div className={styles.legendRow}><VouchIcon dir="in" /> Vouched for {byId.get(selectedId)?.name ?? "them"}</div>
+            <div className={styles.legendRow}><VouchIcon dir="out" /> {byId.get(selectedId)?.name ?? "They"} vouches for</div>
+          </>
+        )}
         <div className={styles.legendRow}>
           <svg width="14" height="14"><line x1="1" y1="7" x2="13" y2="7" stroke="var(--ink)" strokeWidth="2" strokeDasharray="4 2" /></svg>
           Bridge vouch into a flagged group

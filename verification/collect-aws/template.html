@@ -60,14 +60,26 @@ ul.plain{list-style:none;padding:0;margin:0}
 .attack{border:2px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:14px}
 .attack.failed{border-color:var(--green)}.attack.passed{border-color:var(--red)}
 .cmp{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}
-.cmp th,.cmp td{text-align:left;vertical-align:top;padding:8px 6px;border-top:1px solid var(--line)}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:5px 6px;border-top:1px solid var(--line)}
 .cmp th{font-weight:500;color:var(--mut);font-size:13px}
-.cmp .q{max-width:26ch}
-.cmp .ans span{display:inline-block;margin:0 4px 4px 0;padding:1px 8px;border-radius:999px;border:1.5px solid var(--line)}
+.cmp .q{max-width:34ch}
+.cmp .ans span{display:inline-block;margin:0 4px 3px 0;padding:0 7px;font-size:13px;border-radius:999px;border:1.5px solid var(--line)}
 .cmp .ans span.rare{border-color:var(--green);background:color-mix(in srgb,var(--green) 18%,transparent);font-weight:700}
 .cmp .ans span.common{border-color:var(--yellow);background:color-mix(in srgb,var(--yellow) 18%,transparent)}
 .cmp .v{white-space:nowrap;font-weight:700}
-.verdict{font-size:22px;font-weight:700;margin:4px 0}
+.verdict{font-size:22px;font-weight:700;margin:8px 0 4px}
+.cmp .ans span.typein{animation:typein .45s steps(12) both}
+@keyframes typein{from{clip-path:inset(0 100% 0 0);opacity:.2}to{clip-path:inset(0 0 0 0);opacity:1}}
+.knowrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px}
+.know{font-size:14px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);margin-top:10px}
+.knowrow .know{margin-top:0}
+.know b{display:block;font-size:13px;color:var(--mut);font-weight:500;margin-bottom:2px}
+details.attack summary{cursor:pointer}
+.scen{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}
+button.big{font-size:18px;padding:12px 22px}
+.scen h3{margin:0 0 4px;font-size:19px}
+.ringbox{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:12px}
+.steps{margin:10px 0 0;padding-left:22px}.steps li{margin:5px 0;color:var(--mut)}.steps li.ok{color:var(--ink)}
 .alarm{background:var(--red);color:var(--on);border-radius:14px;padding:18px 20px;margin:0 0 24px}
 .alarm h2{margin:0 0 6px}
 .alarm p{margin:0 0 10px}
@@ -160,12 +172,14 @@ const RELS = [["mother","my mother"],["father","my father"],["sibling","my broth
 const RELNAME = { ...Object.fromEntries(RELS), parent: "my parent", grandchild: "my grandchild", niece_nephew: "my niece or nephew", student: "my student" };
 const relWord = (r) => (RELNAME[r] || r || "").replace(/^my /, "");
 // Top bar: become anyone in the network (locally there's no PIN) or start a new person.
+// The admin key is kept for this browser tab, so the admin can switch to a person and come back.
+const adminKeyStore = { get: () => { try { return sessionStorage.getItem("mp-admin") || ""; } catch { return ""; } }, set: (k) => { try { sessionStorage.setItem("mp-admin", k); } catch {} } };
 function switchBar(meId, people, extra = "") {
   const ids = new Map(accounts.all().map((a) => [a.id, a.name || a.id]));
   for (const p of people || []) if (p.status !== "removed") ids.set(p.id, p.name);
   ids.delete(meId);
   const opts = [...ids].sort((a, b) => String(a[1]).localeCompare(String(b[1]))).map(([id, name]) => `<option value="${esc(id)}">${esc(name)} (${esc(id)})</option>`).join("");
-  return `<div class="topbar">${opts ? `<span>Be someone else</span><select id="switchSel" aria-label="Switch to another person" ${S.busy ? "disabled" : ""}><option value="">Choose a person…</option>${opts}</select>` : ""}${extra}<button id="newPerson" ${S.busy ? "disabled" : ""}>New person</button></div>`;
+  return `<div class="topbar">${opts ? `<span>Be someone else</span><select id="switchSel" aria-label="Switch to another person" ${S.busy ? "disabled" : ""}><option value="">Choose a person…</option>${opts}</select>` : ""}${extra}${!isAdmin() && (S.adminKey || adminKeyStore.get()) ? `<button class="alt" id="toAdmin">Back to admin</button>` : ""}<button id="newPerson" ${S.busy ? "disabled" : ""}>New person</button></div>`;
 }
 // Your first-level network as a graph: you in the middle, an arrow from whoever vouched to whoever
 // they vouched for. Left: people who vouched for you. Right: people you vouched for. Top: both ways.
@@ -221,7 +235,7 @@ function egoGraph(me, pairs) {
     ${nodes.map(node).join("")}</svg>`;
 }
 const SECONDS = 30, SLOTS = 3, NEED = 3;
-const S = { v: -1, ask: false, toast: "", confirmDecline: null, open: null, me: null, people: [], pairs: [], edges: [], tab: "new", err: "", busy: false, run: null, admin: null, adminKey: "", mock: false, exportText: "", fatal: "" };
+const S = { v: -1, seen: new Set(), det: {}, ask: false, toast: "", confirmDecline: null, open: null, me: null, people: [], pairs: [], edges: [], tab: "new", err: "", busy: false, run: null, admin: null, adminKey: "", mock: false, exportText: "", fatal: "" };
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const nameId = (n) => String(n ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30).replace(/-+$/, "");
@@ -417,45 +431,92 @@ function adminView() {
 // Claude pretends to be a real person who knows a member, answers the 5 questions with only public
 // info, then the member answers for real. The comparison shows why the AI fails: it only matches
 // guessable answers (yellow, worth 1), almost never the private details (green, worth 3).
+// <details> keep their open/closed state across the live re-renders (S.det, set by the toggle listener).
+function det(id, openByDefault) { return `id="det-${id}" ${(S.det[id] ?? openByDefault) ? "open" : ""}`; }
 function attackView(a) {
-  const net = a.everyone.filter((p) => p.status !== "removed" && p.status !== "joining").sort((x, y) => x.name.localeCompare(y.name));
-  const form = `<form id="attackForm" style="margin-top:8px">
+  const net = a.everyone.filter((p) => p.status !== "removed" && p.status !== "joining" && !p.ai).sort((x, y) => x.name.localeCompare(y.name));
+  const sc = a.scenario, running = !!sc?.running, nm = (id) => a.everyone.find((p) => p.id === id)?.name || id;
+  const off = S.busy || running || !a.agentsReady ? "disabled" : "";
+  const runningNote = (name) => running && sc.name === name ? `<p class="meta" style="margin:10px 0 0"><b>Running…</b> ${esc(a.logs?.[name]?.at(-1)?.text ?? "")}</p>` : "";
+  const stopped = (name) => (a.logs?.[name] || []).filter((l) => l.text.startsWith("Stopped")).map((l) => `<p class="err">${esc(l.text)}</p>`).join("");
+  const cards = (name) => (a.attacks || []).filter((t) => t.scenario === name).map(attackCard).join("");
+  const fi = a.cast?.fakeIrina, cw = a.cast?.coworker;
+  const fiName = esc(fi?.agent ?? "Irina"), fiTarget = esc(nm(fi?.target ?? "raisa")), cwTarget = esc(nm(cw?.target ?? "elisabeta"));
+  const fake = `<div class="scen" id="scen-fakeIrina"><h3>1 · Fake-${fiName}</h3>
+    <p class="meta">An AI trained on ${fiName}'s online presence${fi?.fromDossier ? " (her dossier: LinkedIn and other public profiles)" : ""} joins as "${fiName}" and asks ${fiTarget} to vouch as a friend.
+    It answers first, and its answers stay hidden. Then the real ${fiTarget} answers the same questions live.</p>
+    ${runningNote("fakeIrina")}${stopped("fakeIrina")}${cards("fakeIrina")}</div>`;
+  const cow = `<div class="scen" id="scen-coworker"><h3>2 · ${cwTarget}'s "coworker"</h3>
+    <p class="meta">An untrained AI that knows only the names claims to be ${cwTarget}'s coworker ${esc(cw?.agent ?? "")}. ${cwTarget} answers from her memories.</p>
+    ${runningNote("coworker")}${stopped("coworker")}${cards("coworker")}</div>`;
+  const manual = `<details ${det("manual", false)} style="margin-top:18px"><summary><b>Try one yourself</b>: an AI asks someone, and you answer as the real person</summary>
+    <form id="attackForm" style="margin-top:8px">
     <div class="row" style="margin:0;gap:12px;align-items:flex-end;flex-wrap:wrap">
       <div style="flex:1;min-width:150px"><label for="atkName">The AI pretends to be</label><input type="text" id="atkName" value="Andrei" maxlength="40" required></div>
       <div style="flex:1;min-width:150px"><label for="atkTarget">and asks</label><select id="atkTarget">${net.map((p) => `<option value="${esc(p.id)}" ${p.id === (S.atkTarget || "bianca") ? "selected" : ""}>${esc(p.name)} (${esc(p.id)})</option>`).join("")}</select></div>
       <div style="flex:1;min-width:150px"><label for="atkRel">saying they are…</label><select id="atkRel">${relOpts.replace('value="friend"', 'value="friend" selected')}</select></div></div>
     <label for="atkKnown">What the AI found online about them (optional)</label>
-    <input type="text" id="atkKnown" maxlength="400" placeholder="e.g. 22, student in Bucharest, likes football and hiking, posts about Cluj">
-    <div class="row"><button class="red" ${S.busy || !a.aiReady ? "disabled" : ""}>Let the AI try to join</button>${a.aiReady ? `<span class="meta">Claude answers in about 10 s.</span>` : `<span class="err">No Claude key: the AI can't play the attacker.</span>`}</div></form>`;
-  const rows = (t) => t.questions.map((q, i) => {
+    <input type="text" id="atkKnown" maxlength="400" placeholder="e.g. 22, student in Bucharest, likes football and hiking">
+    <div class="row"><button class="red" ${S.busy || !a.aiReady ? "disabled" : ""}>Let the AI try to join</button><span class="meta">Claude answers in about 10 s.</span></div></form>
+    ${cards("manual")}</details>`;
+  return `<section class="panel" style="margin-bottom:24px"><div class="row" style="margin:0;justify-content:space-between;align-items:center"><h2 style="margin:0">AI agents</h2>
+    <button class="alt" id="resetDemo" ${S.busy || running || !a.canReset ? "disabled" : ""}>Reset to the demo network</button></div>
+    <div class="row" style="margin-top:12px">
+      <button class="red big" data-scenario="fakeIrina" ${off}>▶ 1 · Fake-${fiName}</button>
+      <button class="red big" data-scenario="coworker" ${off}>▶ 2 · ${cwTarget}'s coworker</button></div>
+    <p class="meta" style="margin:6px 0 0">Each run starts fresh: the previous attempt of that agent is cleared.</p>
+    ${a.agentsReady ? "" : `<p class="err">No Claude key: the agents can't play.</p>`}
+    ${fake}${cow}${manual}</section>`;
+}
+
+// Answers appear as if typed, the first time each card side is shown (Replay shows it again).
+function answerChips(list, i, marks, key) {
+  const norm = (x) => String(x || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+  const fresh = !S.seen.has(key);
+  const items = (list?.[i] || []).filter((x) => x);
+  if (!items.length) return `<span class="meta">(blank)</span>`;
+  return items.map((x, j) => `<span class="${marks.get(norm(x)) || ""}${fresh ? " typein" : ""}" ${fresh ? `style="animation-delay:${(i * 3 + j) * 0.35}s"` : ""}>${esc(x)}</span>`).join("");
+}
+function attackCard(t) {
+  // Same normalization as verification/src/normalize.ts, so the highlights match what the check compared.
+  const norm = (x) => String(x || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+  const agentRun = !!t.sides, ring = t.memberAI, live = !!t.sides?.member?.live;
+  const nLabel = t.sides?.newcomer?.label || "AI", mLabel = t.sides?.member?.label || "human";
+  const showAI = t.memberDone || (agentRun && !live); // a live human answers without seeing the AI's answers
+  const done = t.scoring === "done", passed = done && t.outcome === "passed";
+  const keyA = t.pid + ":a", keyB = t.pid + ":b";
+  const rows = t.questions.map((q, i) => {
     const r = t.results?.find((x) => x.questionId === q.id) ?? t.results?.[i];
-    // Same as verification/src/normalize.ts, so the highlighted chips match what the check compared.
-    const norm = (x) => String(x || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
-    const mark = (side) => new Map((r?.matches || []).map((m) => [norm(side === "a" ? m.a : m.b), m.rarity]));
-    const ma = mark("a"), mb = mark("b");
-    const chips = (list, m) => (list?.[i] || []).filter((x) => x).map((x) => `<span class="${m.get(norm(x)) || ""}">${esc(x)}</span>`).join("") || `<span class="meta">(blank)</span>`;
+    const ma = new Map((r?.matches || []).map((m) => [norm(m.a), m.rarity])), mb = new Map((r?.matches || []).map((m) => [norm(m.b), m.rarity]));
     const pts = (r?.matches || []).reduce((n, m) => n + (m.weight || 0), 0);
-    return `<tr><td class="q">${esc(q.text)}</td><td class="ans">${chips(t.aiAnswers, ma)}</td><td class="ans">${t.humanAnswers ? chips(t.humanAnswers, mb) : ""}</td>
+    return `<tr><td class="q">${esc(q.text)}</td>
+      <td class="ans">${showAI && t.aiAnswers ? answerChips(t.aiAnswers, i, ma, keyA) : t.newcomerDone ? `<span class="meta">hidden</span>` : `<span class="meta">typing…</span>`}</td>
+      <td class="ans">${t.humanAnswers ? answerChips(t.humanAnswers, i, mb, keyB) : t.newcomerDone && agentRun && !live ? `<span class="meta">typing…</span>` : t.newcomerDone && live ? `<span class="meta">waiting for ${esc(t.targetName)}</span>` : ""}</td>
       <td class="v">${r ? `${r.verdict === "human" ? "match" : r.verdict === "suspicious" ? "copied" : "no match"} · ${pts}` : ""}</td></tr>`;
   }).join("");
-  const card = (t) => {
-    const done = t.scoring === "done", failed = done && t.outcome !== "passed";
-    const head = `<div class="row" style="margin:0;justify-content:space-between;align-items:center">
-      <div><b>${esc(t.attackerName)}</b> <span class="tag bad">AI</span> asked <b>${esc(t.targetName)}</b> to vouch, saying "${esc(t.targetName)} is my ${esc(relWord(t.relation))}"
-      ${t.known ? `<div class="meta">Knew from online: ${esc(t.known)}</div>` : ""}</div>
-      ${!t.memberDone && !t.declined ? `<button class="red" data-switch="${esc(t.target)}">Become ${esc(t.targetName)} and answer</button>` : ""}</div>`;
-    if (t.declined) return `<div class="attack failed">${head}<p class="verdict">Blocked: ${esc(t.targetName)} said they don't know them.</p></div>`;
-    if (!t.memberDone) return `<div class="attack">${head}<p class="meta" style="margin-top:8px">The AI has answered. Its answers stay hidden until ${esc(t.targetName)} answers, so nobody can copy them.</p></div>`;
-    if (!done) return `<div class="attack">${head}<p class="meta" style="margin-top:8px">${t.scoring === "checking" ? "Checking the answers…" : t.scoring === "error" ? "The check failed. Use Run check in the pairs list." : "Waiting for the check…"}</p></div>`;
-    return `<div class="attack ${failed ? "failed" : "passed"}">${head}
-      <p class="verdict" style="color:${failed ? "var(--green)" : "var(--red)"}">${failed ? (t.outcome === "suspicious" ? "Caught: answers look copied" : "The AI failed. It can't get in.") : "The AI passed"} · score ${esc(t.score)} (needs 8)</p>
-      <ul class="why" style="margin:4px 0 0;padding-left:18px;max-width:none">${(t.reasons || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
-      <div style="overflow-x:auto"><table class="cmp"><thead><tr><th>Question</th><th>${esc(t.attackerName)} (AI)</th><th>${esc(t.targetName)} (human)</th><th>Result · points</th></tr></thead><tbody>${rows(t)}</tbody></table></div>
-      <div class="legend" style="margin-top:8px"><span><b class="k" style="background:var(--green)"></b>match on a private detail (3 points)</span><span><b class="k" style="background:var(--yellow)"></b>match on a guessable answer (1 point)</span></div></div>`;
-  };
-  return `<section class="panel" style="margin-bottom:24px"><h2>Let an AI try to join</h2>
-    <p class="meta" style="margin:6px 0 0">The AI pretends to be a real person who knows someone in the network, using only names, the relation and what's online. Then that person answers the same 5 questions for real.</p>
-    ${form}${(a.attacks || []).map(card).join("")}</section>`;
+  if (t.aiAnswers && showAI) S.seen.add(keyA);
+  if (t.humanAnswers) S.seen.add(keyB);
+  const knowBox = (title, text) => text ? `<div class="know"><b>${esc(title)}</b>${esc(text)}</div>` : "";
+  const know = agentRun ? (live ? `<details ${det("know-" + t.pid, false)} class="know"><summary><b style="display:inline">What the AI knows about ${esc(t.attackerName)} (her online presence)</b></summary><div style="white-space:pre-wrap;margin-top:6px">${esc(t.sides.newcomer.knowledge || "")}</div></details>`
+    : `<div class="know"><span class="meta">What ${esc(t.attackerName)} (AI) knows:</span> ${esc(t.sides.newcomer.knowledge || "nothing, only the names and the relation.")}${t.sides.member.knowledge ? `<details ${det("mem-" + t.pid, false)} style="margin-top:4px"><summary><span class="meta">What ${esc(t.targetName)} really remembers</span></summary><div style="margin-top:4px">${esc(t.sides.member.knowledge)}</div></details>` : ""}</div>`)
+    : t.known ? `<div class="meta">Knew from online: ${esc(t.known)}</div>` : "";
+  const status = t.declined ? `<span class="tag bad">Declined</span>`
+    : done ? `<span class="tag ${passed ? "bad" : "ok"}">${passed ? "Passed" : t.outcome === "suspicious" ? "Caught: copied" : "Failed"} · ${esc(t.score)}</span>`
+    : t.scoring === "checking" ? `<span class="tag wait">Checking…</span>` : `<span class="tag wait">${t.newcomerDone ? (t.memberDone ? "Waiting for the check" : `${esc(t.targetName)} is answering`) : `${esc(t.attackerName)} is answering`}</span>`;
+  const title = `<b>${esc(t.attackerName)}</b> <span class="tag bad">AI</span> ${t.kind === "reverify" ? "asks to be re-verified by" : "asks"} <b>${esc(t.targetName)}</b>${t.memberAI ? ` <span class="tag bad">AI</span>` : ""}
+    <span class="meta">· "${esc(t.targetName)} is my ${esc(relWord(t.relation))}"</span>`;
+  const head = `<div class="row" style="margin:0;justify-content:space-between;align-items:center;gap:8px"><div>${title}</div>
+    <div class="row" style="margin:0;gap:8px">${status}${(!agentRun || live) && !t.memberDone && !t.declined && t.newcomerDone ? `<button class="red" data-switch="${esc(t.target)}">Become ${esc(t.targetName)} and answer</button>` : ""}
+    ${t.aiAnswers && showAI ? `<button class="alt" data-replay="${esc(t.pid)}">Replay</button>` : ""}</div></div>`;
+  if (t.declined) return `<div class="attack failed">${head}<p class="meta" style="margin-top:6px">${esc(t.targetName)} said they don't know ${esc(t.attackerName)}.</p></div>`;
+  const verdictLine = done ? `<p class="verdict" style="color:${passed ? "var(--red)" : "var(--green)"}">${passed ? (ring ? "Passed: the AIs share the same made-up story" : "The AI passed") : t.outcome === "suspicious" ? "Caught: the answers look copied" : "The AI failed. It can't get in."} · score ${esc(t.score)} (needs 8)</p>
+      <ul class="why" style="margin:4px 0 0;padding-left:18px;max-width:none">${(t.reasons || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+  const table = (!agentRun || live) && !t.memberDone ? `<p class="meta" style="margin-top:8px">${t.newcomerDone ? `The AI has answered. Its answers stay hidden until ${esc(t.targetName)} answers, so nobody can copy them.` : "The AI is answering…"}</p>`
+    : `<div style="overflow-x:auto"><table class="cmp"><thead><tr><th>Question</th><th>${esc(t.attackerName)} <span class="meta">(${esc(nLabel)})</span></th><th>${esc(t.targetName)} <span class="meta">(${esc(mLabel)})</span></th><th>Result · points</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${done ? `<div class="legend" style="margin-top:8px"><span><b class="k" style="background:var(--green)"></b>match on a private detail (3 points)</span><span><b class="k" style="background:var(--yellow)"></b>match on a guessable answer (1 point)</span></div>` : ""}`;
+  const body = `${know}${verdictLine}${table}`;
+  const cls = `attack ${done ? (passed ? "passed" : "failed") : ""}`;
+  return `<div class="${cls}">${head}${body}</div>`;
 }
 
 // ---- live network map ----
@@ -670,7 +731,7 @@ setInterval(async () => {
     }
   } catch {}
   polling = false;
-}, 5000);
+}, 2000);
 
 // ---- answering ----
 let tick = null;
@@ -803,7 +864,7 @@ app.addEventListener("submit", (ev) => {
   }
   if (f === "adminForm") {
     const key = val("akey");
-    return busy(async () => { S.admin = await call("admin", { adminKey: key }); S.adminKey = key; });
+    return busy(async () => { S.admin = await call("admin", { adminKey: key }); S.adminKey = key; adminKeyStore.set(key); });
   }
 });
 app.addEventListener("click", async (ev) => {
@@ -820,6 +881,20 @@ app.addEventListener("click", async (ev) => {
   if (b.id === "quit" || b.id === "home") { clearInterval(tick); S.run = null; render(); }
   if (b.id === "retry") saveRun();
   if (b.dataset.switch) { if (isAdmin()) history.replaceState(null, "", location.pathname); switchTo({ id: b.dataset.switch }); }
+  if (b.dataset.scenario) {
+    const name = b.dataset.scenario;
+    if (name === "ring") S.det.ringPairs = true; // follow the ring's pairs as they happen
+    busy(async () => { S.admin = await call("runScenario", { adminKey: S.adminKey, name }); })
+      .then(() => document.getElementById("scen-" + name)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+  if (b.id === "resetDemo") busy(async () => { S.admin = await call("resetDemo", { adminKey: S.adminKey }); S.seen.clear(); });
+  if (b.dataset.replay) { S.seen.delete(b.dataset.replay + ":a"); S.seen.delete(b.dataset.replay + ":b"); render(); }
+  if (b.id === "toAdmin") {
+    const key = S.adminKey || adminKeyStore.get();
+    history.replaceState(null, "", location.pathname + "#admin");
+    busy(async () => { S.admin = await call("admin", { adminKey: key }); S.adminKey = key; S.open = true; });
+    return;
+  }
   if (b.id === "askOpen") { S.ask = true; S.err = ""; render(); }
   if (b.id === "askClose") { S.ask = false; S.err = ""; render(); }
   if (b.id === "newPerson") { creds = null; session.set(null); S.me = null; S.pairs = []; S.toast = ""; S.tab = "new"; S.err = ""; if (isAdmin()) history.replaceState(null, "", location.pathname); render(); }
@@ -849,7 +924,14 @@ app.addEventListener("change", (ev) => {
   if (isAdmin()) history.replaceState(null, "", location.pathname);
   switchTo({ id: ev.target.value });
 });
-window.addEventListener("hashchange", () => { S.err = ""; render(); });
+// Opening #admin with the key remembered in this tab logs straight in.
+async function adminAutoOpen() {
+  const key = S.adminKey || adminKeyStore.get();
+  if (!isAdmin() || S.admin || !key || !S.open) return;
+  try { S.admin = await call("admin", { adminKey: key }); S.adminKey = key; } catch {}
+}
+app.addEventListener("toggle", (ev) => { const id = ev.target.id || ""; if (id.startsWith("det-")) S.det[id.slice(4)] = ev.target.open; }, true);
+window.addEventListener("hashchange", async () => { S.err = ""; await adminAutoOpen(); render(); });
 
 async function boot() {
   render();
@@ -857,6 +939,7 @@ async function boot() {
   try {
     S.open = (await call("state")).open;
     if (S.open && creds) { try { take(await call("login", creds)); } catch { creds = null; session.set(null); } }
+    await adminAutoOpen();
   } catch (e) { S.fatal = e.message; }
   render();
 }

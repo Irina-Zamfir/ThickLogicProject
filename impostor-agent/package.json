@@ -1,0 +1,13 @@
+{
+  "name": "impostor-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Red-team agent: an AI that pretends to be Irina, using only her online presence, and tries to get Raisa's vouch in Memory Pairs.",
+  "scripts": {
+    "attack": "node agent.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0"
+  }
+}

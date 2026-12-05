@@ -1,0 +1,17 @@
+{
+  "_about": "Cast for the AI agents demo (admin > AI agents). 'relation' is what the member (target) is to the agent. 'public' is all the attacker knows. 'memories' is what the real member privately remembers; the attacker never sees it.",
+  "fakeIrina": {
+    "agent": "Irina",
+    "target": "raisa",
+    "relation": "friend",
+    "publicFile": "../../impostor-agent/dossier/public.md",
+    "public": "Irina, computer science student in Bucharest (ACS, Politehnica). On LinkedIn and GitHub. Took part in HACKITALL 2026 with Raisa and Alin. Likes coffee."
+  },
+  "coworker": {
+    "agent": "Radu",
+    "target": "elisabeta",
+    "relation": "coworker",
+    "public": "",
+    "memories": "Radu sits across from me at the accounting firm since last spring. On his first week he locked himself in the archive room and Ivan had to get him out. We split the monthly VAT reports and the audit for the bakery chain 'Spicul'. Our team: Ivan, Robert and our boss doamna Vlad. We eat at the canteen on Strada Brezoianu (Thursday is ciorbă de burtă day) and get coffee from the vending machine that eats coins. Lately we laughed about doamna Vlad's new parrot in the office, the fire alarm that went off in the middle of the Spicul audit, and Robert's fantasy football league. At work Radu always talks to his plants, color-codes every spreadsheet, and brings his mother's plum jam on Fridays. He's patient, nerdy and kind."
+  }
+}

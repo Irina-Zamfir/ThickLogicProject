@@ -61,13 +61,22 @@ if (!existsSync(KEY_FILE)) writeFileSync(KEY_FILE, randomBytes(12).toString("bas
 const adminKey = readFileSync(KEY_FILE, "utf8").trim();
 // The Claude key comes from the project's .env (like npm run test:live). Its value is never printed.
 try { process.loadEnvFile(new URL("../../.env", import.meta.url)); } catch {}
-let scorer = null, impostor = null, scoringNote = "off (no Claude key found in .env)";
+let scorer = null, impostor = null, agent = null, scoringNote = "off (no Claude key found in .env)";
 try {
-  const { createClaudeLLM, readClaudeKey, scorePair, impostorAnswers } = await import("./lambda/verification.mjs");
+  const { createClaudeLLM, readClaudeKey, scorePair, impostorAnswers, agentAnswers } = await import("./lambda/verification.mjs");
   if (readClaudeKey()) { const llm = createClaudeLLM(); scorer = (input) => scorePair(input, llm);
-    if (impostorAnswers) impostor = (input) => impostorAnswers(input, llm); scoringNote = `on (${llm.model}, 2 calls per pair once both answered)`; }
+    if (impostorAnswers) impostor = (input) => impostorAnswers(input, llm);
+    if (agentAnswers) agent = (input) => agentAnswers(input, llm); scoringNote = `on (${llm.model}, 2 calls per pair once both answered)`; }
 } catch { scoringNote = "off (run: python collect-aws/build.py, to bundle the scorer)"; }
-const api = createApi({ store, bank, adminKey, scorer, impostor }); // no PIN locally
+// AI agents demo: who the agents pretend to be (demo-agents.json) and the network to reset to.
+const readJson = (u) => (existsSync(u) ? JSON.parse(readFileSync(u, "utf8")) : null);
+const cast = readJson(here("./demo-agents.json"));
+// Fake-Irina knows Irina's online presence from impostor-agent/dossier/public.md (git-ignored), if filled in.
+if (cast?.fakeIrina?.publicFile) {
+  const f = here(cast.fakeIrina.publicFile);
+  if (existsSync(f)) { cast.fakeIrina.public = readFileSync(f, "utf8").trim(); cast.fakeIrina.fromDossier = true; }
+}
+const api = createApi({ store, bank, adminKey, scorer, impostor, agent, cast, demoData: readJson(DEMO) }); // no PIN locally
 
 createServer(async (req, res) => {
   const send = (status, type, body) => { res.writeHead(status, { "content-type": type }); res.end(body); };

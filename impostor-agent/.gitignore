@@ -1,0 +1,6 @@
+# Personal data: never commit
+dossier/public.md
+dossier/private-history.md
+# Run reports contain the questions and both sides' answers
+runs/
+node_modules/

@@ -110,6 +110,13 @@ export default function Graph({
   }, []);
 
   const hasClusters = !!clusters?.length;
+  // Cluster view (overlay on): a member stands for its cluster (hover and click), nobody shows person info.
+  const clusterMode = !!clusters;
+  const memberCluster = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const c of clusters ?? []) for (const id of c.members) m.set(id, c.id);
+    return m;
+  }, [clusters]);
   // the view that fits every visible node on the canvas
   const fitted = useMemo<View>(() => {
     const pts = users.map((u) => positions.get(u.id)).filter(Boolean) as Point[];
@@ -224,12 +231,19 @@ export default function Graph({
         data-id={u.id}
         transform={`translate(${p.x},${p.y})`}
         opacity={dim ? 0.3 : 1}
-        style={{ cursor: "pointer" }}
-        onPointerEnter={(ev) => {
+        style={{ cursor: !clusterMode || memberCluster.has(u.id) ? "pointer" : undefined }}
+        onPointerEnter={clusterMode ? undefined : (ev) => {
           const box = wrap.current!.getBoundingClientRect();
           setHover({ id: u.id, x: ev.clientX - box.left, y: ev.clientY - box.top });
         }}
-        onPointerLeave={() => setHover((h) => (h?.id === u.id ? null : h))}
+        onPointerMove={clusterMode && memberCluster.has(u.id) ? (ev) => {
+          const box = wrap.current!.getBoundingClientRect();
+          setHoverCluster({ id: memberCluster.get(u.id)!, x: ev.clientX - box.left, y: ev.clientY - box.top });
+        } : undefined}
+        onPointerLeave={() => {
+          setHover((h) => (h?.id === u.id ? null : h));
+          if (clusterMode) setHoverCluster((h) => (h?.id === memberCluster.get(u.id) ? null : h));
+        }}
       >
         <g className={reveal ? styles.growNode : undefined}>
           <circle r={12 * scale} fill="transparent" />
@@ -250,7 +264,7 @@ export default function Graph({
         </g>
       </g>
     );
-  }), [drawnUsers, positions, neighbours, selectedId, scale, reveal]);
+  }), [drawnUsers, positions, neighbours, selectedId, scale, reveal, clusterMode, memberCluster]);
 
   // cluster overlay: under the nodes (so they stay clickable), over the vouches
   const clusterLayer = useMemo(() => (clusters ?? []).map((c) => {
@@ -288,6 +302,7 @@ export default function Graph({
 
   // labels in their own layer, after every node, so no marker is drawn over a name
   const labelLayer = useMemo(() => {
+    if (clusterMode) return null; // cluster view: cluster labels only
     const labelled = new Set<string>([
       ...(neighbours ?? []),
       ...drawnEdges.filter((e) => e.bridge).map((e) => e.source),
@@ -306,7 +321,7 @@ export default function Graph({
         </text>
       );
     });
-  }, [drawnUsers, drawnEdges, positions, neighbours, scale, reveal]);
+  }, [drawnUsers, drawnEdges, positions, neighbours, scale, reveal, clusterMode]);
 
   return (
     <div ref={wrap} className={styles.canvas}>
@@ -334,8 +349,12 @@ export default function Graph({
             const target = e.target as Element;
             const id = target.closest("[data-id]")?.getAttribute("data-id") ?? null;
             const cluster = target.closest("[data-cluster]")?.getAttribute("data-cluster") ?? null;
-            if (id || !cluster) onSelect(id);       // a person, or empty canvas (clears)
-            if (!id) onSelectCluster?.(cluster);    // a cluster outline, or empty canvas (clears)
+            if (clusterMode) {
+              // a member or outline picks its cluster; anyone else / empty canvas clears
+              onSelectCluster?.((id && memberCluster.get(id)) || (id ? null : cluster));
+            } else {
+              onSelect(id);                         // a person, or empty canvas (clears)
+            }
           }
         }}
       >
@@ -347,7 +366,7 @@ export default function Graph({
         </g>
       </svg>
 
-      {hovered && hover && (
+      {!clusterMode && hovered && hover && (
         <div
           className={styles.tooltip}
           style={{
@@ -380,13 +399,14 @@ export default function Graph({
         </div>
       )}
 
-      {!hovered && hoveredCluster && hoverCluster && (
+      {clusterMode && hoveredCluster && hoverCluster && (
         <div
           className={`${styles.tooltip} ${styles.clusterTip}`}
           style={{
             // right half: open to the left of the cursor so the card isn't cut off by the side panel
             ...(hoverCluster.x > size.w / 2 ? { right: size.w - hoverCluster.x + 14 } : { left: hoverCluster.x + 14 }),
-            top: Math.max(4, Math.min(hoverCluster.y + 14, size.h - 240)),
+            // lower half: open above the cursor so it doesn't cover the cluster
+            ...(hoverCluster.y > size.h / 2 ? { bottom: size.h - hoverCluster.y + 14 } : { top: hoverCluster.y + 14 }),
           }}
         >
           <strong>Cluster {hoveredCluster.label}</strong>{" "}

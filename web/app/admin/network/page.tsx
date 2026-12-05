@@ -176,6 +176,11 @@ export default function NetworkPage() {
     [clusterInfo],
   );
   const activeCluster = clusterInfo?.clusters.find((c) => c.id === selectedCluster) ?? null;
+  // Clusters on = cluster view: no person info. Picking a person from the side panel leaves it.
+  const pickUser = (id: string | null) => {
+    if (id && showClusters) { setShowClusters(false); setSelectedCluster(null); }
+    setSelectedId(id);
+  };
   const selected = selectedId ? byId.get(selectedId) ?? null : null;
   const reveal = useMemo(() => growth && {
     shown: new Set(growth.order.slice(0, growth.count)),
@@ -253,7 +258,7 @@ export default function NetworkPage() {
           <input
             type="checkbox"
             checked={showClusters}
-            onChange={(e) => { setShowClusters(e.target.checked); setSelectedCluster(null); }}
+            onChange={(e) => { setShowClusters(e.target.checked); setSelectedCluster(null); setSelectedId(null); }}
           /> Clusters
         </label>
         <span className={styles.spacer} />
@@ -351,11 +356,10 @@ export default function NetworkPage() {
             cluster={activeCluster}
             baseline={clusterInfo.baseline}
             onClose={() => setSelectedCluster(null)}
-            onShowMember={() => setSelectedId(activeCluster.members[0])}
           />
         )}
 
-        {selected && (
+        {selected && !showClusters && (
           <UserCard
             key={selected.id}
             user={selected}
@@ -394,7 +398,7 @@ export default function NetworkPage() {
           <h2>Flags</h2>
           {activeFlags.length === 0 && <div className={styles.muted}>No open flags. Press “Run trust”.</div>}
           {activeFlags.map((f) => (
-            <FlagRow key={f.id} flag={f} byId={byId} onSelect={setSelectedId}>
+            <FlagRow key={f.id} flag={f} byId={byId} onSelect={pickUser}>
               {!readonly && f.status === "open" && (
                 <button className={styles.button} disabled={!!busy} onClick={() => act("Open flag", "POST", `/api/admin/flags/${f.id}/open`)}>
                   Open (ask to re-verify)
@@ -408,7 +412,7 @@ export default function NetworkPage() {
             </FlagRow>
           ))}
           {pastFlags.length > 0 && <div className={styles.muted} style={{ marginTop: 10 }}>Resolved</div>}
-          {pastFlags.map((f) => <FlagRow key={f.id} flag={f} byId={byId} onSelect={setSelectedId} />)}
+          {pastFlags.map((f) => <FlagRow key={f.id} flag={f} byId={byId} onSelect={pickUser} />)}
         </section>
 
         <section className={styles.card}>
@@ -419,7 +423,7 @@ export default function NetworkPage() {
             <thead><tr><th>Name</th><th>Status</th><th>Risk</th><th>Trust</th></tr></thead>
             <tbody>
               {tableRows.map((u) => (
-                  <tr key={u.id} className={u.id === selectedId ? styles.selectedRow : undefined} onClick={() => setSelectedId(u.id)}>
+                  <tr key={u.id} className={u.id === selectedId ? styles.selectedRow : undefined} onClick={() => pickUser(u.id)}>
                     <td>{u.name}{u.is_root ? " (root)" : ""}</td>
                     <td className={styles.muted}>{STATUS_LABEL[u.gateway_status]}</td>
                     <td className={styles.num}><Swatch band={u.risk_band} /> {u.risk}</td>
@@ -494,8 +498,8 @@ function FlagRow({ flag, byId, onSelect, children }: {
 }
 
 /** One cluster's signals next to everyone else's, with which way each leans and why. */
-function ClusterCard({ cluster, baseline, onClose, onShowMember }: {
-  cluster: Cluster; baseline: Signals | null; onClose: () => void; onShowMember: () => void;
+function ClusterCard({ cluster, baseline, onClose }: {
+  cluster: Cluster; baseline: Signals | null; onClose: () => void;
 }) {
   const s = cluster.signals;
   const flagText = !cluster.flag ? "not flagged yet"
@@ -534,7 +538,6 @@ function ClusterCard({ cluster, baseline, onClose, onShowMember }: {
         {baseline ? "" : " (No baseline: everyone is in a cluster.)"} In the demo networks the generator built villages and
         AI rings differently on exactly these traits, so they separate cleanly here; real ones won&apos;t always.
       </p>
-      <button className={styles.link} onClick={onShowMember}>Show a member</button>
     </section>
   );
 }

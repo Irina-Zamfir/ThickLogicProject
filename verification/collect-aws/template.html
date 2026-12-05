@@ -143,7 +143,7 @@ const app = document.getElementById("app");
 const RELS = [["mother","my mother"],["father","my father"],["sibling","my brother or sister"],["grandparent","my grandparent"],["cousin","my cousin"],["aunt_uncle","my aunt or uncle"],["partner","my partner"],["friend","my friend"],["roommate","my roommate"],["classmate","my classmate"],["teacher","my teacher"],["coworker","my coworker"],["neighbor","my neighbour"]];
 const RELNAME = Object.fromEntries(RELS);
 const SECONDS = 30, SLOTS = 3, NEED = 3;
-const S = { v: -1, toast: "", confirmDecline: null, open: null, me: null, people: [], pairs: [], edges: [], tab: "new", err: "", busy: false, run: null, admin: null, adminKey: "", exportText: "", fatal: "" };
+const S = { v: -1, toast: "", confirmDecline: null, open: null, me: null, people: [], pairs: [], edges: [], tab: "new", err: "", busy: false, run: null, admin: null, adminKey: "", mock: false, exportText: "", fatal: "" };
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const nameId = (n) => String(n ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30).replace(/-+$/, "");
@@ -259,9 +259,7 @@ function homeView() {
       <label for="rvRel">They are…</label><select id="rvRel">${relOpts}</select><div class="row"><button>Start re-verification</button></div></form>`}</div>` : "";
   const notices = (me.notices || []).length ? `<section class="panel" style="margin-top:28px"><h2>What happened</h2><ul class="plain notices">${me.notices.map((n) => `<li><time>${esc(String(n.at).slice(0, 16).replace("T", " "))}</time>${esc(n.text)}</li>`).join("")}</ul></section>` : "";
   const restricted = me.restricted ? `<p class="err">You can't vouch for anyone any more: ${esc(me.restricted)}</p>` : "";
-  return `<div class="topbar">${others.length ? `<span>Switch to</span>${others.map((a) => `<button class="alt" data-switch="${esc(a.id)}">${esc(a.id)}</button>`).join("")}` : ""}<button id="newPerson">New person</button>${me.root ? (S.people.some((p) => p.sample)
-    ? `<button class="alt" id="mockOff" ${S.busy ? "disabled" : ""}>Remove mock network</button>`
-    : `<button class="alt" id="mockOn" ${S.busy ? "disabled" : ""} title="Adds 46 people: families, friends of friends, coworkers, classmates, neighbours, and two AI clusters">Mock network</button>`) : ""}</div>
+  return `<div class="topbar">${others.length ? `<span>Switch to</span>${others.map((a) => `<button class="alt" data-switch="${esc(a.id)}">${esc(a.id)}</button>`).join("")}` : ""}<button id="newPerson">New person</button></div>
   ${S.toast && !toVouch.length ? `<div class="toast" role="status"><span>${esc(S.toast)}</span><button id="toastOk">OK</button></div>` : ""}${alarm}${banner}<h1>Hi ${esc(me.name)}</h1>${restricted}
   <p class="lede">Your ID is <b>${esc(me.id)}</b>. ${me.root ? "You're the root. " : me.byRoot ? "You're verified human: the root vouched for you. " : me.human ? "You're verified human: 3 people vouched for you. " : inNet ? `You have ${me.vouches} of ${NEED} vouches. ` : ""}${inNet ? "Give your ID to people you know so they can join through you." : "Once you and your voucher have both answered, others can use it to join through you."}
   ${todo.length ? ` You have ${todo.length === 1 ? "a pair" : todo.length + " pairs"} to answer. Answer alone, and don't compare notes until you've both finished.` : ""}</p>
@@ -302,9 +300,7 @@ function defenseView(a) {
   };
   return `<section class="panel" style="margin-bottom:24px"><h2>Verify my tree</h2>
     <p>Runs Alin's SybilRank over every vouch. Trust spreads out from you for only a few steps, so a group that got in through one or two people ends up with little of it. Groups of 3 or more below the cutoff are flagged: frozen, unable to vouch, and asked to re-verify. Whoever doesn't pass is removed, and whoever vouched them in gets a strike.</p>
-    <div class="row" style="margin-top:0"><button class="red" id="verifyTree" ${S.busy ? "disabled" : ""}>Verify my tree</button>
-      ${a.sampleLoaded ? `<button class="alt" id="clearSample" ${S.busy ? "disabled" : ""}>Remove sample data</button>` : `<button class="alt" id="loadSample" ${S.busy ? "disabled" : ""}>Load sample network</button>`}</div>
-    ${a.sampleLoaded ? "" : `<p class="hint">The sample adds 46 people: four families, a chain of friends of friends, an office, a class, an apartment block, pairs still waiting or turned down, and two AI clusters: 6 fakes let in by Bogdan, and 5 let in by Tudor and Sofia. No AI calls, left out of the export, and removable in one click.</p>`}${run}
+    <div class="row" style="margin-top:0"><button class="red" id="verifyTree" ${S.busy ? "disabled" : ""}>Verify my tree${S.mock ? " (mock)" : ""}</button></div>${run}
     ${a.flags.map(flagBox).join("")}
     <h3 style="margin-top:22px">Everyone</h3><div class="scroll"><table class="t"><thead><tr><th>Person</th><th>Status</th><th class="n">Vouches</th><th class="n">Trust</th><th class="n">Strikes</th></tr></thead>
     <tbody>${a.everyone.map((p) => `<tr><td>${esc(p.name)} <span class="meta">(${esc(p.id)})</span>${p.restricted ? `<div class="why">Can't vouch: ${esc(p.restricted)}</div>` : ""}</td><td>${esc(p.root ? "root" : p.status)}</td><td class="n">${esc(p.vouches)}</td><td class="n">${p.root ? "root" : p.trust == null ? "–" : esc(p.trust.toFixed(2))}</td><td class="n">${esc(p.strikes)}</td></tr>`).join("")}</tbody></table></div>
@@ -320,7 +316,11 @@ function adminView() {
   if (!S.admin) return `<div class="col"><h1>Collected answers</h1><form id="adminForm" class="panel"><label for="akey">Admin key</label><input type="password" id="akey" autocomplete="off" required>
     <div class="row"><button ${S.busy ? "disabled" : ""}>Open</button></div>${errLine()}</form></div>`;
   const a = S.admin, done = a.pairs.filter((p) => p.scoring === "done" && p.outcome === "passed" && !p.declined).length, declined = a.pairs.filter((p) => p.declined).length;
-  return `<h1>Collected answers</h1>
+  const mockBar = S.mock
+    ? `<div class="wait-banner" role="status"><div><b>Mock network</b><div class="meta">Made-up people, only you see this. Nothing here touches the real network: 46 people in four families, a chain of friends of friends, an office, a class, an apartment block, and two AI clusters (6 let in by Bogdan, 5 by Tudor and Sofia).</div></div>
+      <span class="row" style="margin:0"><button id="mockOff" ${S.busy ? "disabled" : ""}>Back to the real network</button><button class="alt" id="mockReset" ${S.busy ? "disabled" : ""}>Start the mock over</button><button class="alt" id="mockDelete" ${S.busy ? "disabled" : ""}>Delete the mock</button></span></div>`
+    : `<div class="row" style="margin:0 0 18px"><button class="alt" id="mockOn" ${S.busy ? "disabled" : ""}>Mock network</button></div>`;
+  return `<h1>${S.mock ? "Mock network" : "Collected answers"}</h1>${mockBar}
   <div class="stats"><div><b>${a.people.length}</b><span>people</span></div><div><b>${a.pairs.length}</b><span>pairs started</span></div><div><b>${done}</b><span>passed</span></div><div><b>${declined}</b><span>declined</span></div></div>
   <section class="panel" style="margin-bottom:24px"><h2>The network <span class="live">live</span></h2>${mapBox()}</section>
   ${defenseView(a)}
@@ -537,7 +537,7 @@ setInterval(async () => {
     const { v } = await call("ping");
     const have = asAdmin ? S.admin.v : S.v;
     if (v !== have) {
-      if (asAdmin) S.admin = await call("admin", { adminKey: S.adminKey }); else take(await call("login", creds));
+      if (asAdmin) S.admin = await call("admin", { adminKey: S.adminKey, mock: S.mock }); else take(await call("login", creds));
       if (!S.run) renderKeep();
     }
   } catch {}
@@ -686,28 +686,21 @@ app.addEventListener("click", async (ev) => {
   if (b.id === "retry") saveRun();
   if (b.dataset.switch) { const acc = accounts.all().find((a) => a.id === b.dataset.switch); if (acc) switchTo(acc); }
   if (b.id === "newPerson") { creds = null; session.set(null); S.me = null; S.pairs = []; S.toast = ""; S.tab = "new"; S.err = ""; if (isAdmin()) history.replaceState(null, "", location.pathname); render(); }
-  // Mock network from the people view (root only). The server still needs the admin key: ask once per tab.
-  if (b.id === "mockOn" || b.id === "mockOff") {
-    let key = S.adminKey || sessionStorage.getItem("mp-admin-key") || "";
-    if (!key) key = (prompt("Admin key") || "").trim();
-    if (key) busy(async () => {
-      await call(b.id === "mockOn" ? "loadSample" : "clearSample", { adminKey: key });
-      S.adminKey = key; try { sessionStorage.setItem("mp-admin-key", key); } catch {}
-      take(await call("login", creds));
-    });
-  }
-  if (b.id === "loadSample") busy(async () => { S.admin = await call("loadSample", { adminKey: S.adminKey }); S.lastRun = null; });
-  if (b.id === "clearSample") busy(async () => { S.admin = await call("clearSample", { adminKey: S.adminKey }); S.lastRun = null; });
-  if (b.id === "verifyTree") busy(async () => { const r = await call("verifyTree", { adminKey: S.adminKey }); S.lastRun = r.run; S.admin = r; });
-  if (b.dataset.resolve) { const flagId = b.dataset.resolve; busy(async () => { S.admin = await call("resolveFlag", { adminKey: S.adminKey, flagId, force: true }); }); }
-  if (b.dataset.recheck) { const pid = b.dataset.recheck; busy(async () => { S.admin = await call("recheck", { adminKey: S.adminKey, pid }); }); }
+  // Mock view: a separate, made-up network only the admin sees. Switching loads it the first time.
+  if (b.id === "mockOn") busy(async () => { S.admin = S.admin.sampleLoaded ? await call("admin", { adminKey: S.adminKey, mock: true }) : await call("loadSample", { adminKey: S.adminKey }); S.mock = true; S.lastRun = null; view.k = 0; });
+  if (b.id === "mockOff") busy(async () => { S.admin = await call("admin", { adminKey: S.adminKey }); S.mock = false; S.lastRun = null; view.k = 0; });
+  if (b.id === "mockReset") busy(async () => { await call("clearSample", { adminKey: S.adminKey }); S.admin = await call("loadSample", { adminKey: S.adminKey }); S.lastRun = null; view.k = 0; });
+  if (b.id === "mockDelete") busy(async () => { S.admin = await call("clearSample", { adminKey: S.adminKey }); S.mock = false; S.lastRun = null; view.k = 0; });
+  if (b.id === "verifyTree") busy(async () => { const r = await call("verifyTree", { adminKey: S.adminKey, mock: S.mock }); S.lastRun = r.run; S.admin = r; });
+  if (b.dataset.resolve) { const flagId = b.dataset.resolve; busy(async () => { S.admin = await call("resolveFlag", { adminKey: S.adminKey, flagId, force: true, mock: S.mock }); }); }
+  if (b.dataset.recheck) { const pid = b.dataset.recheck; busy(async () => { S.admin = await call("recheck", { adminKey: S.adminKey, pid, mock: S.mock }); }); }
   if (b.dataset.decline) { S.confirmDecline = b.dataset.decline; render(); }
   if (b.dataset.declineNo) { S.confirmDecline = null; render(); }
   if (b.dataset.declineYes) { const pid = b.dataset.declineYes; busy(async () => { take(await call("decline", { ...creds, pid })); S.confirmDecline = null; }); }
   if (b.id === "toastOk") { S.toast = ""; render(); }
   if (b.id === "logout") { if (creds) accounts.forget(creds.id); creds = null; session.set(null); S.me = null; S.pairs = []; S.people = []; render(); }
   if (b.id === "refresh") busy(async () => take(await call("login", creds)));
-  if (b.id === "adminRefresh") busy(async () => { S.admin = await call("admin", { adminKey: S.adminKey }); S.exportText = ""; });
+  if (b.id === "adminRefresh") busy(async () => { S.admin = await call("admin", { adminKey: S.adminKey, mock: S.mock }); S.exportText = ""; });
   if (b.id === "exportBtn") { S.exportText = JSON.stringify(S.admin.export, null, 2); render(); }
   if (b.id === "copyBtn") {
     try { await navigator.clipboard.writeText(S.exportText); b.textContent = "Copied"; }

@@ -72,7 +72,7 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
 
   async function auth(id, pin) {
     const p = await store.get("person#" + nameId(id));
-    if (!p) throw new ApiError(403, "bad_login", requirePin ? "No one with that name, or wrong PIN." : `No one has the ID "${nameId(id)}".`);
+    if (!p || p.sample) throw new ApiError(403, "bad_login", requirePin ? "No one with that name, or wrong PIN." : `No one has the ID "${nameId(id)}".`);
     if (p.status === "removed") throw new ApiError(403, "removed", "This account was removed after failing re-verification.");
     if (!requirePin) return p;
     if (p.lockedUntil && Date.parse(p.lockedUntil) > now().getTime()) throw new ApiError(429, "locked", "Too many wrong PINs. Try again in 15 minutes.");
@@ -85,11 +85,14 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
     return p;
   }
 
-  async function snapshot() {
+  // The real network, or (mock = true) the mock network: the root plus everything tagged sample.
+  // The two never mix: real pages and actions never see a mock person, pair or flag.
+  async function snapshot(mock = false) {
     const items = await store.scan();
     const people = {}, pairs = [], flags = [];
-    let rootId = null, version = 0;
+    let rootId = items.find((it) => it.pk === "config#root")?.id ?? null, version = 0;
     for (const it of items) {
+      if (/^(person|pair|flag)#/.test(it.pk) && (mock ? !(it.sample || it.pk === "person#" + rootId) : it.sample)) continue;
       if (it.pk.startsWith("person#")) people[it.id] = it;
       else if (it.pk.startsWith("pair#")) pairs.push(it);
       else if (it.pk === "config#root") rootId = it.id;
@@ -111,7 +114,9 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
     const human = (id) => live(id) && !flagged(id) && (id === rootId || byRoot(id) || vouches(id) >= NEED);
     const canVouch = (id) => inNetwork(id) && !flagged(id) && !people[id]?.restricted;
     const activeFlag = (id) => flags.find((f) => ACTIVE.includes(f.status) && f.memberIds.includes(id)) ?? null;
-    return { people, pairs, flags, rootId, version, passed, complete, live, flagged, vouches, inNetwork, byRoot, human, canVouch, activeFlag };
+    // The root is in both networks, so the mock keeps its own trust score for them.
+    const trustField = mock ? "sampleTrust" : "trustScore";
+    return { mock, trustField, people, pairs, flags, rootId, version, passed, complete, live, flagged, vouches, inNetwork, byRoot, human, canVouch, activeFlag };
   }
 
   async function newPair(s, me, memberId, relation, kind = "join") {
@@ -148,7 +153,7 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
     const pm = s.people[me.id] ?? me, flag = s.activeFlag(me.id);
     return { me: { id: me.id, name: me.name, root: me.id === s.rootId, vouches: s.vouches(me.id), human: s.human(me.id), byRoot: s.byRoot(me.id),
       flagged: s.flagged(me.id), deadline: flag?.deadline ?? null, canVouch: s.canVouch(me.id), restricted: pm.restricted ?? null,
-      strikes: pm.strikes ?? 0, notices: (pm.notices ?? []).slice(-8).reverse() }, pairs: mine, ...publicView(s) };
+      strikes: pm.strikes ?? 0, notices: (pm.notices ?? []).filter((n) => !n.sample).slice(-8).reverse() }, pairs: mine, ...publicView(s) };
   }
   // The check's outcome and its one-line reasons (counts only, never the other person's answers).
   function checkView(p) {
@@ -206,12 +211,12 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
     if (!ids.length) return null;
     const id = `${now().getTime().toString(36)}-${randomUUID().slice(0, 4)}`;
     const deadline = new Date(now().getTime() + reverifyHours * 3600_000).toISOString();
-    const flag = { pk: "flag#" + id, id, memberIds: ids, bridgeIds, source, avgTrust, status: "reverifying", deadline, createdAt: iso() };
+    const flag = { pk: "flag#" + id, id, memberIds: ids, bridgeIds, source, avgTrust, status: "reverifying", deadline, createdAt: iso(), ...(s.mock ? { sample: true } : {}) };
     await store.put(flag, { unique: true });
     for (const m of ids) {
       const p = s.people[m];
       await store.setFields(p.pk, { status: "flagged" });
-      await notify(m, `Your account was flagged as possibly fake. Re-verify with someone who knows you before ${deadline.slice(0, 16).replace("T", " ")} UTC, or it will be removed.`);
+      await notify(m, `Your account was flagged as possibly fake. Re-verify with someone who knows you before ${deadline.slice(0, 16).replace("T", " ")} UTC, or it will be removed.`, s.mock);
     }
     return flag;
   }
@@ -233,7 +238,7 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
     const { clusters, cutoff } = findSuspiciousClusters(adj, score, vouchList, {
       exempt, penalty: (v) => s.people[v]?.trustPenalty ?? 0, isMember: (v) => s.human(v), isRoot: (v) => v === s.rootId,
     });
-    for (const id of ids) if (s.people[id].trustScore !== score[id]) await store.setFields(s.people[id].pk, { trustScore: score[id] });
+    for (const id of ids) if (s.people[id][s.trustField] !== score[id]) await store.setFields(s.people[id].pk, { [s.trustField]: score[id] });
     const created = [];
     for (const c of clusters) {
       const f = await createFlag(s, c.memberIds, c.bridgeIds, "sybilrank", c.avgTrust);
@@ -244,23 +249,24 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
   }
 
   // resolveFlag: after the deadline (or forced by the admin), whoever is still flagged is removed.
-  async function resolveFlag(flagId, force) {
+  async function resolveFlag(flagId, force, mock = false) {
     const f = await store.get("flag#" + flagId);
-    if (!f || !ACTIVE.includes(f.status)) return { flagId, skipped: "already resolved" };
+    if (!f || !!f.sample !== mock) return { flagId, skipped: "no such flag here" };
+    if (!ACTIVE.includes(f.status)) return { flagId, skipped: "already resolved" };
     if (!force && Date.parse(f.deadline) > now().getTime()) return { flagId, skipped: "deadline not reached" };
-    const s = await snapshot();
+    const s = await snapshot(mock);
     const fakes = f.memberIds.filter((m) => s.flagged(m));
     if (!fakes.length) { await store.setFields(f.pk, { status: "cleared", resolvedAt: iso() }); return { flagId, status: "cleared", removed: [] }; }
     await store.setFields(f.pk, { status: "confirmed_fake", resolvedAt: iso() });
-    const report = await removeUsers(fakes, "failed re-verification");
+    const report = await removeUsers(fakes, "failed re-verification", mock);
     await store.setFields(f.pk, { report });
     return { flagId, status: "confirmed_fake", removed: fakes, report };
   }
 
   // removeUsers: status removed, every vouch they gave or got revoked, everyone affected told,
   // penalties for whoever vouched them in, trust recomputed. Rows are never deleted. Roots are never removed.
-  async function removeUsers(userIds, reason) {
-    let s = await snapshot();
+  async function removeUsers(userIds, reason, mock = false) {
+    let s = await snapshot(mock);
     const report = { removed: [], vouchesRevoked: 0, lostVouch: [], droppedFromHuman: [], penalized: [], restricted: [] };
     const targets = userIds.filter((id) => s.live(id) && id !== s.rootId);
     if (!targets.length) return report;
@@ -281,11 +287,11 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
     report.vouchesRevoked = new Set([...given, ...received].map((p) => p.pid)).size;
 
     // cascade: real people who had a vouch from a removed account
-    s = await snapshot();
+    s = await snapshot(mock);
     for (const p of given.filter((p) => !removed.has(p.newcomer))) {
       if (!report.lostVouch.includes(p.newcomer)) report.lostVouch.push(p.newcomer);
       if (wasHuman.has(p.newcomer) && !s.human(p.newcomer) && !report.droppedFromHuman.includes(p.newcomer)) report.droppedFromHuman.push(p.newcomer);
-      await notify(p.newcomer, `${nameOf(p.member)} was removed, so their vouch for you no longer counts. You have ${s.vouches(p.newcomer)} of ${NEED} vouches.`);
+      await notify(p.newcomer, `${nameOf(p.member)} was removed, so their vouch for you no longer counts. You have ${s.vouches(p.newcomer)} of ${NEED} vouches.`, mock);
     }
 
     // penalties for the people who let them in (applyPenalties)
@@ -301,33 +307,33 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
       if (!s.live(voucherId)) continue;
       const strikes = (v.strikes ?? 0) + lost.length;
       const trustPenalty = (v.trustPenalty ?? 0) + TRUST_PENALTY_PER_STRIKE * lost.length;
-      const sampleLost = lost.filter((p) => s.people[p.newcomer]?.sample).length;
-      await store.setFields(v.pk, { strikes, trustPenalty, ...(sampleLost ? { sampleStrikes: (v.sampleStrikes ?? 0) + sampleLost } : {}) });
+      // In the mock, the root's real record (strikes, trust) is never touched.
+      if (!(mock && voucherId === s.rootId)) await store.setFields(v.pk, { strikes, trustPenalty });
       report.penalized.push({ id: voucherId, strikes: lost.length });
-      for (const p of lost) await notify(voucherId, `You vouched for ${nameOf(p.newcomer)}, who was removed. Your trust went down by ${TRUST_PENALTY_PER_STRIKE}.`, !!s.people[p.newcomer]?.sample);
+      for (const p of lost) await notify(voucherId, `You vouched for ${nameOf(p.newcomer)}, who was removed. Your trust went down by ${TRUST_PENALTY_PER_STRIKE}.`, mock);
       // The root can't lose vouching (the network would stop); Alin's equivalent is losing direct adds.
       const restrictReason = bridges.has(voucherId) ? "You vouched for accounts that turned out to be fake."
         : strikes >= STRIKES_TO_RESTRICT ? "Several people you vouched for were removed." : null;
       if (restrictReason && voucherId !== s.rootId && !v.restricted) {
         await store.setFields(v.pk, { restricted: restrictReason });
-        await notify(voucherId, `You can't vouch for anyone any more. ${restrictReason}`);
+        await notify(voucherId, `You can't vouch for anyone any more. ${restrictReason}`, mock);
         report.restricted.push(voucherId);
       }
     }
-    for (const id of targets) await notify(id, `Your account was removed: ${reason}.`);
+    for (const id of targets) await notify(id, `Your account was removed: ${reason}.`, mock);
     // the graph changed: recompute trust scores (no new flags, like Alin's re-run after a removal)
-    const s2 = await snapshot();
+    const s2 = await snapshot(mock);
     const ids = Object.keys(s2.people).filter(s2.live);
     const adj = buildGraph(ids, s2.pairs.filter(s2.complete).map((p) => [p.member, p.newcomer]));
     const score = ids.length ? sybilrank(adj, [s2.rootId], (v) => s2.human(v)) : {};
-    for (const id of ids) await store.setFields(s2.people[id].pk, { trustScore: score[id] ?? 0 });
+    for (const id of ids) await store.setFields(s2.people[id].pk, { [s2.trustField]: score[id] ?? 0 });
     return report;
   }
 
   function publicView(s) {
     const people = Object.values(s.people).filter((p) => s.live(p.id)).map((p) => ({ id: p.id, name: p.name, root: p.id === s.rootId,
       inNetwork: s.inNetwork(p.id), vouches: s.vouches(p.id), human: s.human(p.id), byRoot: s.byRoot(p.id),
-      flagged: s.flagged(p.id), bridge: s.flags.some((f) => ACTIVE.includes(f.status) && (f.bridgeIds ?? []).includes(p.id)), restricted: !!p.restricted, strikes: p.strikes ?? 0, trust: p.trustScore ?? null, ...(p.sample ? { sample: true } : {}) }));
+      flagged: s.flagged(p.id), bridge: s.flags.some((f) => ACTIVE.includes(f.status) && (f.bridgeIds ?? []).includes(p.id)), restricted: !!p.restricted, strikes: p.strikes ?? 0, trust: p[s.trustField] ?? null }));
     const edges = s.pairs.filter((p) => !p.declined && !p.revoked && (p.kind ?? "join") === "join" && s.live(p.newcomer) && s.live(p.member)
       && !(p.scoring === "done" && p.outcome !== "passed")).map((p) => ({ from: p.newcomer, to: p.member, relation: p.relation, done: s.complete(p), at: p.at }));
     return { open: !!s.rootId, v: s.version, people, edges };
@@ -445,29 +451,29 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
     },
 
     // "Verify my tree": SybilRank over the whole network, then flag and freeze low-trust clusters.
-    async verifyTree({ adminKey: key }) {
+    async verifyTree({ adminKey: key, mock }) {
       requireAdmin(key);
-      const run = await verifyTree(await snapshot());
+      const run = await verifyTree(await snapshot(mock === true));
       await store.bump("config#version");
-      return { ...(await actions.admin({ adminKey: key })), run };
+      return { ...(await actions.admin({ adminKey: key, mock })), run };
     },
 
     // Remove whoever in the flag didn't pass re-verification (force: don't wait for the deadline).
-    async resolveFlag({ adminKey: key, flagId, force }) {
+    async resolveFlag({ adminKey: key, flagId, force, mock }) {
       requireAdmin(key);
-      const result = await resolveFlag(String(flagId ?? ""), force === true);
+      const result = await resolveFlag(String(flagId ?? ""), force === true, mock === true);
       await store.bump("config#version");
-      return { ...(await actions.admin({ adminKey: key })), resolved: result };
+      return { ...(await actions.admin({ adminKey: key, mock })), resolved: result };
     },
 
-    // Sample network to try "Verify my tree": real-looking people around the root, and a fake ring
-    // that got in through one of them (the bridge). Pairs are marked passed with no AI call, tagged
-    // sample: true, and left out of the export. "clearSample" deletes exactly these.
+    // Mock network to try "Verify my tree", seen only in the admin page's mock view: made-up people
+    // around the root, and AI clusters let in by some of them. Everything is tagged sample: true and
+    // has IDs starting "mock-", so it never mixes with the real network. No AI calls.
     async loadSample({ adminKey: key }) {
       requireAdmin(key);
       const s = await snapshot();
       if (!s.rootId) throw bad("closed", "Become the root first.");
-      if (Object.values(s.people).some((p) => p.sample)) throw new ApiError(409, "sample_loaded", "The sample network is already loaded.");
+      if ((await store.scan("person#")).some((p) => p.sample)) throw new ApiError(409, "sample_loaded", "The mock network is already loaded.");
       const R = s.rootId;
       const vouchesSample = [
         // [newcomer, voucher, relation]: the voucher is the newcomer's <relation>.
@@ -522,20 +528,17 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
         ["ion", "radu", "coworker", "declined"], ["petra", "laura", "friend", "failed"],
       ];
       // Everyone in the sample, named from their ID (ana -> Ana).
-      const people = [...new Set(vouchesSample.flatMap(([a, b]) => [a, b]))].filter((id) => id !== R).map((id) => id[0].toUpperCase() + id.slice(1));
-      const taken = people.map(nameId).filter((id) => s.people[id]);
-      if (taken.length) throw new ApiError(409, "sample_taken", `These IDs already exist: ${taken.join(", ")}. Remove them or skip the sample.`);
-      // Remember real people's trust so removing the sample puts it back exactly.
-      for (const p of Object.values(s.people)) await store.setFields(p.pk, { trustBeforeSample: p.trustScore ?? null });
+      const mid = (id) => (id === R ? R : "mock-" + id);
+      const base = [...new Set(vouchesSample.flatMap(([a, b]) => [a, b]))].filter((id) => id !== R);
+      const taken = base.map(mid).filter((id) => s.people[id]);
+      if (taken.length) throw new ApiError(409, "sample_taken", `These IDs already exist: ${taken.join(", ")}.`);
       const start = now().getTime() - vouchesSample.length * 3600_000;
-      for (const name of people) {
-        await store.put({ pk: "person#" + nameId(name), id: nameId(name), name, consentAt: iso(), sample: true }, { unique: true });
-      }
-      const nameOf = (id) => (id === R ? s.people[R].name : people.find((n) => nameId(n) === id));
+      const nameOf = (id) => (id === R ? s.people[R].name : id[0].toUpperCase() + id.slice(1));
+      for (const id of base) await store.put({ pk: "person#" + mid(id), id: mid(id), name: nameOf(id), consentAt: iso(), sample: true }, { unique: true });
       let i = 0;
       for (const [newcomer, member, relation, state = "passed"] of vouchesSample) {
         const pid = `sample-${String(++i).padStart(3, "0")}`;
-        await store.put({ pk: "pair#" + pid, pid, kind: "join", sample: true, newcomer, member, relation,
+        await store.put({ pk: "pair#" + pid, pid, kind: "join", sample: true, newcomer: mid(newcomer), member: mid(member), relation,
           questions: pickQuestions(bank, relation, { newcomer: nameOf(newcomer), member: nameOf(member) }),
           at: new Date(start + i * 3600_000).toISOString(),
           ...(state === "pending" ? { newcomerDone: false, memberDone: false }
@@ -544,26 +547,21 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
                 reasons: [state === "failed" ? "Sample pair: too little in common (no AI check was run)." : "Sample pair: no AI check was run."] }) }, { unique: true });
       }
       await store.bump("config#version");
-      return actions.admin({ adminKey: key });
+      return actions.admin({ adminKey: key, mock: true });
     },
 
+    // Delete the mock network: everything tagged sample, and the mock's notices and trust on the root.
     async clearSample({ adminKey: key }) {
       requireAdmin(key);
-      const s = await snapshot();
-      const sampleIds = new Set(Object.values(s.people).filter((p) => p.sample).map((p) => p.id));
-      for (const p of s.pairs.filter((p) => p.sample || sampleIds.has(p.newcomer) || sampleIds.has(p.member))) {
-        await store.delete(p.pk);
-        for (const who of [p.newcomer, p.member]) await store.delete(`answer#${p.pid}#${who}`);
-      }
-      for (const f of s.flags.filter((f) => f.memberIds.every((m) => sampleIds.has(m)))) await store.delete(f.pk);
-      for (const id of sampleIds) await store.delete("person#" + id);
-      // Undo what the sample did to real people (strikes and notices from removing sample accounts).
-      for (const p of Object.values(s.people).filter((p) => !p.sample)) {
-        if ("trustBeforeSample" in p) await store.setFields(p.pk, { trustScore: p.trustBeforeSample, trustBeforeSample: null });
-        const notices = (p.notices ?? []).filter((n) => !n.sample);
-        if (notices.length !== (p.notices ?? []).length || p.sampleStrikes) {
-          await store.setFields(p.pk, { notices, strikes: Math.max(0, (p.strikes ?? 0) - (p.sampleStrikes ?? 0)),
-            trustPenalty: Math.max(0, (p.trustPenalty ?? 0) - TRUST_PENALTY_PER_STRIKE * (p.sampleStrikes ?? 0)), sampleStrikes: 0 });
+      const items = await store.scan();
+      const pids = new Set(items.filter((it) => it.pk.startsWith("pair#") && it.sample).map((it) => it.pid));
+      for (const it of items) {
+        if (it.sample || (it.pk.startsWith("answer#") && pids.has(it.pid))) await store.delete(it.pk);
+        else if (it.pk.startsWith("person#")) {
+          const fix = {};
+          if ((it.notices ?? []).some((n) => n.sample)) fix.notices = it.notices.filter((n) => !n.sample);
+          if (it.sampleTrust != null) fix.sampleTrust = null;
+          if (Object.keys(fix).length) await store.setFields(it.pk, fix);
         }
       }
       await store.bump("config#version");
@@ -571,21 +569,22 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
     },
 
     // Run the check again (after an error, or when no AI was configured).
-    async recheck({ adminKey: key, pid }) {
+    async recheck({ adminKey: key, pid, mock }) {
       requireAdmin(key);
       const pair = await store.get("pair#" + String(pid ?? ""));
       if (!pair || pair.declined || !pair.newcomerDone || !pair.memberDone) throw new ApiError(404, "no_pair", "Only pairs where both answered can be checked.");
       await runCheck(pair.pk);
-      return actions.admin({ adminKey: key });
+      return actions.admin({ adminKey: key, mock });
     },
 
-    async admin({ adminKey: key }) {
+    async admin({ adminKey: key, mock }) {
       requireAdmin(key);
+      mock = mock === true;
       // Lazy deadline check (no scheduler), like Alin's resolveExpiredFlags.
-      let s = await snapshot();
+      let s = await snapshot(mock);
       const expired = s.flags.filter((f) => ACTIVE.includes(f.status) && Date.parse(f.deadline) <= now().getTime());
-      for (const f of expired) await resolveFlag(f.id, false);
-      if (expired.length) { await store.bump("config#version"); s = await snapshot(); }
+      for (const f of expired) await resolveFlag(f.id, false, mock);
+      if (expired.length) { await store.bump("config#version"); s = await snapshot(mock); }
       const answers = Object.fromEntries((await store.scan("answer#")).map((a) => [a.pk, a]));
       const name = (id) => s.people[id]?.name ?? id;
       const pairs = s.pairs.sort((a, b) => (a.at < b.at ? 1 : -1)).map((p) => ({
@@ -603,12 +602,13 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
       // Everyone, removed included, with what the defense did to them.
       const everyone = Object.values(s.people).map((p) => ({ id: p.id, name: p.name, root: p.id === s.rootId,
         status: p.status === "removed" ? "removed" : s.flagged(p.id) ? "flagged" : s.human(p.id) ? "human" : s.inNetwork(p.id) ? "in network" : "joining",
-        vouches: s.vouches(p.id), trust: p.trustScore ?? null, strikes: p.strikes ?? 0, trustPenalty: p.trustPenalty ?? 0,
+        vouches: s.vouches(p.id), trust: p[s.trustField] ?? null, strikes: p.strikes ?? 0, trustPenalty: p.trustPenalty ?? 0,
         restricted: p.restricted ?? null, removedReason: p.removedReason ?? null }));
       const flags = s.flags.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).map((f) => ({ id: f.id, memberIds: f.memberIds, bridgeIds: f.bridgeIds ?? [],
         source: f.source, avgTrust: f.avgTrust ?? null, status: f.status, deadline: f.deadline, report: f.report ?? null,
         passed: f.memberIds.filter((m) => s.people[m] && !s.flagged(m) && s.people[m].status !== "removed") }));
-      return { ...publicView(s), pairs, export: exportRows, everyone, flags, sampleLoaded: Object.values(s.people).some((p) => p.sample) };
+      const sampleLoaded = (await store.scan("person#")).some((p) => p.sample);
+      return { ...publicView(s), pairs, export: exportRows, everyone, flags, mock, sampleLoaded };
     },
   };
 

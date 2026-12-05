@@ -16,12 +16,12 @@ This is also the answer to the open question in [project-brief.md](project-brief
 ## 3. The risk factor
 One function, `computeRisk(user)`, used by every route that shows risk.
 
-**Input:** the user row, including a new column `trust_percentile` (0–100) that `sybilrank.py` writes on every run: the user's percentile of `max(0, trust_score - trust_penalty)` among members. This is the contract's existing "displayed trust", now stored once instead of computed in several places.
+**Input:** a row of Irina's `users_with_trust` view, which already computes `displayed_trust` (0–100, the percentile of `max(0, trust_score - trust_penalty)` among members). No schema change needed for risk.
 
 **Output:**
 | status | human | risk | apps see status |
 |---|---|---|---|
-| `member` | true | `(100 - trust_percentile) * RISK_RANK_WEIGHT` + `strikes * RISK_PER_STRIKE` + `RISK_RESTRICTED` if `can_vouch = false`, capped at 100 | `member` |
+| `member` | true | `(100 - displayed_trust) * RISK_RANK_WEIGHT` + `strikes * RISK_PER_STRIKE` + `RISK_RESTRICTED` if `can_vouch = false`, capped at 100 | `member` |
 | `flagged` | true | at least `RISK_FLAGGED_MIN` | `under_review` |
 | `pending` | false | 100 | `pending` |
 | `removed` | false | 100 | `removed` |
@@ -99,7 +99,7 @@ App                         Our gateway                         User
 
 **app_grants**: id uuid pk, user_id → users, app_id → apps, scopes text[], pairwise_id uuid unique, revoked bool default false, created_at, revoked_at. Unique: one active grant per (user_id, app_id).
 
-**users**: add `trust_percentile float default 0` (written by `sybilrank.py`).
+No change to `users`: risk reads the existing `users_with_trust` view.
 
 Secrets in `/web/.env.local`: `GATEWAY_JWT_SECRET` (random 32+ bytes).
 
@@ -125,11 +125,13 @@ That shows the whole product in one minute: the network finds fakes, and every a
 ## 7. Who builds what
 | who | what |
 |---|---|
-| **Irina** | migration for `apps`, `app_grants`, `users.trust_percentile`; types; making login redirect back to `/connect` |
-| **Alin** | `computeRisk()`; `trust_percentile` in `sybilrank.py`; `/api/connect/*`, `/api/v1/token`, `/api/v1/me`, `/api/me/apps*`; JWT helpers; demo app seed; tests |
+| **Irina** | migration for `apps` and `app_grants`; types; making login redirect back to `/connect` |
+| **Alin** | `computeRisk()` (done, `web/lib/risk.ts`); `/api/connect/*`, `/api/v1/token`, `/api/v1/me`, `/api/me/apps*`; JWT helpers; demo app seed; tests |
 | **Raisa** | the consent screen and the VideoApp page, during the frontend phase |
 
 ## 8. Alin's plan
+**Progress (2026-12-05):** steps 1, 2, 3, 6, 7 and 9 below are built and tested on branch `alin` (`npm run test:defense`: 30/30 checks pass against Supabase; `web/scripts/demo-story.ps1` plays the demo story through the admin routes). Step 4 and 8 (the gateway routes) wait for this proposal to be approved and for the `apps`/`app_grants` tables.
+
 ### Now, while the schema isn't on `main` (no database needed)
 1. **Demo network + SybilRank in memory.** Build the generator as a function returning a NetworkX graph, run SybilRank on it, and tune the cutoff and step count until the AI ring and the village are flagged and no family is. Export `graph.json`. *This is the biggest risk in the whole defense part, so it goes first.*
 2. **`notifications.ts`** against the contract types (with a local copy of the types until Irina's land): `notify`, `renderNotification`, all 14 templates, plus a check that no `{placeholder}` survives.
@@ -138,7 +140,7 @@ That shows the whole product in one minute: the network finds fakes, and every a
 5. **Get this proposal approved** and the contract updated.
 
 ### After Irina's schema lands
-6. Wire the seed script and SybilRank to Supabase (including `trust_percentile`). Push `notify` and the notification routes to `main`.
+6. Wire the seed script and SybilRank to Supabase. Push `notify` and the notification routes to `main`.
 7. `defense.ts`: open flag → re-verify → resolve → remove → penalties.
 8. Gateway routes from section 4, once `apps` and `app_grants` exist. Seed VideoApp.
 9. Admin routes, `test_defense.py`, gateway tests, and a full dry run of the demo story.
@@ -159,7 +161,7 @@ Cut first: `/api/me/apps`, the `name` scope, re-verify edge cases.
 
 ## 9. Contract edits (to make in the same commit once approved)
 - **Constants:** add the six `RISK_*` constants from section 3, plus `GATEWAY_CODE_TTL_SECONDS = 60` and `GATEWAY_TOKEN_TTL_SECONDS = 3600`.
-- **Tables:** add `apps` and `app_grants`; add `users.trust_percentile`; change "Displayed trust" to read from `trust_percentile`.
+- **Tables:** add `apps` and `app_grants`.
 - **Alin's functions:** add `computeRisk(user: User): { human: boolean; status: "member" | "under_review" | "pending" | "removed"; risk: number; riskBand: "low" | "medium" | "high" }`.
 - **New section "Gateway API":** the endpoints from section 4.
 

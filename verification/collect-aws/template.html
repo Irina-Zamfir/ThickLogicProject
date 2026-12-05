@@ -14,6 +14,7 @@
    TYPE Work Sans 700 for titles + Work Sans 400
    LAYOUT one calm column for the task (join, answer); on home the task left and the network right, stacked below 760px */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#121110);--ink:light-dark(#161514,#f2efea);--mut:light-dark(#5f5a55,#aaa39b);--red:light-dark(#c4122f,#f0485e);--line:light-dark(#e3ded8,#34302c);--panel:light-dark(#faf8f5,#1b1917);--on:#fff}
+:root{--blue:light-dark(#1d5fd6,#4d8dff);--green:light-dark(#178a3e,#34c46a);--kin:light-dark(#c25a12,#f08a3c);--pal:light-dark(#7044c9,#a98bff);--work:light-dark(#0b7f92,#38c6dc);--darkgreen:light-dark(#0e5a28,#1c7a3f);--yellow:light-dark(#b88a00,#f2c230);--darkred:light-dark(#7a0c1e,#9c1a2e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -55,6 +56,23 @@ ul.plain{list-style:none;padding:0;margin:0}
 .tag.you{color:var(--red)}
 .tag.bad{color:var(--red)}
 .why{font-size:14px;color:var(--mut);margin-top:4px;max-width:52ch}
+.alarm{background:var(--red);color:var(--on);border-radius:14px;padding:18px 20px;margin:0 0 24px}
+.alarm h2{margin:0 0 6px}
+.alarm p{margin:0 0 10px}
+.alarm label{color:var(--on)}
+.alarm button{background:var(--on);color:var(--red);border-color:var(--on)}
+.notices li{font-size:15px;padding:8px 0;border-top:1px solid var(--line)}
+.notices li:first-child{border-top:0}
+.notices time{display:block;font-size:13px;color:var(--mut)}
+table.t{width:100%;border-collapse:collapse;font-size:15px}
+table.t th,table.t td{text-align:left;padding:8px 6px;border-top:1px solid var(--line);vertical-align:top}
+table.t th{font-weight:500;color:var(--mut);border-top:0}
+table.t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.flagbox{border:2px solid var(--red);border-radius:12px;padding:14px 16px;margin-top:14px}
+.flagbox.done{border-color:var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.chips label{display:flex;gap:6px;align-items:center;margin:0;font-weight:400;border:1.5px solid var(--line);border-radius:999px;padding:6px 12px;min-height:40px}
+.chips input{accent-color:var(--red);width:18px;height:18px}
 .node{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .node:first-child{border-top:0}
 .dot{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;border:2px solid var(--ink)}
@@ -78,13 +96,21 @@ ul.plain{list-style:none;padding:0;margin:0}
 textarea{width:100%;min-height:160px;font:13px/1.4 ui-monospace,Consolas,monospace;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px}
 .scroll{overflow-x:auto}
 .map{position:relative;height:clamp(300px,42vw,420px);margin:4px 0 8px}
-.map>svg{position:absolute;inset:0;width:100%;height:100%}
+.map>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;border-radius:10px}
+.map>svg.grab{cursor:grabbing}
+.mapctl{position:absolute;top:8px;right:8px;display:flex;gap:6px}
+.mapctl button{min-height:32px;min-width:32px;padding:2px 10px;font-size:15px;line-height:1}
 .map text{font:600 13px "Work Sans",system-ui,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
 .map .pop{animation:pop .5s cubic-bezier(.3,1.6,.5,1) both}
 @keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+html{overflow-x:clip}
+.netpanel{width:100vw;margin:28px 0 -64px calc(50% - 50vw);padding:14px max(2vw,12px) 0;border-top:1px solid var(--line);background:var(--panel)}
+.netpanel h2{margin:0 0 6px}
+.netpanel .map{height:calc(100vh - 96px);min-height:420px;margin:8px 0 0}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mut)}
 .legend i{display:inline-block;width:22px;border-top:2px solid var(--ink);vertical-align:middle;margin-right:6px}
 .legend i.p{border-top:2px dashed var(--mut)}
+.legend b.k{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle;margin-right:6px;box-sizing:border-box}
 .toast{background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;margin:0 0 20px;font-weight:500;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .toast button{background:var(--bg);color:var(--ink);border-color:var(--bg);min-height:38px;padding:6px 14px}
 .wait-banner{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;border:2px solid var(--red);border-radius:14px;padding:16px 20px;margin:0 0 24px}
@@ -160,6 +186,8 @@ async function call(action, data = {}) {
 function take(view) {
   const known = new Set(S.pairs.map((p) => p.pid)), first = !S.me;
   S.me = view.me; S.people = view.people || []; S.pairs = view.pairs || []; S.edges = view.edges || []; S.v = view.v ?? S.v;
+  // Forget saved accounts on this device whose person no longer exists (e.g. after a database reset).
+  if (view.people) { const ids = new Set(view.people.map((p) => p.id)); accounts.all().filter((x) => !ids.has(x.id)).forEach((x) => accounts.forget(x.id)); }
   const asked = first ? [] : S.pairs.filter((p) => p.role === "member" && !p.myDone && !known.has(p.pid));
   if (asked.length) S.toast = asked.length === 1 ? `${nameOf(asked[0].partner)} (${asked[0].partner}) just asked you to vouch for them.` : `${asked.length} people just asked you to vouch for them.`;
 }
@@ -177,7 +205,7 @@ function render() {
 function afterRender() {
   mapRO.disconnect();
   const svg = document.getElementById("mapSvg");
-  if (svg) { mapRO.observe(svg); drawMap(); }
+  if (svg) { mapRO.observe(svg); bindMap(svg); drawMap(); }
 }
 
 function startView() {
@@ -211,56 +239,39 @@ function declineButtons(p) {
   return `<span class="row" style="margin:0"><button class="red" data-answer="${esc(p.pid)}">Vouch for ${who}</button><button class="alt" data-decline="${esc(p.pid)}">I don't know them</button></span>`;
 }
 
-// Both answered: the AI check runs. A vouch counts only if it passed.
-function checkTag(p) {
-  if (p.scoring === "checking") return `<span class="tag wait">Checking answers…</span>`;
-  if (p.scoring !== "done") return `<span class="tag wait">Both answered · check pending</span>`;
-  if (p.outcome === "passed") return `<span class="tag ok">${p.role === "newcomer" ? "Vouched for" : "You vouched"} · score ${esc(p.score)}</span>`;
-  if (p.outcome === "suspicious") return `<span class="tag bad">Flagged for review</span>`;
-  return `<span class="tag bad">Not enough in common · score ${esc(p.score)}</span>`;
-}
-
-function pairLine(p) {
-  const rel = p.role === "newcomer" ? RELNAME[p.relation] : `vouching for them, as their ${(RELNAME[p.relation] || "").replace("my ", "")}`;
-  let tag = `<span class="tag ok">Both answered</span>`;
-  if (p.declined) tag = p.role === "newcomer"
-    ? `<span class="tag wait">${esc(p.partner)} says they don't know you</span>`
-    : `<span class="tag wait">You said you don't know them</span>`;
-  else if (!p.myDone) tag = p.role === "member" ? declineButtons(p) : `<button class="red" data-answer="${esc(p.pid)}">Answer now</button>`;
-  else if (!p.theirDone) tag = p.role === "newcomer"
-    ? `<span class="tag wait">Waiting to be vouched for by ${esc(p.partner)}</span>`
-    : `<span class="tag wait">Waiting for ${esc(nameOf(p.partner))}</span>`;
-  else tag = checkTag(p);
-  const why = p.scoring === "done" && p.reasons?.length ? `<div class="why">${esc(p.reasons.join(" "))}</div>` : "";
-  return `<li class="item"><div><div class="who">${esc(nameOf(p.partner))} <span class="meta">(${esc(p.partner)})</span></div><div class="meta">${esc(rel)}</div>${why}</div>${tag}</li>`;
-}
-
 function homeView() {
   const me = S.me, todo = S.pairs.filter((p) => !p.myDone && !p.declined);
   const inNet = me.root || me.vouches > 0;
-  const net = S.people.filter((p) => p.inNetwork).sort((a, b) => (a.root ? -1 : b.root ? 1 : b.vouches - a.vouches));
-  const row = (p) => {
-    const pct = p.human ? 100 : Math.round(Math.min(p.vouches, NEED) / NEED * 100);
-    return `<div class="node"><span class="dot ${p.root ? "root" : ""}">${initial(p.name)}</span><div><div class="who">${esc(p.name)} <span class="meta">(${esc(p.id)})</span></div><div class="bar"><i class="${p.root ? "root" : ""}" style="width:${pct}%"></i></div></div><span class="trust">${trustLabel(p)}</span></div>`;
-  };
   const others = accounts.all().filter((a) => a.id !== me.id);
   const toVouch = todo.filter((p) => p.role === "member"), myTurn = todo.filter((p) => p.role === "newcomer");
+  // Your own requests that aren't settled yet (the list of pairs is gone, so say it here).
+  const waiting = S.pairs.filter((p) => p.role === "newcomer" && !p.revoked && (p.declined || (p.myDone && (!p.theirDone || p.scoring !== "done"))));
+  const waitText = (p) => p.declined ? `${esc(p.partner)} says they don't know you`
+    : !p.theirDone ? `Waiting to be vouched for by ${esc(p.partner)}` : `Checking your answers with ${esc(p.partner)}…`;
   const banner = toVouch.length
     ? `<div class="wait-banner" role="status"><div><b>${toVouch.length === 1 ? "1 person is" : toVouch.length + " people are"} waiting to be vouched for</b><div class="meta">${toVouch.map((p) => esc(nameOf(p.partner)) + " (" + esc(p.partner) + ")").join(", ")}</div></div>${declineButtons(toVouch[0])}</div>`
-    : myTurn.length ? `<div class="wait-banner" role="status"><b>Your questions are ready</b><button class="red" data-answer="${esc(myTurn[0].pid)}">Answer now</button></div>` : "";
-  return `<div class="topbar">${others.length ? `<span>Switch to</span>${others.map((a) => `<button class="alt" data-switch="${esc(a.id)}">${esc(a.id)}</button>`).join("")}` : ""}<button id="newPerson">New person</button></div>
-  ${S.toast && !toVouch.length ? `<div class="toast" role="status"><span>${esc(S.toast)}</span><button id="toastOk">OK</button></div>` : ""}${banner}<h1>Hi ${esc(me.name)}</h1>
+    : myTurn.length ? `<div class="wait-banner" role="status"><b>Your questions are ready</b><button class="red" data-answer="${esc(myTurn[0].pid)}">Answer now</button></div>`
+    : waiting.length ? `<div class="wait-banner" role="status"><b>${waiting.map(waitText).join("<br>")}</b></div>` : "";
+  const alarm = me.flagged ? `<div class="alarm" role="alert"><h2>Your account was flagged</h2>
+    <p>The network check found your part of the network looks fake. You can't vouch for anyone until you re-verify. Pass one new pair with someone who knows you, outside your flagged group, before <b>${esc(String(me.deadline || "").slice(0, 16).replace("T", " "))} UTC</b>, or your account is removed.</p>
+    ${S.pairs.some((p) => p.kind === "reverify" && !p.myDone && !p.declined && p.role === "newcomer") ? `<button data-answer="${esc(S.pairs.find((p) => p.kind === "reverify" && !p.myDone && p.role === "newcomer").pid)}">Answer your re-verification</button>`
+      : `<form id="reverifyForm"><label for="rvId">ID of someone who knows you</label><input type="text" id="rvId" autocapitalize="none" required>
+      <label for="rvRel">They are…</label><select id="rvRel">${relOpts}</select><div class="row"><button>Start re-verification</button></div></form>`}</div>` : "";
+  const notices = (me.notices || []).length ? `<section class="panel" style="margin-top:28px"><h2>What happened</h2><ul class="plain notices">${me.notices.map((n) => `<li><time>${esc(String(n.at).slice(0, 16).replace("T", " "))}</time>${esc(n.text)}</li>`).join("")}</ul></section>` : "";
+  const restricted = me.restricted ? `<p class="err">You can't vouch for anyone any more: ${esc(me.restricted)}</p>` : "";
+  return `<div class="topbar">${others.length ? `<span>Switch to</span>${others.map((a) => `<button class="alt" data-switch="${esc(a.id)}">${esc(a.id)}</button>`).join("")}` : ""}<button id="newPerson">New person</button>${me.root ? (S.people.some((p) => p.sample)
+    ? `<button class="alt" id="mockOff" ${S.busy ? "disabled" : ""}>Remove mock network</button>`
+    : `<button class="alt" id="mockOn" ${S.busy ? "disabled" : ""} title="Adds 46 people: families, friends of friends, coworkers, classmates, neighbours, and two AI clusters">Mock network</button>`) : ""}</div>
+  ${S.toast && !toVouch.length ? `<div class="toast" role="status"><span>${esc(S.toast)}</span><button id="toastOk">OK</button></div>` : ""}${alarm}${banner}<h1>Hi ${esc(me.name)}</h1>${restricted}
   <p class="lede">Your ID is <b>${esc(me.id)}</b>. ${me.root ? "You're the root. " : me.byRoot ? "You're verified human: the root vouched for you. " : me.human ? "You're verified human: 3 people vouched for you. " : inNet ? `You have ${me.vouches} of ${NEED} vouches. ` : ""}${inNet ? "Give your ID to people you know so they can join through you." : "Once you and your voucher have both answered, others can use it to join through you."}
   ${todo.length ? ` You have ${todo.length === 1 ? "a pair" : todo.length + " pairs"} to answer. Answer alone, and don't compare notes until you've both finished.` : ""}</p>
-  <div class="grid"><section class="panel"><h2>Your pairs</h2>
-    ${S.pairs.length ? `<ul class="plain">${S.pairs.map(pairLine).join("")}</ul>` : `<p class="hint">No pairs yet.</p>`}
-    ${me.root ? "" : `<form id="moreForm"><h3 style="margin-top:22px">Get another vouch</h3>
+  ${me.root || me.flagged ? "" : `<section class="panel" style="margin-bottom:24px"><form id="moreForm"><h2>Get another vouch</h2>
       <label for="voucher2">Their ID</label><input type="text" id="voucher2" autocapitalize="none" required>
       <label for="rel2">They are…</label><select id="rel2">${relOpts}</select>
-      <div class="row"><button class="alt" ${S.busy ? "disabled" : ""}>Start the pair</button></div></form>`}
-    ${errLine()}
-    <div class="row"><button class="alt" id="refresh">Refresh</button><button class="alt" id="logout">Log out</button></div></section>
-  <section class="panel"><h2>The network <span class="live">live</span></h2>${mapBox()}${net.map(row).join("") || `<p class="hint">Nobody yet.</p>`}</section></div>`;
+      <div class="row"><button class="alt" ${S.busy ? "disabled" : ""}>Start the pair</button></div></form></section>`}
+  ${errLine()}
+  <div class="row"><button class="alt" id="refresh">Refresh</button><button class="alt" id="logout">Log out</button></div>${notices}
+  <section class="netpanel"><h2>The network <span class="live">live</span></h2>${mapBox()}</section>`;
 }
 
 function adminStatus(p) {
@@ -269,6 +280,35 @@ function adminStatus(p) {
   if (p.scoring === "checking") return `<span class="tag wait">Checking…</span>`;
   if (p.scoring === "done") return `<span class="tag ${p.outcome === "passed" ? "ok" : "bad"}">${p.outcome === "passed" ? "Passed" : p.outcome === "suspicious" ? "Suspicious" : "Failed"} · ${esc(p.score)}</span>`;
   return `<span class="row" style="margin:0"><span class="tag bad">${p.scoring === "error" ? "Check failed" : "Not checked"}</span><button class="alt" data-recheck="${esc(p.pid)}">Run check</button></span>`;
+}
+
+// Alin's network defense: SybilRank, flags, re-verification, removal and its consequences.
+function defenseView(a) {
+  const nm = (id) => a.everyone.find((p) => p.id === id)?.name || id;
+  const run = S.lastRun ? `<p class="hint" style="margin-top:12px">Last check: ${S.lastRun.nodes} people, ${S.lastRun.vouches} vouches, cutoff ${S.lastRun.cutoff.toFixed(2)} (45% of the median human's trust). ${S.lastRun.created.length ? `<b>${S.lastRun.created.length} new flag${S.lastRun.created.length > 1 ? "s" : ""}.</b>` : "No new flags: nothing looks fake."}</p>` : "";
+  const report = (r) => r ? `<ul class="why" style="margin:8px 0 0;padding-left:18px">
+      <li>Removed: ${r.removed.map(nm).map(esc).join(", ") || "nobody"}</li><li>Vouches revoked: ${esc(r.vouchesRevoked)}</li>
+      <li>Lost a vouch: ${r.lostVouch.map(nm).map(esc).join(", ") || "nobody"}${r.droppedFromHuman.length ? `, no longer human: ${r.droppedFromHuman.map(nm).map(esc).join(", ")}` : ""}</li>
+      <li>Strikes (−0.2 trust each): ${r.penalized.map((x) => `${esc(nm(x.id))} +${esc(x.strikes)}`).join(", ") || "nobody"}</li>
+      <li>Lost vouching rights: ${r.restricted.map(nm).map(esc).join(", ") || "nobody"}</li></ul>` : "";
+  const flagBox = (f) => {
+    const active = f.status === "reverifying" || f.status === "open";
+    const state = (id) => f.passed.includes(id) ? "passed" : a.everyone.find((p) => p.id === id)?.status === "removed" ? "removed" : active ? "frozen" : "";
+    return `<div class="flagbox ${active ? "" : "done"}"><div class="row" style="margin:0;justify-content:space-between"><b>Found by SybilRank · ${esc(f.memberIds.length)} account${f.memberIds.length > 1 ? "s" : ""}</b>
+      <span class="tag ${f.status === "confirmed_fake" ? "bad" : f.status === "cleared" ? "ok" : "wait"}">${f.status === "confirmed_fake" ? "Confirmed fake" : f.status === "cleared" ? "Cleared" : `Re-verify by ${esc(String(f.deadline).slice(11, 16))} UTC`}</span></div>
+      <div class="meta">${f.memberIds.map((id) => `${esc(nm(id))}${state(id) ? ` (${state(id)})` : ""}`).join(", ")}${f.avgTrust != null ? ` · avg trust ${esc(f.avgTrust.toFixed(2))}` : ""}</div>
+      ${f.bridgeIds.length ? `<div class="meta">Let in by: ${f.bridgeIds.map(nm).map(esc).join(", ")}</div>` : ""}
+      ${active ? `<div class="row" style="margin-top:10px"><button class="red" data-resolve="${esc(f.id)}">Resolve now: remove whoever hasn't passed</button></div>` : report(f.report)}</div>`;
+  };
+  return `<section class="panel" style="margin-bottom:24px"><h2>Verify my tree</h2>
+    <p>Runs Alin's SybilRank over every vouch. Trust spreads out from you for only a few steps, so a group that got in through one or two people ends up with little of it. Groups of 3 or more below the cutoff are flagged: frozen, unable to vouch, and asked to re-verify. Whoever doesn't pass is removed, and whoever vouched them in gets a strike.</p>
+    <div class="row" style="margin-top:0"><button class="red" id="verifyTree" ${S.busy ? "disabled" : ""}>Verify my tree</button>
+      ${a.sampleLoaded ? `<button class="alt" id="clearSample" ${S.busy ? "disabled" : ""}>Remove sample data</button>` : `<button class="alt" id="loadSample" ${S.busy ? "disabled" : ""}>Load sample network</button>`}</div>
+    ${a.sampleLoaded ? "" : `<p class="hint">The sample adds 46 people: four families, a chain of friends of friends, an office, a class, an apartment block, pairs still waiting or turned down, and two AI clusters: 6 fakes let in by Bogdan, and 5 let in by Tudor and Sofia. No AI calls, left out of the export, and removable in one click.</p>`}${run}
+    ${a.flags.map(flagBox).join("")}
+    <h3 style="margin-top:22px">Everyone</h3><div class="scroll"><table class="t"><thead><tr><th>Person</th><th>Status</th><th class="n">Vouches</th><th class="n">Trust</th><th class="n">Strikes</th></tr></thead>
+    <tbody>${a.everyone.map((p) => `<tr><td>${esc(p.name)} <span class="meta">(${esc(p.id)})</span>${p.restricted ? `<div class="why">Can't vouch: ${esc(p.restricted)}</div>` : ""}</td><td>${esc(p.root ? "root" : p.status)}</td><td class="n">${esc(p.vouches)}</td><td class="n">${p.root ? "root" : p.trust == null ? "–" : esc(p.trust.toFixed(2))}</td><td class="n">${esc(p.strikes)}</td></tr>`).join("")}</tbody></table></div>
+    ${errLine()}</section>`;
 }
 
 function adminView() {
@@ -283,79 +323,200 @@ function adminView() {
   return `<h1>Collected answers</h1>
   <div class="stats"><div><b>${a.people.length}</b><span>people</span></div><div><b>${a.pairs.length}</b><span>pairs started</span></div><div><b>${done}</b><span>passed</span></div><div><b>${declined}</b><span>declined</span></div></div>
   <section class="panel" style="margin-bottom:24px"><h2>The network <span class="live">live</span></h2>${mapBox()}</section>
-  <section class="panel"><p>Each pair is checked by the AI as soon as both have answered. Export gives the passed pairs with their answers, the AI's guesses and the check.</p>
+  ${defenseView(a)}
+  <section class="panel"><h2>Pairs</h2><p>Each pair is checked by the AI as soon as both have answered. Export gives the passed pairs with their answers, the AI's guesses and the check.</p>
   <div class="row" style="margin-top:0"><button id="exportBtn" ${a.export.length ? "" : "disabled"}>Show export</button><button class="alt" id="copyBtn" ${S.exportText ? "" : "disabled"}>Copy</button><button class="alt" id="adminRefresh">Refresh</button></div>
   ${S.exportText ? `<textarea id="exportBox" readonly aria-label="Exported answers">${esc(S.exportText)}</textarea>` : ""}${errLine()}
   <ul class="plain" style="margin-top:16px">${a.pairs.map((p) => `<li class="item"><div><div class="who">${esc(p.newcomer)} ← ${esc(p.member)}</div><div class="meta">${esc(p.member)} is ${esc(p.newcomer)}'s ${esc((RELNAME[p.relation] || p.relation).replace("my ", ""))} · ${esc(String(p.at).slice(0, 10))}</div></div>${adminStatus(p)}</li>`).join("") || `<li class="item meta">No pairs yet.</li>`}</ul></section>`;
 }
 
-function trustLabel(p) {
-  if (p.root) return "Root · 100%";
-  if (p.byRoot) return "Human · vouched by root";
-  if (p.human) return `Human · ${p.vouches} vouches`;
-  return `${p.vouches} of ${NEED} vouches`;
-}
-
 // ---- live network map ----
-// Root in the middle; everyone sits on a ring by how many vouches away from the root they are.
+// Force layout: people who vouched for each other pull together, everyone pushes everyone else away,
+// the root is pinned in the middle. Drag to move, scroll or pinch to zoom; the view survives live updates.
 // Solid line: both answered (a real vouch). Dashed: still waiting for answers.
 const seen = new Set();
 let firstDraw = true;
-const mapBox = () => `<div class="map"><svg id="mapSvg" role="img" aria-label="Map of who vouched for whom"></svg></div>
-  <div class="legend"><span><i></i>vouched</span><span><i class="p"></i>waiting for answers</span><span>filled dot: human</span><span>empty dot: needs more vouches</span></div>`;
+const view = { k: 0, tx: 0, ty: 0 }; // k = 0: fit everything on the next draw
+let mapCache = { key: "", lay: null }, mapHover = null;
+const mapBox = () => `<div class="legend"><span><i style="border-color:var(--kin)"></i>family</span><span><i style="border-color:var(--pal)"></i>friends</span><span><i style="border-color:var(--work)"></i>work and school</span><span><i style="border-color:var(--mut)"></i>neighbours</span><span><i class="p"></i>waiting for answers</span><span><b class="k" style="background:var(--blue)"></b>root</span><span><b class="k" style="background:var(--darkgreen);box-shadow:0 0 0 2px var(--panel),0 0 0 3.5px var(--blue)"></b>vouched by root</span><span><b class="k" style="background:var(--green)"></b>10+ vouches</span><span><b class="k" style="border:1.5px solid var(--green)"></b>5–9 vouches</span><span><b class="k" style="background:var(--yellow)"></b>under 5</span><span><b class="k" style="background:var(--red)"></b>let a suspected AI cluster in</span><span><b class="k" style="background:var(--darkred)"></b>suspected AI cluster</span><span><b class="k" style="border:1.5px solid var(--ink)"></b>ring: you</span><span>drag to move, scroll to zoom</span></div><div class="map"><svg id="mapSvg" role="img" aria-label="Map of who vouched for whom"></svg>
+  <div class="mapctl"><button class="alt" id="mapIn" aria-label="Zoom in">+</button><button class="alt" id="mapOut" aria-label="Zoom out">−</button><button class="alt" id="mapFit" aria-label="Show everyone">Fit</button></div></div>`;
 function layout(people, edges, rootId) {
   const byId = Object.fromEntries(people.map((p) => [p.id, p]));
-  const sorted = edges.slice().sort((a, b) => (a.done === b.done ? (a.at < b.at ? -1 : 1) : a.done ? -1 : 1));
-  const parent = {};
-  for (const e of sorted) if (!(e.from in parent) && e.from !== rootId && byId[e.to]) parent[e.from] = e.to;
-  const kids = {};
-  for (const [c, p] of Object.entries(parent)) (kids[p] ||= []).push(c);
-  const pos = {}, leaves = {}, seenL = new Set();
-  const count = (id) => { if (seenL.has(id)) return 0; seenL.add(id); return (leaves[id] = (kids[id] || []).reduce((n, k) => n + count(k), 0) || 1); };
-  count(rootId);
-  let maxD = 0;
-  const place = (id, d, a0, a1) => {
-    if (pos[id]) return;
-    pos[id] = { d, a: (a0 + a1) / 2 }; maxD = Math.max(maxD, d);
-    let a = a0;
-    for (const k of kids[id] || []) { const span = (a1 - a0) * (leaves[k] || 1) / (leaves[id] || 1); place(k, d + 1, a, a + span); a += span; }
-  };
-  place(rootId, 0, -Math.PI / 2, Math.PI * 1.5);
-  return { pos, maxD, byId };
+  const nb = {}, links = [], seenL = new Set();
+  for (const e of [...edges].sort((a, b) => b.done - a.done)) { // a finished vouch wins over a pending one
+    if (!byId[e.from] || !byId[e.to] || e.from === e.to) continue;
+    const k = [e.from, e.to].sort().join("|");
+    if (seenL.has(k)) continue; // one line per pair, even if they vouched for each other both ways
+    seenL.add(k); links.push([e.from, e.to, e]);
+    (nb[e.from] ||= []).push(e.to); (nb[e.to] ||= []).push(e.from);
+  }
+  // Only people connected to the root are drawn; seed them by distance from the root (deterministic).
+  const depth = { [rootId]: 0 }, order = [rootId];
+  for (let i = 0; i < order.length; i++) for (const v of nb[order[i]] || []) if (!(v in depth)) { depth[v] = depth[order[i]] + 1; order.push(v); }
+  const ids = order, n = ids.length, deg = (id) => (nb[id] || []).length + 1;
+  // Groups (a family, an office, a class): label propagation, family ties count triple. Deterministic.
+  const wOf = (e) => (KIN.includes(e.relation) ? 3 : 1);
+  const adjW = {};
+  for (const [a, b, e] of links) { (adjW[a] ||= []).push([b, wOf(e)]); (adjW[b] ||= []).push([a, wOf(e)]); }
+  const group = Object.fromEntries(ids.map((id, i) => [id, i]));
+  for (let round = 0; round < 12; round++) {
+    let changed = false;
+    for (const id of ids) {
+      if (id === rootId) continue;
+      const score = {};
+      for (const [v, w] of adjW[id] || []) if (v !== rootId) score[group[v]] = (score[group[v]] || 0) + w;
+      let best = group[id], bs = score[best] || 0;
+      for (const [g, sc] of Object.entries(score)) if (sc > bs || (sc === bs && +g < best)) { best = +g; bs = sc; }
+      if (best !== group[id]) { group[id] = best; changed = true; }
+    }
+    if (!changed) break;
+  }
+  // Place the groups around the root like petals: linked groups side by side, groups further
+  // from the root further out. Inside a group, people sit in a small sunflower spiral.
+  const members = {};
+  for (const id of ids) if (id !== rootId) (members[group[id]] ||= []).push(id);
+  const gids = Object.keys(members).map(Number);
+  const tie = (g, h) => links.reduce((s, [a, b]) => s + ((group[a] === g && group[b] === h) || (group[a] === h && group[b] === g) ? 1 : 0), 0);
+  // Order the groups around the circle so linked groups sit side by side: start from the greedy order
+  // (biggest first, then the most linked), then move each group toward the groups it's tied to.
+  let gOrder = [];
+  if (gids.length) {
+    const left = new Set(gids);
+    let cur = gids.reduce((a, b) => (members[b].length > members[a].length ? b : a));
+    while (true) {
+      gOrder.push(cur); left.delete(cur);
+      if (!left.size) break;
+      let best = null, bt = -1;
+      for (const g of left) { const tg = tie(cur, g) * 10 + gOrder.reduce((s, h) => s + tie(h, g), 0); if (tg > bt || (tg === bt && members[g].length > members[best].length)) { best = g; bt = tg; } }
+      cur = best;
+    }
+    const cost = (ord) => { let c = 0; const m = ord.length; ord.forEach((g, i) => ord.forEach((h, j) => { if (j > i) { const d = Math.min(j - i, m - (j - i)); c += tie(g, h) * d; } })); return c; };
+    for (let improved = true, guard = 0; improved && guard < 50; guard++) {
+      improved = false;
+      for (let i = 0; i < gOrder.length; i++) for (let j = i + 1; j < gOrder.length; j++) {
+        const o = gOrder.slice(); [o[i], o[j]] = [o[j], o[i]];
+        if (cost(o) < cost(gOrder)) { gOrder = o; improved = true; }
+      }
+    }
+  }
+  const size = (g) => Math.sqrt(members[g].length) + 0.8;
+  const total = gOrder.reduce((s, g) => s + size(g), 0);
+  const pos = { [rootId]: [0, 0] };
+  let ang = -Math.PI / 2;
+  for (const g of gOrder) {
+    const span = (2 * Math.PI * size(g)) / total, a = ang + span / 2;
+    ang += span;
+    const dmin = Math.min(...members[g].map((id) => depth[id]));
+    const R = 2.2 + Math.sqrt(members[g].length) * 0.55 + (dmin - 1) * 1.6;
+    const cx = Math.cos(a) * R, cy = Math.sin(a) * R;
+    members[g].sort((x, y) => depth[x] - depth[y]).forEach((id, i) => {
+      const r = 0.42 * Math.sqrt(i), t2 = i * 2.39996;
+      pos[id] = [cx + Math.cos(t2) * r, cy + Math.sin(t2) * r];
+    });
+  }
+  // A short relaxing pass: people push each other apart, a group holds together, then it settles.
+  for (let it = 0; it < 160; it++) {
+    const T = 0.25 * (1 - it / 160) + 0.005;
+    const disp = Object.fromEntries(ids.map((id) => [id, [0, 0]]));
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const a = ids[i], b = ids[j];
+      let dx = pos[a][0] - pos[b][0], dy = pos[a][1] - pos[b][1], d2 = dx * dx + dy * dy;
+      if (d2 > 4) continue;
+      if (d2 < 1e-4) { dx = 0.01 * (i - j); dy = 0.01; d2 = 1e-4; }
+      const f = 0.06 / d2;
+      disp[a][0] += dx * f; disp[a][1] += dy * f; disp[b][0] -= dx * f; disp[b][1] -= dy * f;
+    }
+    for (const [a, b] of links) {
+      if (group[a] !== group[b]) continue;
+      const dx = pos[a][0] - pos[b][0], dy = pos[a][1] - pos[b][1], d = Math.hypot(dx, dy), f = 0.08 * Math.max(0, d - 0.5) / (d || 1);
+      disp[a][0] -= dx * f; disp[a][1] -= dy * f; disp[b][0] += dx * f; disp[b][1] += dy * f;
+    }
+    for (const id of ids) {
+      if (id === rootId) continue;
+      const [x, y] = disp[id], L = Math.hypot(x, y) || 1, sc = Math.min(L, T) / L;
+      pos[id][0] += x * sc; pos[id][1] += y * sc;
+    }
+  }
+  return { pos, links, byId, group };
 }
 const mapRO = new ResizeObserver(() => drawMap());
+function fitView(pos, W, H) {
+  const xs = Object.values(pos).map((p) => p[0]), ys = Object.values(pos).map((p) => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  view.k = Math.min(160, (W - 48) / ((x1 - x0) || 1), (H - 48) / ((y1 - y0) || 1));
+  view.tx = W / 2 - (x0 + x1) / 2 * view.k; view.ty = H / 2 - (y0 + y1) / 2 * view.k;
+}
 function drawMap() {
   const svg = document.getElementById("mapSvg");
   if (!svg) return;
   const adm = isAdmin() && S.admin, people = adm ? S.admin.people : S.people, edges = adm ? S.admin.edges : S.edges;
   const root = people.find((p) => p.root);
   if (!root) { svg.innerHTML = ""; return; }
-  const W = svg.clientWidth, H = svg.clientHeight, cx = W / 2, cy = H / 2;
-  const { pos, maxD, byId } = layout(people, edges || [], root.id);
-  const step = maxD ? (Math.min(W, H) / 2 - 34) / maxD : 0;
-  const xy = (id) => { const p = pos[id]; return p ? [cx + Math.cos(p.a) * p.d * step, cy + Math.sin(p.a) * p.d * step] : null; };
-  const rad = (id) => (id === root.id ? 20 : 14);
+  const W = svg.clientWidth, H = svg.clientHeight;
+  if (!W || !H) return;
+  const key = JSON.stringify([root.id, people.map((p) => p.id), (edges || []).map((e) => [e.from, e.to, e.done])]);
+  if (mapCache.key !== key) mapCache = { key, lay: layout(people, edges || [], root.id) };
+  const { pos, byId, links, group } = mapCache.lay;
+  if (!view.k) fitView(pos, W, H);
+  const xy = (id) => [view.tx + pos[id][0] * view.k, view.ty + pos[id][1] * view.k];
+  const rad = (id) => (id === root.id ? 6 : 3.5);
   let g = "";
-  for (let d = 1; d <= maxD; d++) g += `<circle cx="${cx}" cy="${cy}" r="${d * step}" fill="none" stroke="var(--line)" stroke-width="1"/>`;
-  for (const e of edges || []) {
-    const a = xy(e.from), b = xy(e.to);
-    if (!a || !b) continue;
-    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, ra = rad(e.from) + 3, rb = rad(e.to) + 3;
-    if (L <= ra + rb) continue;
-    g += `<line x1="${a[0] + dx / L * ra}" y1="${a[1] + dy / L * ra}" x2="${b[0] - dx / L * rb}" y2="${b[1] - dy / L * rb}" stroke="${e.done ? "var(--ink)" : "var(--mut)"}" stroke-width="2" ${e.done ? "" : 'stroke-dasharray="5 5"'}/>`;
+  const hov = pos[mapHover] ? mapHover : null; // pointing at someone: show only their lines
+  for (const [, , e] of links) {
+    if (!pos[e.from] || !pos[e.to]) continue;
+    const [x1, y1] = xy(e.from), [x2, y2] = xy(e.to);
+    g += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${e.done ? relColor(e.relation) : "var(--mut)"}" stroke-opacity="${hov ? (e.from === hov || e.to === hov ? 0.95 : 0.06) : !e.done ? 0.3 : group[e.from] === group[e.to] || e.from === root.id || e.to === root.id ? 0.75 : 0.13}" ${hov && (e.from === hov || e.to === hov) ? 'stroke-width="1.6"' : ""} stroke-width="1" ${e.done ? "" : 'stroke-dasharray="3 3"'}/>`;
   }
   const meId = adm ? null : S.me?.id;
+  const adjOf = {};
+  for (const [a, b] of links) { (adjOf[a] ||= []).push(b); (adjOf[b] ||= []).push(a); }
   for (const id of Object.keys(pos)) {
     const [x, y] = xy(id), p = byId[id], r = rad(id), isRoot = id === root.id, fresh = !firstDraw && !seen.has(id);
     seen.add(id);
-    const fill = isRoot ? "var(--red)" : p.human ? "var(--ink)" : "var(--panel)";
-    const stroke = isRoot ? "var(--red)" : p.inNetwork ? "var(--ink)" : "var(--mut)";
-    const label = W < 520 ? p.id.slice(0, 10) : p.name;
-    g += `<g transform="translate(${x} ${y})"><g class="${fresh ? "pop" : ""}">${id === meId ? `<circle r="${r + 6}" fill="none" stroke="var(--red)" stroke-width="2"/>` : ""}<circle r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="2" ${p.inNetwork ? "" : 'stroke-dasharray="4 3"'}/></g>
-      <text y="${r + 17}" text-anchor="middle">${esc(label)}</text></g>`;
+    // Colour by what we know, most serious first.
+    const [fill, stroke] = p.flagged ? ["var(--darkred)", "var(--darkred)"] : p.bridge ? ["var(--red)", "var(--red)"]
+      : isRoot ? ["var(--blue)", "var(--blue)"] : p.byRoot ? ["var(--darkgreen)", "var(--darkgreen)"]
+      : p.vouches >= 10 ? ["var(--green)", "var(--green)"] : p.vouches >= 5 ? ["var(--panel)", "var(--green)"] : ["var(--yellow)", "var(--yellow)"];
+    const ring = p.byRoot && !p.flagged && !p.bridge ? `<circle r="${r + 2.2}" fill="none" stroke="var(--blue)" stroke-width="1.3"/>` : "";
+    g += `<g data-id="${esc(id)}" opacity="${hov && hov !== id && !(adjOf[hov] || []).includes(id) ? 0.35 : 1}" transform="translate(${x} ${y})"><title>${esc(p.name)}</title><g class="${fresh ? "pop" : ""}">${id === meId ? `<circle r="${r + 5}" fill="none" stroke="var(--ink)" stroke-width="1"/>` : ""}${ring}<circle r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="1.4"/><circle r="8" fill="transparent"/></g></g>`;
   }
   svg.innerHTML = g;
   firstDraw = false;
+}
+// Line colour by how the two know each other.
+const KIN = ["mother", "father", "sibling", "grandparent", "cousin", "aunt_uncle", "partner"];
+function relColor(rel) {
+  if (KIN.includes(rel)) return "var(--kin)";
+  if (rel === "friend" || rel === "roommate") return "var(--pal)";
+  if (rel === "coworker" || rel === "classmate" || rel === "teacher") return "var(--work)";
+  return "var(--mut)";
+}
+function zoomAt(f, x, y) {
+  const k = Math.max(0.05, Math.min(5000, view.k * f));
+  f = k / view.k;
+  view.tx = x - (x - view.tx) * f; view.ty = y - (y - view.ty) * f; view.k = k;
+  drawMap();
+}
+// Pan with one pointer, pinch-zoom with two. Bound once per render (the svg is new each time).
+function bindMap(svg) {
+  const pts = new Map();
+  let pinch = 0;
+  const local = (ev) => { const b = svg.getBoundingClientRect(); return [ev.clientX - b.left, ev.clientY - b.top]; };
+  svg.addEventListener("wheel", (ev) => { ev.preventDefault(); const [x, y] = local(ev); zoomAt(Math.exp(-ev.deltaY * 0.0015), x, y); }, { passive: false });
+  svg.addEventListener("pointerdown", (ev) => { svg.setPointerCapture(ev.pointerId); pts.set(ev.pointerId, local(ev)); pinch = 0; svg.classList.add("grab"); });
+  svg.addEventListener("pointermove", (ev) => {
+    if (!pts.has(ev.pointerId)) return;
+    const [x, y] = local(ev), [px, py] = pts.get(ev.pointerId);
+    pts.set(ev.pointerId, [x, y]);
+    if (pts.size === 1) { view.tx += x - px; view.ty += y - py; drawMap(); return; }
+    const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (pinch) zoomAt(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+    pinch = d;
+  });
+  const up = (ev) => { pts.delete(ev.pointerId); pinch = 0; if (!pts.size) svg.classList.remove("grab"); };
+  svg.addEventListener("pointerover", (ev) => { if (pts.size) return; const id = ev.target.closest?.("[data-id]")?.dataset.id ?? null; if (id !== mapHover) { mapHover = id; drawMap(); } });
+  svg.addEventListener("pointerleave", () => { if (mapHover) { mapHover = null; drawMap(); } });
+  svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
 }
 
 // Keep what someone is typing when a live update re-renders the page.
@@ -484,6 +645,13 @@ app.addEventListener("submit", (ev) => {
     const c = { id: nameId(val("lid")) };
     return busy(async () => { take(await call("login", c)); creds = c; session.set(c); accounts.remember(c, S.me.name); });
   }
+  if (f === "reverifyForm") {
+    const data = { ...creds, member: val("rvId"), relation: val("rvRel") };
+    return busy(async () => {
+      take(await call("reverify", data));
+      const rv = S.pairs.find((p) => p.kind === "reverify" && !p.myDone && p.role === "newcomer"); if (rv) startRun(rv.pid);
+    });
+  }
   if (f === "moreForm") {
     const data = { ...creds, member: val("voucher2"), relation: val("rel2") };
     return busy(async () => {
@@ -506,6 +674,9 @@ app.addEventListener("submit", (ev) => {
   }
 });
 app.addEventListener("click", async (ev) => {
+  const mb = ev.target.closest?.("#mapIn,#mapOut,#mapFit");
+  if (mb) { const svg = document.getElementById("mapSvg"), W = svg.clientWidth, H = svg.clientHeight;
+    if (mb.id === "mapFit") { view.k = 0; drawMap(); } else zoomAt(mb.id === "mapIn" ? 1.5 : 1 / 1.5, W / 2, H / 2); return; }
   const b = ev.target.closest("button");
   if (!b || b.type === "submit" && b.form && !b.id) return;
   if (b.dataset.tab) { S.tab = b.dataset.tab; S.err = ""; render(); }
@@ -515,6 +686,20 @@ app.addEventListener("click", async (ev) => {
   if (b.id === "retry") saveRun();
   if (b.dataset.switch) { const acc = accounts.all().find((a) => a.id === b.dataset.switch); if (acc) switchTo(acc); }
   if (b.id === "newPerson") { creds = null; session.set(null); S.me = null; S.pairs = []; S.toast = ""; S.tab = "new"; S.err = ""; if (isAdmin()) history.replaceState(null, "", location.pathname); render(); }
+  // Mock network from the people view (root only). The server still needs the admin key: ask once per tab.
+  if (b.id === "mockOn" || b.id === "mockOff") {
+    let key = S.adminKey || sessionStorage.getItem("mp-admin-key") || "";
+    if (!key) key = (prompt("Admin key") || "").trim();
+    if (key) busy(async () => {
+      await call(b.id === "mockOn" ? "loadSample" : "clearSample", { adminKey: key });
+      S.adminKey = key; try { sessionStorage.setItem("mp-admin-key", key); } catch {}
+      take(await call("login", creds));
+    });
+  }
+  if (b.id === "loadSample") busy(async () => { S.admin = await call("loadSample", { adminKey: S.adminKey }); S.lastRun = null; });
+  if (b.id === "clearSample") busy(async () => { S.admin = await call("clearSample", { adminKey: S.adminKey }); S.lastRun = null; });
+  if (b.id === "verifyTree") busy(async () => { const r = await call("verifyTree", { adminKey: S.adminKey }); S.lastRun = r.run; S.admin = r; });
+  if (b.dataset.resolve) { const flagId = b.dataset.resolve; busy(async () => { S.admin = await call("resolveFlag", { adminKey: S.adminKey, flagId, force: true }); }); }
   if (b.dataset.recheck) { const pid = b.dataset.recheck; busy(async () => { S.admin = await call("recheck", { adminKey: S.adminKey, pid }); }); }
   if (b.dataset.decline) { S.confirmDecline = b.dataset.decline; render(); }
   if (b.dataset.declineNo) { S.confirmDecline = null; render(); }

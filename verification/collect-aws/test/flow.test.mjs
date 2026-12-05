@@ -11,6 +11,7 @@ function memStore() {
     async get(pk) { return m.has(pk) ? structuredClone(m.get(pk)) : null; },
     async put(item, { unique } = {}) { if (unique && m.has(item.pk)) throw Object.assign(new Error("exists"), { code: "exists" }); m.set(item.pk, structuredClone(item)); },
     async setFields(pk, f) { m.set(pk, { ...m.get(pk), ...f }); },
+    async delete(pk) { m.delete(pk); },
     async bump(pk) { const cur = m.get(pk); m.set(pk, { pk, v: (cur?.v ?? 0) + 1 }); },
     async scan(prefix = "") { return [...m.values()].filter((i) => i.pk.startsWith(prefix)).map((i) => structuredClone(i)); },
   };

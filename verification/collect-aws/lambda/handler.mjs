@@ -2,11 +2,18 @@
 // One POST endpoint (a Lambda Function URL), body {action, ...}.
 // IDs are names: lowercase, no diacritics ("Ana Maria" -> "ana-maria"). A PIN proves who you are.
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash } from "node:crypto";
+import { buildGraph, findSuspiciousClusters, sybilrank, BRIDGE_MIN_FAKE_RATIO, REFLAG_COOLDOWN_DAYS,
+  STRIKES_TO_RESTRICT, TRUST_PENALTY_PER_STRIKE } from "./defense.mjs";
 
 export const RELATIONS = ["mother", "father", "sibling", "grandparent", "cousin", "aunt_uncle",
   "partner", "friend", "roommate", "classmate", "teacher", "coworker", "neighbor"];
-const MIX = [["culture", 1], ["history", 2], ["recent", 1], ["perspective", 1]];
+// Same mixes as verification/src/constants.ts LEVEL_MIX. Re-verification asks for fresh, private details.
+const MIXES = {
+  join: [["culture", 1], ["history", 2], ["recent", 1], ["perspective", 1]],
+  reverify: [["history", 1], ["recent", 2], ["perspective", 2]],
+};
 const SLOTS = 3, MAX_ANSWER = 80, MAX_SECONDS = 30, NEED = 3, MAX_FAILS = 8, LOCK_MS = 15 * 60 * 1000;
+const ACTIVE = ["open", "reverifying"]; // flag statuses that still freeze people
 
 export class ApiError extends Error {
   constructor(status, code, message) { super(message); this.status = status; this.code = code; }
@@ -32,9 +39,9 @@ function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
-export function pickQuestions(bank, relation, names) {
+export function pickQuestions(bank, relation, names, kind = "join") {
   const ro = bank.romanian, out = [];
-  for (const [level, need] of MIX) {
+  for (const [level, need] of MIXES[kind]) {
     const pool = (key, slug) => (ro[key]?.[level] ?? []).map((q, i) => ({
       id: `ro-${slug}-${level}-${String(i + 1).padStart(2, "0")}`, level, answerType: q.answerType,
       text: q.text.replaceAll("[NEWCOMER]", names.newcomer).replaceAll("[MEMBER]", names.member),
@@ -49,7 +56,8 @@ export function pickQuestions(bank, relation, names) {
 // scorer: async ({questions, relation, answersA, answersB}) => {aiGuesses, result, errors, seconds}
 // (verification.mjs scorePair with Claude). Called once both people have answered. Without one,
 // pairs wait in "unavailable" until the admin re-checks them.
-export function createApi({ store, bank, adminKey, requirePin = false, scorer = null, now = () => new Date() }) {
+// reverifyHours: how long a flagged person has to re-verify (Alin: 48 h; the admin can resolve sooner).
+export function createApi({ store, bank, adminKey, requirePin = false, scorer = null, reverifyHours = 48, now = () => new Date() }) {
   const iso = () => now().toISOString();
   const requireAdmin = (key) => {
     if (!adminKey || !key || !sameSecret(key, adminKey)) throw new ApiError(403, "not_admin", "Wrong admin key.");
@@ -65,6 +73,7 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
   async function auth(id, pin) {
     const p = await store.get("person#" + nameId(id));
     if (!p) throw new ApiError(403, "bad_login", requirePin ? "No one with that name, or wrong PIN." : `No one has the ID "${nameId(id)}".`);
+    if (p.status === "removed") throw new ApiError(403, "removed", "This account was removed after failing re-verification.");
     if (!requirePin) return p;
     if (p.lockedUntil && Date.parse(p.lockedUntil) > now().getTime()) throw new ApiError(429, "locked", "Too many wrong PINs. Try again in 15 minutes.");
     if (!sameSecret(hashPin(pin, p.salt), p.pinHash)) {
@@ -78,37 +87,51 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
 
   async function snapshot() {
     const items = await store.scan();
-    const people = {}, pairs = [];
+    const people = {}, pairs = [], flags = [];
     let rootId = null, version = 0;
     for (const it of items) {
       if (it.pk.startsWith("person#")) people[it.id] = it;
       else if (it.pk.startsWith("pair#")) pairs.push(it);
       else if (it.pk === "config#root") rootId = it.id;
       else if (it.pk === "config#version") version = it.v ?? 0;
+      else if (it.pk.startsWith("flag#")) flags.push(it);
     }
     const answered = (p) => !p.declined && p.newcomerDone && p.memberDone;
-    const complete = (p) => answered(p) && p.scoring === "done" && p.outcome === "passed";
+    const passed = (p) => answered(p) && p.scoring === "done" && p.outcome === "passed";
+    // A vouch: a passed join pair that wasn't revoked. Re-verification never creates a vouch (Alin).
+    const complete = (p) => passed(p) && !p.revoked && (p.kind ?? "join") === "join";
+    const live = (id) => !!people[id] && people[id].status !== "removed";
+    const flagged = (id) => people[id]?.status === "flagged";
     const vouches = (id) => pairs.filter((p) => p.newcomer === id && complete(p)).length;
-    const inNetwork = (id) => id === rootId || vouches(id) > 0;
+    const inNetwork = (id) => live(id) && (id === rootId || vouches(id) > 0);
     // The root verified people in real life, so one vouch from the root is enough to be human.
     // Everyone else needs NEED (3) vouches. Being vouched for by the root does not make you a root.
+    // Flagged people aren't human until they pass re-verification (team decision, risk.ts).
     const byRoot = (id) => pairs.some((p) => p.newcomer === id && p.member === rootId && complete(p));
-    const human = (id) => id === rootId || byRoot(id) || vouches(id) >= NEED;
-    return { people, pairs, rootId, version, complete, vouches, inNetwork, byRoot, human };
+    const human = (id) => live(id) && !flagged(id) && (id === rootId || byRoot(id) || vouches(id) >= NEED);
+    const canVouch = (id) => inNetwork(id) && !flagged(id) && !people[id]?.restricted;
+    const activeFlag = (id) => flags.find((f) => ACTIVE.includes(f.status) && f.memberIds.includes(id)) ?? null;
+    return { people, pairs, flags, rootId, version, passed, complete, live, flagged, vouches, inNetwork, byRoot, human, canVouch, activeFlag };
   }
 
-  async function newPair(s, me, memberId, relation) {
+  async function newPair(s, me, memberId, relation, kind = "join") {
     const member = nameId(memberId);
+    if (kind === "join" && s.flagged(me.id)) throw bad("flagged", "Your account is under review: re-verify with someone first.");
+    if (kind === "reverify" && !s.flagged(me.id)) throw bad("not_flagged", "Only flagged accounts re-verify.");
     if (!RELATIONS.includes(relation)) throw bad("bad_relation", "Pick a relationship from the list.");
     if (member === me.id) throw bad("self", "You can't pair with yourself.");
     if (!s.people[member]) throw bad("no_voucher", `No one has the ID "${member}". Check it with them.`);
     if (!s.inNetwork(member)) throw bad("not_in_network", `"${member}" hasn't finished joining yet, so they can't vouch.`);
+    if (!s.canVouch(member)) throw bad("cant_vouch", `"${member}" can't vouch right now${s.flagged(member) ? " (their account is under review)" : ""}.`);
+    if (kind === "reverify" && s.activeFlag(me.id)?.memberIds.includes(member)) throw bad("same_flag", "Pick someone outside your flagged group.");
     // One request per voucher, except that a pair that failed the check may try again with new questions.
     const failed = (p) => p.scoring === "done" && p.outcome === "failed";
-    if (s.pairs.some((p) => p.newcomer === me.id && p.member === member && !failed(p))) throw bad("duplicate", "You already have a pair with them.");
+    const open = (p) => p.newcomer === me.id && p.member === member && (p.kind ?? "join") === kind && !failed(p) && !p.revoked;
+    if (s.pairs.some((p) => open(p) && !(kind === "reverify" && p.flagId !== s.activeFlag(me.id)?.id))) throw bad("duplicate", "You already have a pair with them.");
     const pid = `${now().getTime().toString(36)}-${randomUUID().slice(0, 6)}`;
-    const questions = pickQuestions(bank, relation, { newcomer: me.name, member: s.people[member].name });
-    await store.put({ pk: "pair#" + pid, pid, newcomer: me.id, member, relation, questions, at: iso(), newcomerDone: false, memberDone: false }, { unique: true });
+    const questions = pickQuestions(bank, relation, { newcomer: me.name, member: s.people[member].name }, kind);
+    await store.put({ pk: "pair#" + pid, pid, kind, flagId: kind === "reverify" ? s.activeFlag(me.id)?.id ?? null : null,
+      newcomer: me.id, member, relation, questions, at: iso(), newcomerDone: false, memberDone: false }, { unique: true });
     return pid;
   }
 
@@ -117,12 +140,15 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
       .sort((a, b) => (a.at < b.at ? 1 : -1))
       .map((p) => {
         const meNew = p.newcomer === me.id, myDone = meNew ? p.newcomerDone : p.memberDone;
-        return { pid: p.pid, role: meNew ? "newcomer" : "member", partner: meNew ? p.member : p.newcomer,
+        return { pid: p.pid, kind: p.kind ?? "join", revoked: !!p.revoked, role: meNew ? "newcomer" : "member", partner: meNew ? p.member : p.newcomer,
           relation: p.relation, myDone, theirDone: meNew ? p.memberDone : p.newcomerDone, declined: !!p.declined,
           ...checkView(p),
           questions: myDone || p.declined ? undefined : p.questions };
       });
-    return { me: { id: me.id, name: me.name, root: me.id === s.rootId, vouches: s.vouches(me.id), human: s.human(me.id), byRoot: s.byRoot(me.id) }, pairs: mine, ...publicView(s) };
+    const pm = s.people[me.id] ?? me, flag = s.activeFlag(me.id);
+    return { me: { id: me.id, name: me.name, root: me.id === s.rootId, vouches: s.vouches(me.id), human: s.human(me.id), byRoot: s.byRoot(me.id),
+      flagged: s.flagged(me.id), deadline: flag?.deadline ?? null, canVouch: s.canVouch(me.id), restricted: pm.restricted ?? null,
+      strikes: pm.strikes ?? 0, notices: (pm.notices ?? []).slice(-8).reverse() }, pairs: mine, ...publicView(s) };
   }
   // The check's outcome and its one-line reasons (counts only, never the other person's answers).
   function checkView(p) {
@@ -145,15 +171,165 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
         ? { scoring: "done", outcome: r.result.outcome, score: r.result.score, reasons: r.result.reasons, results: r.result.results,
             aiGuesses: r.aiGuesses, checkErrors: r.errors, checkSeconds: r.seconds, checkedAt: iso() }
         : { scoring: "error", checkErrors: [...r.errors, r.result.error], checkedAt: iso() });
+      if (ok && pair.kind === "reverify" && r.result.outcome === "passed") await reverifyPassed(pair.newcomer);
     } catch (e) {
       await store.setFields(pk, { scoring: "error", checkErrors: [String(e?.message ?? e)], checkedAt: iso() });
     }
     await store.bump("config#version");
   }
 
+  // ---- network defense (Alin's web/lib/defense.ts) -------------------------------------------
+  async function notify(id, text, sample = false) {
+    const p = await store.get("person#" + id);
+    if (!p) return;
+    await store.setFields(p.pk, { notices: [...(p.notices ?? []), { at: iso(), text, ...(sample ? { sample: true } : {}) }].slice(-20) });
+  }
+
+  // handleChallengeFinished: passing re-verification lifts the flag for this person. No new vouch.
+  // Their status comes from their vouches again, so someone the root vouched for stays human
+  // (Alin's version set them to pending below 5 vouches: the bug noted on 2026-12-05).
+  async function reverifyPassed(id) {
+    const p = await store.get("person#" + id);
+    if (!p || p.status !== "flagged") return;
+    await store.setFields(p.pk, { status: null, reverifiedAt: iso() });
+    await notify(id, "You passed re-verification. Your account is back to normal.");
+    const s = await snapshot();
+    for (const f of s.flags.filter((f) => ACTIVE.includes(f.status) && f.memberIds.includes(id))) {
+      if (!f.memberIds.some((m) => s.flagged(m))) await store.setFields(f.pk, { status: "cleared", resolvedAt: iso() });
+    }
+  }
+
+  // openFlag: freeze every member and ask them to re-verify before the deadline. Roots are never flagged.
+  // Only SybilRank flags people: admins are trusted roots, not investigators, so there is no manual flag.
+  async function createFlag(s, memberIds, bridgeIds, source, avgTrust = null) {
+    const ids = memberIds.filter((id) => s.live(id) && id !== s.rootId && !s.flagged(id));
+    if (!ids.length) return null;
+    const id = `${now().getTime().toString(36)}-${randomUUID().slice(0, 4)}`;
+    const deadline = new Date(now().getTime() + reverifyHours * 3600_000).toISOString();
+    const flag = { pk: "flag#" + id, id, memberIds: ids, bridgeIds, source, avgTrust, status: "reverifying", deadline, createdAt: iso() };
+    await store.put(flag, { unique: true });
+    for (const m of ids) {
+      const p = s.people[m];
+      await store.setFields(p.pk, { status: "flagged" });
+      await notify(m, `Your account was flagged as possibly fake. Re-verify with someone who knows you before ${deadline.slice(0, 16).replace("T", " ")} UTC, or it will be removed.`);
+    }
+    return flag;
+  }
+
+  // SybilRank over the vouch graph, then flag the low-trust clusters (graph/sybilrank.py run()).
+  async function verifyTree(s) {
+    const ids = Object.keys(s.people).filter(s.live);
+    const vouchList = s.pairs.filter(s.complete).filter((p) => s.live(p.newcomer) && s.live(p.member))
+      .map((p) => ({ voucher: p.member, vouchee: p.newcomer }));
+    const adj = buildGraph(ids, vouchList.map((v) => [v.voucher, v.vouchee]));
+    const score = sybilrank(adj, [s.rootId], (v) => s.human(v));
+    const cooldown = REFLAG_COOLDOWN_DAYS * 86400_000;
+    const exempt = new Set([s.rootId]);
+    for (const f of s.flags) if (ACTIVE.includes(f.status)) f.memberIds.forEach((m) => exempt.add(m));
+    for (const id of ids) {
+      const at = s.people[id].reverifiedAt;
+      if (at && now().getTime() - Date.parse(at) < cooldown) exempt.add(id);
+    }
+    const { clusters, cutoff } = findSuspiciousClusters(adj, score, vouchList, {
+      exempt, penalty: (v) => s.people[v]?.trustPenalty ?? 0, isMember: (v) => s.human(v), isRoot: (v) => v === s.rootId,
+    });
+    for (const id of ids) if (s.people[id].trustScore !== score[id]) await store.setFields(s.people[id].pk, { trustScore: score[id] });
+    const created = [];
+    for (const c of clusters) {
+      const f = await createFlag(s, c.memberIds, c.bridgeIds, "sybilrank", c.avgTrust);
+      if (f) created.push(f.id);
+    }
+    return { nodes: ids.length, vouches: vouchList.length, cutoff, scores: score, created,
+      clusters: clusters.map((c) => ({ size: c.memberIds.length, memberIds: c.memberIds, bridgeIds: c.bridgeIds, avgTrust: c.avgTrust })) };
+  }
+
+  // resolveFlag: after the deadline (or forced by the admin), whoever is still flagged is removed.
+  async function resolveFlag(flagId, force) {
+    const f = await store.get("flag#" + flagId);
+    if (!f || !ACTIVE.includes(f.status)) return { flagId, skipped: "already resolved" };
+    if (!force && Date.parse(f.deadline) > now().getTime()) return { flagId, skipped: "deadline not reached" };
+    const s = await snapshot();
+    const fakes = f.memberIds.filter((m) => s.flagged(m));
+    if (!fakes.length) { await store.setFields(f.pk, { status: "cleared", resolvedAt: iso() }); return { flagId, status: "cleared", removed: [] }; }
+    await store.setFields(f.pk, { status: "confirmed_fake", resolvedAt: iso() });
+    const report = await removeUsers(fakes, "failed re-verification");
+    await store.setFields(f.pk, { report });
+    return { flagId, status: "confirmed_fake", removed: fakes, report };
+  }
+
+  // removeUsers: status removed, every vouch they gave or got revoked, everyone affected told,
+  // penalties for whoever vouched them in, trust recomputed. Rows are never deleted. Roots are never removed.
+  async function removeUsers(userIds, reason) {
+    let s = await snapshot();
+    const report = { removed: [], vouchesRevoked: 0, lostVouch: [], droppedFromHuman: [], penalized: [], restricted: [] };
+    const targets = userIds.filter((id) => s.live(id) && id !== s.rootId);
+    if (!targets.length) return report;
+    const removed = new Set(targets);
+    report.removed = targets;
+    const wasHuman = new Set(Object.keys(s.people).filter((id) => s.human(id)));
+    const nameOf = (id) => s.people[id]?.name ?? id;
+
+    for (const id of targets) await store.setFields(s.people[id].pk, { status: "removed", removedAt: iso(), removedReason: reason });
+    // revoke every vouch they gave (as member) and received (as newcomer)
+    const given = [], received = [];
+    for (const p of s.pairs.filter((p) => s.complete(p))) {
+      if (!removed.has(p.member) && !removed.has(p.newcomer)) continue;
+      await store.setFields(p.pk, { revoked: true, revokedAt: iso(), revokedReason: reason });
+      if (removed.has(p.member)) given.push(p);
+      if (removed.has(p.newcomer)) received.push(p);
+    }
+    report.vouchesRevoked = new Set([...given, ...received].map((p) => p.pid)).size;
+
+    // cascade: real people who had a vouch from a removed account
+    s = await snapshot();
+    for (const p of given.filter((p) => !removed.has(p.newcomer))) {
+      if (!report.lostVouch.includes(p.newcomer)) report.lostVouch.push(p.newcomer);
+      if (wasHuman.has(p.newcomer) && !s.human(p.newcomer) && !report.droppedFromHuman.includes(p.newcomer)) report.droppedFromHuman.push(p.newcomer);
+      await notify(p.newcomer, `${nameOf(p.member)} was removed, so their vouch for you no longer counts. You have ${s.vouches(p.newcomer)} of ${NEED} vouches.`);
+    }
+
+    // penalties for the people who let them in (applyPenalties)
+    const bridges = new Set();
+    for (const f of s.flags.filter((f) => f.memberIds.some((m) => removed.has(m)))) {
+      const fakeRatio = f.memberIds.filter((m) => s.people[m]?.status === "removed").length / Math.max(1, f.memberIds.length);
+      if (fakeRatio >= BRIDGE_MIN_FAKE_RATIO) (f.bridgeIds ?? []).forEach((b) => bridges.add(b));
+    }
+    const byVoucher = new Map();
+    for (const p of received.filter((p) => !removed.has(p.member))) byVoucher.set(p.member, [...(byVoucher.get(p.member) ?? []), p]);
+    for (const [voucherId, lost] of byVoucher) {
+      const v = s.people[voucherId];
+      if (!s.live(voucherId)) continue;
+      const strikes = (v.strikes ?? 0) + lost.length;
+      const trustPenalty = (v.trustPenalty ?? 0) + TRUST_PENALTY_PER_STRIKE * lost.length;
+      const sampleLost = lost.filter((p) => s.people[p.newcomer]?.sample).length;
+      await store.setFields(v.pk, { strikes, trustPenalty, ...(sampleLost ? { sampleStrikes: (v.sampleStrikes ?? 0) + sampleLost } : {}) });
+      report.penalized.push({ id: voucherId, strikes: lost.length });
+      for (const p of lost) await notify(voucherId, `You vouched for ${nameOf(p.newcomer)}, who was removed. Your trust went down by ${TRUST_PENALTY_PER_STRIKE}.`, !!s.people[p.newcomer]?.sample);
+      // The root can't lose vouching (the network would stop); Alin's equivalent is losing direct adds.
+      const restrictReason = bridges.has(voucherId) ? "You vouched for accounts that turned out to be fake."
+        : strikes >= STRIKES_TO_RESTRICT ? "Several people you vouched for were removed." : null;
+      if (restrictReason && voucherId !== s.rootId && !v.restricted) {
+        await store.setFields(v.pk, { restricted: restrictReason });
+        await notify(voucherId, `You can't vouch for anyone any more. ${restrictReason}`);
+        report.restricted.push(voucherId);
+      }
+    }
+    for (const id of targets) await notify(id, `Your account was removed: ${reason}.`);
+    // the graph changed: recompute trust scores (no new flags, like Alin's re-run after a removal)
+    const s2 = await snapshot();
+    const ids = Object.keys(s2.people).filter(s2.live);
+    const adj = buildGraph(ids, s2.pairs.filter(s2.complete).map((p) => [p.member, p.newcomer]));
+    const score = ids.length ? sybilrank(adj, [s2.rootId], (v) => s2.human(v)) : {};
+    for (const id of ids) await store.setFields(s2.people[id].pk, { trustScore: score[id] ?? 0 });
+    return report;
+  }
+
   function publicView(s) {
-    const people = Object.values(s.people).map((p) => ({ id: p.id, name: p.name, root: p.id === s.rootId, inNetwork: s.inNetwork(p.id), vouches: s.vouches(p.id), human: s.human(p.id), byRoot: s.byRoot(p.id) }));
-    const edges = s.pairs.filter((p) => !p.declined && !(p.scoring === "done" && p.outcome !== "passed")).map((p) => ({ from: p.newcomer, to: p.member, done: s.complete(p), at: p.at }));
+    const people = Object.values(s.people).filter((p) => s.live(p.id)).map((p) => ({ id: p.id, name: p.name, root: p.id === s.rootId,
+      inNetwork: s.inNetwork(p.id), vouches: s.vouches(p.id), human: s.human(p.id), byRoot: s.byRoot(p.id),
+      flagged: s.flagged(p.id), bridge: s.flags.some((f) => ACTIVE.includes(f.status) && (f.bridgeIds ?? []).includes(p.id)), restricted: !!p.restricted, strikes: p.strikes ?? 0, trust: p.trustScore ?? null, ...(p.sample ? { sample: true } : {}) }));
+    const edges = s.pairs.filter((p) => !p.declined && !p.revoked && (p.kind ?? "join") === "join" && s.live(p.newcomer) && s.live(p.member)
+      && !(p.scoring === "done" && p.outcome !== "passed")).map((p) => ({ from: p.newcomer, to: p.member, relation: p.relation, done: s.complete(p), at: p.at }));
     return { open: !!s.rootId, v: s.version, people, edges };
   }
 
@@ -220,6 +396,12 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
       const pair = await store.get("pair#" + String(pid ?? ""));
       if (!pair || (pair.newcomer !== me.id && pair.member !== me.id)) throw new ApiError(404, "no_pair", "That pair doesn't exist.");
       if (pair.declined) throw new ApiError(409, "declined", "This request was turned down, so it can't be answered.");
+      if (pair.revoked) throw new ApiError(409, "revoked", "This pair no longer counts.");
+      if (pair.member === me.id) {
+        const s = await snapshot();
+        if (!s.canVouch(me.id)) throw new ApiError(409, "cant_vouch", s.flagged(me.id) ? "Your account is under review, so you can't vouch until you re-verify." : "You can't vouch for anyone any more.");
+        if (!s.live(pair.newcomer)) throw new ApiError(409, "removed", "This person's account was removed.");
+      }
       const n = pair.questions.length;
       if (!Array.isArray(answers) || answers.length !== n || !answers.every((a) => Array.isArray(a) && a.length === SLOTS && a.every((x) => typeof x === "string")))
         throw bad("bad_answers", "Answers are in the wrong shape.");
@@ -254,6 +436,140 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
       return myView(await snapshot(), me);
     },
 
+    // A flagged person asks someone outside their flag to re-verify them (kind "reverify").
+    async reverify({ id, pin, member, relation }) {
+      const me = await auth(id, pin);
+      await newPair(await snapshot(), me, member, relation, "reverify");
+      await store.bump("config#version");
+      return myView(await snapshot(), me);
+    },
+
+    // "Verify my tree": SybilRank over the whole network, then flag and freeze low-trust clusters.
+    async verifyTree({ adminKey: key }) {
+      requireAdmin(key);
+      const run = await verifyTree(await snapshot());
+      await store.bump("config#version");
+      return { ...(await actions.admin({ adminKey: key })), run };
+    },
+
+    // Remove whoever in the flag didn't pass re-verification (force: don't wait for the deadline).
+    async resolveFlag({ adminKey: key, flagId, force }) {
+      requireAdmin(key);
+      const result = await resolveFlag(String(flagId ?? ""), force === true);
+      await store.bump("config#version");
+      return { ...(await actions.admin({ adminKey: key })), resolved: result };
+    },
+
+    // Sample network to try "Verify my tree": real-looking people around the root, and a fake ring
+    // that got in through one of them (the bridge). Pairs are marked passed with no AI call, tagged
+    // sample: true, and left out of the export. "clearSample" deletes exactly these.
+    async loadSample({ adminKey: key }) {
+      requireAdmin(key);
+      const s = await snapshot();
+      if (!s.rootId) throw bad("closed", "Become the root first.");
+      if (Object.values(s.people).some((p) => p.sample)) throw new ApiError(409, "sample_loaded", "The sample network is already loaded.");
+      const R = s.rootId;
+      const vouchesSample = [
+        // [newcomer, voucher, relation]: the voucher is the newcomer's <relation>.
+        // The root knows one or two people from each family.
+        ["ana", R, "friend"], ["bogdan", R, "coworker"], ["george", R, "classmate"], ["paul", R, "neighbor"], ["laura", R, "friend"],
+        // Popescu: Ana and Mihai, their kids Ioana and Andrei, Ana's mother Elena
+        ["mihai", "ana", "partner"], ["ana", "mihai", "partner"], ["ana", "elena", "mother"],
+        ["ioana", "ana", "mother"], ["ioana", "mihai", "father"], ["ioana", "andrei", "sibling"], ["ioana", "elena", "grandparent"],
+        ["andrei", "ana", "mother"], ["andrei", "mihai", "father"], ["andrei", "ioana", "sibling"], ["andrei", "elena", "grandparent"],
+        // Ionescu: Bogdan and his sister Cristina, their parents Dan and Maria, Cristina's partner Tudor
+        ["bogdan", "cristina", "sibling"], ["bogdan", "dan", "father"], ["bogdan", "maria", "mother"],
+        ["cristina", "bogdan", "sibling"], ["cristina", "maria", "mother"], ["cristina", "dan", "father"], ["cristina", "tudor", "partner"],
+        ["dan", "maria", "partner"], ["maria", "dan", "partner"], ["tudor", "cristina", "partner"],
+        // Dumitru: George and his partner Laura, his brother Radu, their father Victor, cousin Sofia
+        ["george", "laura", "partner"], ["laura", "george", "partner"], ["george", "radu", "sibling"], ["radu", "george", "sibling"],
+        ["george", "victor", "father"], ["radu", "victor", "father"], ["george", "sofia", "cousin"], ["sofia", "george", "cousin"], ["sofia", "radu", "cousin"],
+        // Stan: Paul and his sister Alina, grandfather Nicu, aunt Carmen
+        ["paul", "alina", "sibling"], ["alina", "paul", "sibling"], ["paul", "nicu", "grandparent"], ["alina", "nicu", "grandparent"],
+        ["paul", "carmen", "aunt_uncle"], ["alina", "carmen", "aunt_uncle"],
+        // friends, coworkers and neighbours across families (Ana is the village hub: 10 vouches)
+        ["ana", "cristina", "friend"], ["ana", "laura", "friend"], ["ana", "george", "coworker"], ["ana", "maria", "neighbor"],
+        ["ana", "radu", "coworker"], ["ana", "paul", "friend"], ["ana", "alina", "friend"],
+        ["mihai", "george", "friend"], ["mihai", "bogdan", "coworker"], ["mihai", "dan", "friend"], ["mihai", "victor", "neighbor"], ["mihai", "tudor", "coworker"],
+        ["dan", "mihai", "friend"], ["dan", "victor", "coworker"], ["maria", "ana", "neighbor"], ["maria", "carmen", "friend"],
+        ["victor", "dan", "coworker"], ["victor", "nicu", "friend"], ["tudor", "radu", "friend"], ["tudor", "mihai", "coworker"],
+        ["elena", "carmen", "friend"], ["elena", "nicu", "friend"], ["elena", "dan", "neighbor"],
+        ["nicu", "elena", "friend"], ["nicu", "victor", "friend"], ["nicu", "mihai", "neighbor"],
+        ["carmen", "maria", "friend"], ["carmen", "elena", "friend"], ["laura", "alina", "roommate"], ["sofia", "ioana", "classmate"],
+        // the fake ring: in through Bogdan only, then vouching for each other
+        ["vlad", "bogdan", "coworker"],
+        ["sorin", "vlad", "friend"], ["matei", "sorin", "friend"], ["iulia", "matei", "friend"],
+        ["vlad", "matei", "friend"], ["sorin", "iulia", "friend"], ["matei", "vlad", "friend"], ["iulia", "sorin", "friend"], ["iulia", "vlad", "friend"], 
+        ["costel", "vlad", "friend"], ["costel", "iulia", "friend"], ["marcel", "costel", "friend"], ["marcel", "matei", "friend"], ["vlad", "marcel", "friend"], ["sorin", "costel", "friend"],
+        // friend of a friend of a friend: a chain out from Paul, each one brought in by the last
+        ["ovidiu", "paul", "friend"], ["ovidiu", "alina", "friend"], ["stefan", "ovidiu", "friend"], ["bianca", "stefan", "friend"],
+        ["cosmin", "bianca", "friend"], ["stefan", "bianca", "friend"], ["bianca", "cosmin", "roommate"],
+        // a coworker group at Bogdan and Mihai's office
+        ["diana", "bogdan", "coworker"], ["diana", "mihai", "coworker"], ["emil", "diana", "coworker"], ["emil", "bogdan", "coworker"],
+        ["horia", "emil", "coworker"], ["horia", "diana", "coworker"], ["horia", "tudor", "friend"], ["diana", "emil", "coworker"],
+        // Sofia's classmates, and their teacher
+        ["rares", "sofia", "classmate"], ["ilinca", "sofia", "classmate"], ["ilinca", "rares", "classmate"], ["rares", "ilinca", "classmate"],
+        ["rares", "ioana", "classmate"], ["ilinca", "nadia", "teacher"], ["nadia", "victor", "coworker"], ["nadia", "laura", "friend"],
+        // Carmen's apartment block
+        ["petru", "carmen", "neighbor"], ["petru", "maria", "neighbor"], ["silvia", "petru", "partner"], ["petru", "silvia", "partner"], ["silvia", "carmen", "neighbor"],
+        // a second AI cluster, let in by two people (Tudor and Sofia), vouching for each other
+        ["robert", "tudor", "coworker"], ["denis", "sofia", "classmate"],
+        ["denis", "robert", "friend"], ["florin", "denis", "friend"], ["gabi", "florin", "friend"], ["lucian", "gabi", "friend"],
+        ["robert", "lucian", "friend"], ["florin", "robert", "friend"], ["gabi", "denis", "friend"], ["lucian", "florin", "friend"], ["robert", "gabi", "friend"],
+        // pairs that aren't settled: the chain goes on (Luca and Andreea are waiting for answers),
+        // Radu said he doesn't know Ion, and Petra's answers with Laura had too little in common
+        ["luca", "cosmin", "friend", "pending"], ["andreea", "ana", "friend", "pending"],
+        ["ion", "radu", "coworker", "declined"], ["petra", "laura", "friend", "failed"],
+      ];
+      // Everyone in the sample, named from their ID (ana -> Ana).
+      const people = [...new Set(vouchesSample.flatMap(([a, b]) => [a, b]))].filter((id) => id !== R).map((id) => id[0].toUpperCase() + id.slice(1));
+      const taken = people.map(nameId).filter((id) => s.people[id]);
+      if (taken.length) throw new ApiError(409, "sample_taken", `These IDs already exist: ${taken.join(", ")}. Remove them or skip the sample.`);
+      // Remember real people's trust so removing the sample puts it back exactly.
+      for (const p of Object.values(s.people)) await store.setFields(p.pk, { trustBeforeSample: p.trustScore ?? null });
+      const start = now().getTime() - vouchesSample.length * 3600_000;
+      for (const name of people) {
+        await store.put({ pk: "person#" + nameId(name), id: nameId(name), name, consentAt: iso(), sample: true }, { unique: true });
+      }
+      const nameOf = (id) => (id === R ? s.people[R].name : people.find((n) => nameId(n) === id));
+      let i = 0;
+      for (const [newcomer, member, relation, state = "passed"] of vouchesSample) {
+        const pid = `sample-${String(++i).padStart(3, "0")}`;
+        await store.put({ pk: "pair#" + pid, pid, kind: "join", sample: true, newcomer, member, relation,
+          questions: pickQuestions(bank, relation, { newcomer: nameOf(newcomer), member: nameOf(member) }),
+          at: new Date(start + i * 3600_000).toISOString(),
+          ...(state === "pending" ? { newcomerDone: false, memberDone: false }
+            : state === "declined" ? { newcomerDone: true, memberDone: false, declined: true, declinedAt: iso() }
+            : { newcomerDone: true, memberDone: true, scoring: "done", outcome: state, score: state === "failed" ? 4 : 12 + ((i * 7) % 13),
+                reasons: [state === "failed" ? "Sample pair: too little in common (no AI check was run)." : "Sample pair: no AI check was run."] }) }, { unique: true });
+      }
+      await store.bump("config#version");
+      return actions.admin({ adminKey: key });
+    },
+
+    async clearSample({ adminKey: key }) {
+      requireAdmin(key);
+      const s = await snapshot();
+      const sampleIds = new Set(Object.values(s.people).filter((p) => p.sample).map((p) => p.id));
+      for (const p of s.pairs.filter((p) => p.sample || sampleIds.has(p.newcomer) || sampleIds.has(p.member))) {
+        await store.delete(p.pk);
+        for (const who of [p.newcomer, p.member]) await store.delete(`answer#${p.pid}#${who}`);
+      }
+      for (const f of s.flags.filter((f) => f.memberIds.every((m) => sampleIds.has(m)))) await store.delete(f.pk);
+      for (const id of sampleIds) await store.delete("person#" + id);
+      // Undo what the sample did to real people (strikes and notices from removing sample accounts).
+      for (const p of Object.values(s.people).filter((p) => !p.sample)) {
+        if ("trustBeforeSample" in p) await store.setFields(p.pk, { trustScore: p.trustBeforeSample, trustBeforeSample: null });
+        const notices = (p.notices ?? []).filter((n) => !n.sample);
+        if (notices.length !== (p.notices ?? []).length || p.sampleStrikes) {
+          await store.setFields(p.pk, { notices, strikes: Math.max(0, (p.strikes ?? 0) - (p.sampleStrikes ?? 0)),
+            trustPenalty: Math.max(0, (p.trustPenalty ?? 0) - TRUST_PENALTY_PER_STRIKE * (p.sampleStrikes ?? 0)), sampleStrikes: 0 });
+        }
+      }
+      await store.bump("config#version");
+      return actions.admin({ adminKey: key });
+    },
+
     // Run the check again (after an error, or when no AI was configured).
     async recheck({ adminKey: key, pid }) {
       requireAdmin(key);
@@ -265,14 +581,18 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
 
     async admin({ adminKey: key }) {
       requireAdmin(key);
-      const s = await snapshot();
+      // Lazy deadline check (no scheduler), like Alin's resolveExpiredFlags.
+      let s = await snapshot();
+      const expired = s.flags.filter((f) => ACTIVE.includes(f.status) && Date.parse(f.deadline) <= now().getTime());
+      for (const f of expired) await resolveFlag(f.id, false);
+      if (expired.length) { await store.bump("config#version"); s = await snapshot(); }
       const answers = Object.fromEntries((await store.scan("answer#")).map((a) => [a.pk, a]));
       const name = (id) => s.people[id]?.name ?? id;
       const pairs = s.pairs.sort((a, b) => (a.at < b.at ? 1 : -1)).map((p) => ({
-        pid: p.pid, newcomer: p.newcomer, member: p.member, relation: p.relation, at: p.at, newcomerDone: p.newcomerDone, memberDone: p.memberDone, declined: !!p.declined,
+        pid: p.pid, kind: p.kind ?? "join", revoked: !!p.revoked, newcomer: p.newcomer, member: p.member, relation: p.relation, at: p.at, newcomerDone: p.newcomerDone, memberDone: p.memberDone, declined: !!p.declined,
         ...checkView(p), checkErrors: p.checkErrors ?? [],
       }));
-      const exportRows = s.pairs.filter(s.complete).map((p) => {
+      const exportRows = s.pairs.filter((p) => s.complete(p) && !p.sample).map((p) => {
         const a = answers[`answer#${p.pid}#${p.newcomer}`], b = answers[`answer#${p.pid}#${p.member}`];
         if (!a || !b) return null;
         return { pairId: p.pid, relation: p.relation, names: { newcomer: name(p.newcomer), member: name(p.member) },
@@ -280,7 +600,15 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
           check: { outcome: p.outcome, score: p.score, reasons: p.reasons, results: p.results },
           answersA: a.answers, answersB: b.answers, secondsA: a.seconds, secondsB: b.seconds, collectedAt: p.at };
       }).filter(Boolean);
-      return { ...publicView(s), pairs, export: exportRows };
+      // Everyone, removed included, with what the defense did to them.
+      const everyone = Object.values(s.people).map((p) => ({ id: p.id, name: p.name, root: p.id === s.rootId,
+        status: p.status === "removed" ? "removed" : s.flagged(p.id) ? "flagged" : s.human(p.id) ? "human" : s.inNetwork(p.id) ? "in network" : "joining",
+        vouches: s.vouches(p.id), trust: p.trustScore ?? null, strikes: p.strikes ?? 0, trustPenalty: p.trustPenalty ?? 0,
+        restricted: p.restricted ?? null, removedReason: p.removedReason ?? null }));
+      const flags = s.flags.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).map((f) => ({ id: f.id, memberIds: f.memberIds, bridgeIds: f.bridgeIds ?? [],
+        source: f.source, avgTrust: f.avgTrust ?? null, status: f.status, deadline: f.deadline, report: f.report ?? null,
+        passed: f.memberIds.filter((m) => s.people[m] && !s.flagged(m) && s.people[m].status !== "removed") }));
+      return { ...publicView(s), pairs, export: exportRows, everyone, flags, sampleLoaded: Object.values(s.people).some((p) => p.sample) };
     },
   };
 

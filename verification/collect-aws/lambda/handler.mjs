@@ -179,10 +179,10 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
   }
 
   // ---- network defense (Alin's web/lib/defense.ts) -------------------------------------------
-  async function notify(id, text) {
+  async function notify(id, text, sample = false) {
     const p = await store.get("person#" + id);
     if (!p) return;
-    await store.setFields(p.pk, { notices: [...(p.notices ?? []), { at: iso(), text }].slice(-20) });
+    await store.setFields(p.pk, { notices: [...(p.notices ?? []), { at: iso(), text, ...(sample ? { sample: true } : {}) }].slice(-20) });
   }
 
   // handleChallengeFinished: passing re-verification lifts the flag for this person. No new vouch.
@@ -200,6 +200,7 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
   }
 
   // openFlag: freeze every member and ask them to re-verify before the deadline. Roots are never flagged.
+  // Only SybilRank flags people: admins are trusted roots, not investigators, so there is no manual flag.
   async function createFlag(s, memberIds, bridgeIds, source, avgTrust = null) {
     const ids = memberIds.filter((id) => s.live(id) && id !== s.rootId && !s.flagged(id));
     if (!ids.length) return null;
@@ -300,9 +301,10 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
       if (!s.live(voucherId)) continue;
       const strikes = (v.strikes ?? 0) + lost.length;
       const trustPenalty = (v.trustPenalty ?? 0) + TRUST_PENALTY_PER_STRIKE * lost.length;
-      await store.setFields(v.pk, { strikes, trustPenalty });
+      const sampleLost = lost.filter((p) => s.people[p.newcomer]?.sample).length;
+      await store.setFields(v.pk, { strikes, trustPenalty, ...(sampleLost ? { sampleStrikes: (v.sampleStrikes ?? 0) + sampleLost } : {}) });
       report.penalized.push({ id: voucherId, strikes: lost.length });
-      for (const p of lost) await notify(voucherId, `You vouched for ${nameOf(p.newcomer)}, who was removed. Your trust went down by ${TRUST_PENALTY_PER_STRIKE}.`);
+      for (const p of lost) await notify(voucherId, `You vouched for ${nameOf(p.newcomer)}, who was removed. Your trust went down by ${TRUST_PENALTY_PER_STRIKE}.`, !!s.people[p.newcomer]?.sample);
       // The root can't lose vouching (the network would stop); Alin's equivalent is losing direct adds.
       const restrictReason = bridges.has(voucherId) ? "You vouched for accounts that turned out to be fake."
         : strikes >= STRIKES_TO_RESTRICT ? "Several people you vouched for were removed." : null;
@@ -325,9 +327,9 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
   function publicView(s) {
     const people = Object.values(s.people).filter((p) => s.live(p.id)).map((p) => ({ id: p.id, name: p.name, root: p.id === s.rootId,
       inNetwork: s.inNetwork(p.id), vouches: s.vouches(p.id), human: s.human(p.id), byRoot: s.byRoot(p.id),
-      flagged: s.flagged(p.id), restricted: !!p.restricted, strikes: p.strikes ?? 0, trust: p.trustScore ?? null }));
+      flagged: s.flagged(p.id), bridge: s.flags.some((f) => ACTIVE.includes(f.status) && (f.bridgeIds ?? []).includes(p.id)), restricted: !!p.restricted, strikes: p.strikes ?? 0, trust: p.trustScore ?? null, ...(p.sample ? { sample: true } : {}) }));
     const edges = s.pairs.filter((p) => !p.declined && !p.revoked && (p.kind ?? "join") === "join" && s.live(p.newcomer) && s.live(p.member)
-      && !(p.scoring === "done" && p.outcome !== "passed")).map((p) => ({ from: p.newcomer, to: p.member, done: s.complete(p), at: p.at }));
+      && !(p.scoring === "done" && p.outcome !== "passed")).map((p) => ({ from: p.newcomer, to: p.member, relation: p.relation, done: s.complete(p), at: p.at }));
     return { open: !!s.rootId, v: s.version, people, edges };
   }
 
@@ -450,26 +452,99 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
       return { ...(await actions.admin({ adminKey: key })), run };
     },
 
-    // Admin says "these accounts are fake" (Alin's flagAsAI): a flag like SybilRank would make.
-    // Below 3 accounts there is no bridge: it's a person, not a cluster.
-    async markFake({ adminKey: key, ids }) {
-      requireAdmin(key);
-      const s = await snapshot();
-      const chosen = [...new Set((Array.isArray(ids) ? ids : []).map(nameId))].filter((x) => s.live(x) && x !== s.rootId);
-      if (!chosen.length) throw bad("no_ids", "Pick at least one account (not the root).");
-      const inSet = new Set(chosen);
-      const bridges = chosen.length >= 3 ? [...new Set(s.pairs.filter((p) => s.complete(p) && inSet.has(p.newcomer) && !inSet.has(p.member)).map((p) => p.member))].sort() : [];
-      await createFlag(s, chosen, bridges, "admin");
-      await store.bump("config#version");
-      return actions.admin({ adminKey: key });
-    },
-
     // Remove whoever in the flag didn't pass re-verification (force: don't wait for the deadline).
     async resolveFlag({ adminKey: key, flagId, force }) {
       requireAdmin(key);
       const result = await resolveFlag(String(flagId ?? ""), force === true);
       await store.bump("config#version");
       return { ...(await actions.admin({ adminKey: key })), resolved: result };
+    },
+
+    // Sample network to try "Verify my tree": real-looking people around the root, and a fake ring
+    // that got in through one of them (the bridge). Pairs are marked passed with no AI call, tagged
+    // sample: true, and left out of the export. "clearSample" deletes exactly these.
+    async loadSample({ adminKey: key }) {
+      requireAdmin(key);
+      const s = await snapshot();
+      if (!s.rootId) throw bad("closed", "Become the root first.");
+      if (Object.values(s.people).some((p) => p.sample)) throw new ApiError(409, "sample_loaded", "The sample network is already loaded.");
+      const R = s.rootId;
+      const vouchesSample = [
+        // [newcomer, voucher, relation]: the voucher is the newcomer's <relation>.
+        // The root knows one or two people from each family.
+        ["ana", R, "friend"], ["bogdan", R, "coworker"], ["george", R, "classmate"], ["paul", R, "neighbor"], ["laura", R, "friend"],
+        // Popescu: Ana and Mihai, their kids Ioana and Andrei, Ana's mother Elena
+        ["mihai", "ana", "partner"], ["ana", "mihai", "partner"], ["ana", "elena", "mother"],
+        ["ioana", "ana", "mother"], ["ioana", "mihai", "father"], ["ioana", "andrei", "sibling"], ["ioana", "elena", "grandparent"],
+        ["andrei", "ana", "mother"], ["andrei", "mihai", "father"], ["andrei", "ioana", "sibling"], ["andrei", "elena", "grandparent"],
+        // Ionescu: Bogdan and his sister Cristina, their parents Dan and Maria, Cristina's partner Tudor
+        ["bogdan", "cristina", "sibling"], ["bogdan", "dan", "father"], ["bogdan", "maria", "mother"],
+        ["cristina", "bogdan", "sibling"], ["cristina", "maria", "mother"], ["cristina", "dan", "father"], ["cristina", "tudor", "partner"],
+        ["dan", "maria", "partner"], ["maria", "dan", "partner"], ["tudor", "cristina", "partner"],
+        // Dumitru: George and his partner Laura, his brother Radu, their father Victor, cousin Sofia
+        ["george", "laura", "partner"], ["laura", "george", "partner"], ["george", "radu", "sibling"], ["radu", "george", "sibling"],
+        ["george", "victor", "father"], ["radu", "victor", "father"], ["george", "sofia", "cousin"], ["sofia", "george", "cousin"], ["sofia", "radu", "cousin"],
+        // Stan: Paul and his sister Alina, grandfather Nicu, aunt Carmen
+        ["paul", "alina", "sibling"], ["alina", "paul", "sibling"], ["paul", "nicu", "grandparent"], ["alina", "nicu", "grandparent"],
+        ["paul", "carmen", "aunt_uncle"], ["alina", "carmen", "aunt_uncle"],
+        // friends, coworkers and neighbours across families (Ana is the village hub: 10 vouches)
+        ["ana", "cristina", "friend"], ["ana", "laura", "friend"], ["ana", "george", "coworker"], ["ana", "maria", "neighbor"],
+        ["ana", "radu", "coworker"], ["ana", "paul", "friend"], ["ana", "alina", "friend"],
+        ["mihai", "george", "friend"], ["mihai", "bogdan", "coworker"], ["mihai", "dan", "friend"], ["mihai", "victor", "neighbor"], ["mihai", "tudor", "coworker"],
+        ["dan", "mihai", "friend"], ["dan", "victor", "coworker"], ["maria", "ana", "neighbor"], ["maria", "carmen", "friend"],
+        ["victor", "dan", "coworker"], ["victor", "nicu", "friend"], ["tudor", "radu", "friend"], ["tudor", "mihai", "coworker"],
+        ["elena", "carmen", "friend"], ["elena", "nicu", "friend"], ["elena", "dan", "neighbor"],
+        ["nicu", "elena", "friend"], ["nicu", "victor", "friend"], ["nicu", "mihai", "neighbor"],
+        ["carmen", "maria", "friend"], ["carmen", "elena", "friend"], ["laura", "alina", "roommate"], ["sofia", "ioana", "classmate"],
+        // the fake ring: in through Bogdan only, then vouching for each other
+        ["vlad", "bogdan", "coworker"],
+        ["sorin", "vlad", "friend"], ["matei", "sorin", "friend"], ["iulia", "matei", "friend"],
+        ["vlad", "matei", "friend"], ["sorin", "iulia", "friend"], ["matei", "vlad", "friend"], ["iulia", "sorin", "friend"], ["iulia", "vlad", "friend"],
+      ];
+      // Everyone in the sample, named from their ID (ana -> Ana).
+      const people = [...new Set(vouchesSample.flatMap(([a, b]) => [a, b]))].filter((id) => id !== R).map((id) => id[0].toUpperCase() + id.slice(1));
+      const taken = people.map(nameId).filter((id) => s.people[id]);
+      if (taken.length) throw new ApiError(409, "sample_taken", `These IDs already exist: ${taken.join(", ")}. Remove them or skip the sample.`);
+      // Remember real people's trust so removing the sample puts it back exactly.
+      for (const p of Object.values(s.people)) await store.setFields(p.pk, { trustBeforeSample: p.trustScore ?? null });
+      const start = now().getTime() - vouchesSample.length * 3600_000;
+      for (const name of people) {
+        await store.put({ pk: "person#" + nameId(name), id: nameId(name), name, consentAt: iso(), sample: true }, { unique: true });
+      }
+      const nameOf = (id) => (id === R ? s.people[R].name : people.find((n) => nameId(n) === id));
+      let i = 0;
+      for (const [newcomer, member, relation] of vouchesSample) {
+        const pid = `sample-${String(++i).padStart(2, "0")}`;
+        await store.put({ pk: "pair#" + pid, pid, kind: "join", sample: true, newcomer, member, relation,
+          questions: pickQuestions(bank, relation, { newcomer: nameOf(newcomer), member: nameOf(member) }),
+          at: new Date(start + i * 3600_000).toISOString(), newcomerDone: true, memberDone: true,
+          scoring: "done", outcome: "passed", score: 12 + ((i * 7) % 13), reasons: ["Sample pair: no AI check was run."] }, { unique: true });
+      }
+      await store.bump("config#version");
+      return actions.admin({ adminKey: key });
+    },
+
+    async clearSample({ adminKey: key }) {
+      requireAdmin(key);
+      const s = await snapshot();
+      const sampleIds = new Set(Object.values(s.people).filter((p) => p.sample).map((p) => p.id));
+      for (const p of s.pairs.filter((p) => p.sample || sampleIds.has(p.newcomer) || sampleIds.has(p.member))) {
+        await store.delete(p.pk);
+        for (const who of [p.newcomer, p.member]) await store.delete(`answer#${p.pid}#${who}`);
+      }
+      for (const f of s.flags.filter((f) => f.memberIds.every((m) => sampleIds.has(m)))) await store.delete(f.pk);
+      for (const id of sampleIds) await store.delete("person#" + id);
+      // Undo what the sample did to real people (strikes and notices from removing sample accounts).
+      for (const p of Object.values(s.people).filter((p) => !p.sample)) {
+        if ("trustBeforeSample" in p) await store.setFields(p.pk, { trustScore: p.trustBeforeSample, trustBeforeSample: null });
+        const notices = (p.notices ?? []).filter((n) => !n.sample);
+        if (notices.length !== (p.notices ?? []).length || p.sampleStrikes) {
+          await store.setFields(p.pk, { notices, strikes: Math.max(0, (p.strikes ?? 0) - (p.sampleStrikes ?? 0)),
+            trustPenalty: Math.max(0, (p.trustPenalty ?? 0) - TRUST_PENALTY_PER_STRIKE * (p.sampleStrikes ?? 0)), sampleStrikes: 0 });
+        }
+      }
+      await store.bump("config#version");
+      return actions.admin({ adminKey: key });
     },
 
     // Run the check again (after an error, or when no AI was configured).
@@ -494,7 +569,7 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
         pid: p.pid, kind: p.kind ?? "join", revoked: !!p.revoked, newcomer: p.newcomer, member: p.member, relation: p.relation, at: p.at, newcomerDone: p.newcomerDone, memberDone: p.memberDone, declined: !!p.declined,
         ...checkView(p), checkErrors: p.checkErrors ?? [],
       }));
-      const exportRows = s.pairs.filter(s.complete).map((p) => {
+      const exportRows = s.pairs.filter((p) => s.complete(p) && !p.sample).map((p) => {
         const a = answers[`answer#${p.pid}#${p.newcomer}`], b = answers[`answer#${p.pid}#${p.member}`];
         if (!a || !b) return null;
         return { pairId: p.pid, relation: p.relation, names: { newcomer: name(p.newcomer), member: name(p.member) },
@@ -510,7 +585,7 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
       const flags = s.flags.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).map((f) => ({ id: f.id, memberIds: f.memberIds, bridgeIds: f.bridgeIds ?? [],
         source: f.source, avgTrust: f.avgTrust ?? null, status: f.status, deadline: f.deadline, report: f.report ?? null,
         passed: f.memberIds.filter((m) => s.people[m] && !s.flagged(m) && s.people[m].status !== "removed") }));
-      return { ...publicView(s), pairs, export: exportRows, everyone, flags };
+      return { ...publicView(s), pairs, export: exportRows, everyone, flags, sampleLoaded: Object.values(s.people).some((p) => p.sample) };
     },
   };
 

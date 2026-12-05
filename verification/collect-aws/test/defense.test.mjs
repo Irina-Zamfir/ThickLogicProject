@@ -13,6 +13,7 @@ function memStore() {
     async get(pk) { return m.has(pk) ? structuredClone(m.get(pk)) : null; },
     async put(item, { unique } = {}) { if (unique && m.has(item.pk)) throw Object.assign(new Error("exists"), { code: "exists" }); m.set(item.pk, structuredClone(item)); },
     async setFields(pk, f) { m.set(pk, { ...m.get(pk), ...f }); },
+    async delete(pk) { m.delete(pk); },
     async bump(pk) { const cur = m.get(pk); m.set(pk, { pk, v: (cur?.v ?? 0) + 1 }); },
     async scan(prefix = "") { return [...m.values()].filter((i) => i.pk.startsWith(prefix)).map((i) => structuredClone(i)); },
   };
@@ -37,6 +38,14 @@ function setup(outcomeFor = () => "passed") {
     return p.pid;
   }
   return { api, store, vouch };
+}
+
+// Put people under a flag exactly as SybilRank's verifyTree leaves them (status flagged + a flag row),
+// for tests that need a specific person flagged in a network too small for SybilRank to flag anyone.
+async function seedFlag(store, ids, deadline = "2099-01-01T00:00:00.000Z") {
+  store.m.set("flag#t1", { pk: "flag#t1", id: "t1", memberIds: ids, bridgeIds: [], source: "sybilrank", avgTrust: 0.1,
+    status: "reverifying", deadline, createdAt: "2026-12-05T12:00:00.000Z" });
+  for (const id of ids) store.m.set("person#" + id, { ...store.m.get("person#" + id), status: "flagged" });
 }
 
 // A human village around the root, and a fake ring that got in through one honest person (bob).
@@ -117,13 +126,14 @@ test("re-verify: passing clears the person; the rest are removed with every cons
 });
 
 test("someone the root vouched for stays human after passing re-verification (Alin's bug, fixed here)", async () => {
-  const { api, vouch } = setup();
+  const { api, vouch, store } = setup();
   await api({ action: "setupRoot", adminKey: "k", name: "Raisa" });
   await vouch("ana", "raisa"); await vouch("bob", "raisa");
-  await api({ action: "markFake", adminKey: "k", ids: ["ana"] });
+  await seedFlag(store, ["ana"]);
   const flagged = (await api({ action: "login", id: "ana" })).me;
   assert.equal(flagged.flagged, true); assert.equal(flagged.human, false);
-  await rejects(api({ action: "markFake", adminKey: "k", ids: ["raisa"] }), "no_ids");      // roots are never flagged
+  // Nobody can flag people by hand: only SybilRank decides.
+  await rejects(api({ action: "markFake", adminKey: "k", ids: ["bob"] }), "bad_action");
   const rv = await api({ action: "reverify", id: "ana", member: "bob", relation: "friend" });
   const p = rv.pairs.find((x) => x.kind === "reverify");
   await api({ action: "answer", id: "ana", pid: p.pid, answers: ans("a"), seconds: secs() });
@@ -147,7 +157,7 @@ test("a failed re-verification can be retried; after the deadline the admin page
     await api({ action: "answer", id: who, pid: r.pairs[0].pid, answers: ans(who), seconds: secs() });
     await api({ action: "answer", id: "raisa", pid: r.pairs[0].pid, answers: ans("r"), seconds: secs() });
   }
-  await api({ action: "markFake", adminKey: "k", ids: ["ana"] });
+  await seedFlag(store, ["ana"], new Date(clock + 3600_000).toISOString());
   const rv = await api({ action: "reverify", id: "ana", member: "bob", relation: "friend" });
   const p = rv.pairs.find((x) => x.kind === "reverify");
   await api({ action: "answer", id: "ana", pid: p.pid, answers: ans("a"), seconds: secs() });
@@ -164,4 +174,31 @@ test("a failed re-verification can be retried; after the deadline the admin page
   // raisa vouched ana in: strike + notice, but the root is never restricted
   const r = (await api({ action: "login", id: "raisa" })).me;
   assert.equal(r.strikes, 1); assert.equal(r.canVouch, true);
+});
+
+test("sample network: SybilRank catches the fake ring; removing the sample leaves real data as it was", async () => {
+  const { api, vouch, store } = setup();
+  await api({ action: "setupRoot", adminKey: "k", name: "Raisa" });
+  await vouch("irina", "raisa");                                   // real data
+  const before = JSON.stringify([...store.m.entries()].filter(([k]) => !k.startsWith("config#version")), (k, v) => (v === null && k !== "" ? undefined : v));
+  const loaded = await api({ action: "loadSample", adminKey: "k" });
+  assert.equal(loaded.sampleLoaded, true);
+  assert.equal(loaded.everyone.length, 25, "raisa, irina and 23 sample people");
+  await rejects(api({ action: "loadSample", adminKey: "k" }), "sample_loaded");
+  assert.equal(loaded.export.length, 1, "sample pairs are never exported");
+
+  const r = await api({ action: "verifyTree", adminKey: "k" });
+  assert.equal(r.run.clusters.length, 1);
+  assert.deepEqual(r.run.clusters[0].memberIds, ["iulia", "matei", "sorin", "vlad"]);
+  assert.deepEqual(r.run.clusters[0].bridgeIds, ["bogdan"]);
+  const res = await api({ action: "resolveFlag", adminKey: "k", flagId: r.flags[0].id, force: true });
+  assert.deepEqual(res.resolved.removed.sort(), ["iulia", "matei", "sorin", "vlad"]);
+  assert.ok(res.resolved.report.restricted.includes("bogdan"));
+
+  const cleared = await api({ action: "clearSample", adminKey: "k" });
+  assert.equal(cleared.sampleLoaded, false);
+  assert.deepEqual(cleared.everyone.map((p) => p.id).sort(), ["irina", "raisa"]);
+  assert.equal(cleared.flags.length, 0);
+  const after = JSON.stringify([...store.m.entries()].filter(([k]) => !k.startsWith("config#version")), (k, v) => (v === null && k !== "" ? undefined : v));
+  assert.equal(after, before, "real data is exactly as before");
 });

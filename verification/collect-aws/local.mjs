@@ -23,6 +23,7 @@ const store = {
     if (unique && items.has(item.pk)) throw Object.assign(new Error("exists"), { code: "exists" });
     items.set(item.pk, structuredClone(item)); save();
   },
+  async delete(pk) { items.delete(pk); save(); },
   async setFields(pk, f) { items.set(pk, { ...items.get(pk), ...f }); save(); },
   async bump(pk) { items.set(pk, { pk, v: (items.get(pk)?.v ?? 0) + 1 }); save(); },
   async scan(prefix = "") { return [...items.values()].filter((i) => i.pk.startsWith(prefix)).map((i) => structuredClone(i)); },

@@ -32,7 +32,7 @@ if api:
 (DIST / "index.html").write_text(html, encoding="utf-8")
 
 with zipfile.ZipFile(DIST / "lambda.zip", "w", zipfile.ZIP_DEFLATED) as z:
-    for f in ("index.mjs", "handler.mjs", "verification.mjs"):
+    for f in ("index.mjs", "handler.mjs", "defense.mjs", "verification.mjs"):
         z.write(HERE / "lambda" / f, f)
     z.writestr("bank.json", json.dumps(bank, ensure_ascii=False))
 

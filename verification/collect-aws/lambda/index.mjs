@@ -3,7 +3,7 @@
 // CORS is set on the Function URL itself, not here.
 import { readFileSync } from "node:fs";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient, GetCommand, PutCommand, ScanCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, ScanCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { ApiError, createApi } from "./handler.mjs";
 import { createClaudeLLM, readClaudeKey, scorePair } from "./verification.mjs";
 
@@ -30,6 +30,9 @@ export const dynamoStore = {
       ExpressionAttributeNames: Object.fromEntries(keys.map((k, i) => [`#k${i}`, k])),
       ExpressionAttributeValues: Object.fromEntries(keys.map((k, i) => [`:v${i}`, fields[k]])),
     }));
+  },
+  async delete(pk) {
+    await ddb.send(new DeleteCommand({ TableName: TABLE, Key: { pk } }));
   },
   async bump(pk) {
     await ddb.send(new UpdateCommand({ TableName: TABLE, Key: { pk }, UpdateExpression: "ADD v :one", ExpressionAttributeValues: { ":one": 1 } }));

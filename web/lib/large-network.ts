@@ -6,6 +6,7 @@ import "server-only";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { layout, type Network, type NetUser } from "@/app/admin/network/model";
+import { pairKey } from "./bonds";
 import { runGraphScript } from "./graph-runner";
 import { computeRisk, voucherWeight, vouchWeights } from "./risk";
 
@@ -19,6 +20,7 @@ type Snapshot = {
            strikes: number; can_vouch: boolean; activity: number }[];
   vouches: { voucher_id: string; vouchee_id: string; relation: string }[];
   flags: { member_ids: string[]; bridge_ids: string[]; avg_trust: number }[];
+  bonds?: { a: string; b: string; passed: number; failed: number; confirmed: boolean }[];
 };
 export type LargeNetwork = Network & { readonly: true; source: string };
 
@@ -50,6 +52,12 @@ function buildView(snap: Snapshot): LargeNetwork {
   const bridgeEdge = new Set(flags.flatMap((f) => f.bridge_ids.flatMap((b) => f.member_ids.map((m) => `${b}>${m}`))));
   const incoming = new Map<string, number>();
   for (const v of snap.vouches) incoming.set(v.vouchee_id, (incoming.get(v.vouchee_id) ?? 0) + 1);
+  // bond checks, computed by large_network.py with the same rules as sybilrank.py
+  const bondOf = new Map((snap.bonds ?? []).map((b) => [pairKey(b.a, b.b), { passed: b.passed, failed: b.failed, confirmed: b.confirmed }]));
+  const bondCount = new Map<string, number>();
+  for (const b of snap.bonds ?? []) {
+    if (b.confirmed) for (const id of [b.a, b.b]) bondCount.set(id, (bondCount.get(id) ?? 0) + 1);
+  }
 
   const users: NetUser[] = snap.users.map((u) => {
     const r = computeRisk(u, { activity: u.activity, vouchWeight: weights.get(u.id) ?? 0 });
@@ -58,13 +66,14 @@ function buildView(snap: Snapshot): LargeNetwork {
       can_vouch: u.can_vouch, can_add_directly: u.is_root, vouch_count: incoming.get(u.id) ?? 0,
       trust_score: u.trust_score, trust_penalty: u.trust_penalty, displayed_trust: 0,
       risk: r.risk, risk_band: r.riskBand, human: r.human, trust: r.trust, parts: r.parts, adds: r.adds,
-      gateway_status: r.status, flag_id: flagOf.get(u.id) ?? null, demo: true,
+      gateway_status: r.status, flag_id: flagOf.get(u.id) ?? null, demo: true, bonds: bondCount.get(u.id) ?? 0,
     };
   });
   const edges = snap.vouches.map((v) => ({
     source: v.voucher_id, target: v.vouchee_id, relation: v.relation, direct_add: false,
     bridge: bridgeEdge.has(`${v.voucher_id}>${v.vouchee_id}`),
     weight: Math.round(voucherWeight(byId.get(v.voucher_id)!) * 100) / 100,
+    bond: bondOf.get(pairKey(v.voucher_id, v.vouchee_id)),
   }));
 
   // lay out once here, so the browser doesn't run a 3000-node simulation

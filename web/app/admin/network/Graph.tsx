@@ -15,7 +15,8 @@ const fmtSigned = (n: number) => (n > 0 ? `+${n}` : String(n));
 type Lean = "human" | "ai" | "neutral";
 const LEAN_WORD: Record<Lean, string> = { human: "human-like", ai: "AI-like", neutral: "no lean" };
 export type OverlayCluster = {
-  id: string; label: string; members: string[]; flagged: boolean;
+  id: string; label: string; members: string[];
+  state: "human" | "flagged" | "watch";   // proven human · under an active flag · neither yet
   lean: Lean; leanText: string; density: number;
   facts: { label: string; value: string; baseline: string; lean: Lean }[];
 };
@@ -273,6 +274,7 @@ export default function Graph({
     const hull = paddedHull(pts, 16 * scale);
     const top = hull.reduce((a, q) => (q.y < a.y ? q : a));
     const selected = selectedCluster === c.id;
+    const human = c.state === "human";
     return (
       <g
         key={c.id} data-cluster={c.id} style={{ cursor: "pointer" }}
@@ -284,13 +286,14 @@ export default function Graph({
       >
         <path
           d={`M${hull.map((q) => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join("L")}Z`}
-          fill="var(--ink)" fillOpacity={selected ? 0.1 : 0.05}
-          stroke="var(--ink)" strokeOpacity={selected ? 0.9 : 0.5} strokeWidth={(selected ? 2.2 : 1.3) * scale}
-          strokeLinejoin="round" strokeDasharray={c.flagged ? undefined : `${4 * scale} ${3 * scale}`}
+          fill={human ? "var(--risk-low)" : "var(--ink)"} fillOpacity={(selected ? 0.1 : 0.05) * (human ? 1.6 : 1)}
+          stroke={human ? "var(--risk-low)" : "var(--ink)"} strokeOpacity={selected ? 0.95 : human ? 0.85 : 0.5}
+          strokeWidth={(selected ? 2.2 : human ? 1.8 : 1.3) * scale}
+          strokeLinejoin="round" strokeDasharray={c.state === "watch" ? `${4 * scale} ${3 * scale}` : undefined}
         />
         <text x={top.x} y={top.y - 21 * scale} textAnchor="middle" fontSize={12 * scale} fontWeight={600}
           fill="var(--ink)" stroke="var(--surface)" strokeWidth={3 * scale} paintOrder="stroke">
-          {c.label} · {c.members.length} accounts{c.flagged ? " · flagged" : ""}
+          {c.label} · {c.members.length} accounts{c.state === "human" ? " · human" : c.state === "flagged" ? " · flagged" : ""}
         </text>
         <text x={top.x} y={top.y - 7 * scale} textAnchor="middle" fontSize={11 * scale}
           fill="var(--ink-2)" stroke="var(--surface)" strokeWidth={3 * scale} paintOrder="stroke">
@@ -394,7 +397,10 @@ export default function Graph({
                   : <span>{byId.get(selectedId)?.name} vouches for them <span className={styles.muted}>({RELATION_LABEL(e.relation)})</span></span>}
               </div>
             ))}
-          <div className={`${styles.num} ${styles.muted}`}>{hovered.vouch_count} vouches · {hovered.strikes} strikes</div>
+          <div className={`${styles.num} ${styles.muted}`}>
+            {hovered.vouch_count} vouches · {hovered.strikes} strikes
+            {hovered.bonds ? ` · ${hovered.bonds} proven bond${hovered.bonds === 1 ? "" : "s"}` : ""}
+          </div>
           {!hovered.can_vouch && hovered.status !== "removed" && <div className={styles.muted}>Can&apos;t vouch</div>}
         </div>
       )}
@@ -410,7 +416,9 @@ export default function Graph({
           }}
         >
           <strong>Cluster {hoveredCluster.label}</strong>{" "}
-          <span className={styles.muted}>{hoveredCluster.flagged ? "flagged" : "not flagged yet"}</span>
+          <span className={styles.muted}>
+            {hoveredCluster.state === "human" ? "proven human" : hoveredCluster.state === "flagged" ? "flagged" : "not flagged yet"}
+          </span>
           <div className={`${styles.num} ${styles.muted}`}>
             {hoveredCluster.members.length} accounts · {Math.round(hoveredCluster.density * 100)}% of pairs vouch for each other
           </div>
@@ -429,7 +437,7 @@ export default function Graph({
               ))}
             </tbody>
           </table>
-          <div className={styles.muted}>Click for the reasoning. Re-verification decides.</div>
+          <div className={styles.muted}>Click for the reasoning. Proven bonds or re-verification decide.</div>
         </div>
       )}
 
@@ -469,10 +477,16 @@ export default function Graph({
           Bridge vouch into a flagged group
         </div>
         {clusters && (
-          <div className={styles.legendRow}>
-            <svg width="14" height="14"><rect x="1.5" y="2.5" width="11" height="9" rx="3" fill="var(--ink)" fillOpacity="0.08" stroke="var(--ink)" strokeOpacity="0.6" /></svg>
-            Low-trust cluster (dashed: not flagged yet)
-          </div>
+          <>
+            <div className={styles.legendRow}>
+              <svg width="14" height="14"><rect x="1.5" y="2.5" width="11" height="9" rx="3" fill="var(--ink)" fillOpacity="0.08" stroke="var(--ink)" strokeOpacity="0.6" /></svg>
+              Isolated cluster (dashed: not flagged yet)
+            </div>
+            <div className={styles.legendRow}>
+              <svg width="14" height="14"><rect x="1.5" y="2.5" width="11" height="9" rx="3" fill="var(--risk-low)" fillOpacity="0.12" stroke="var(--risk-low)" strokeWidth="1.6" /></svg>
+              Proven human (bonds or re-verification)
+            </div>
+          </>
         )}
       </div>
     </div>

@@ -85,6 +85,8 @@ Insert into Supabase (users + vouches + relations), all tagged `name` prefix `de
 
 **Check:** on the demo network, the AI ring should be flagged, the bridge human identified and the village flagged too. **No** normal family or friend group should be flagged. If one is, adjust the cutoff or the number of steps.
 
+**Bond checks (decision 9 in `gateway-api-proposal.md`):** random-time questions between two linked people prove a relationship over time. Outcomes are stored in `trust_events` as `bond:<passed|failed|suspicious>:<other id>` (`recordBondCheck` in `web/lib/bonds.ts`). People with confirmed bonds to 2+ others are bond-verified: they seed trust and aren't flagged. The demo's hamlet (12 people, one link out, a year of checks) must **not** be flagged. Still to build: the scheduler that picks a random linked pair and notifies both (mine), the `bond` challenge kind (Irina), the `bond` question mix (Raisa).
+
 ## Step 4: Flag → re-verify (`/web/lib/defense.ts`)
 `POST /api/admin/flags/:id/open` (or automatically after sybilrank creates the flag):
 1. Set every member of the flag to status `flagged` and `can_vouch = false` (frozen while under review, so a suspected fake can't vouch in new fakes).

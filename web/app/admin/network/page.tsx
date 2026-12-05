@@ -168,8 +168,7 @@ export default function NetworkPage() {
   );
   const overlayClusters = useMemo(
     () => clusterInfo?.clusters.map((c) => ({
-      id: c.id, label: c.label, members: c.members,
-      flagged: !!c.flag && (c.flag.status === "open" || c.flag.status === "reverifying"),
+      id: c.id, label: c.label, members: c.members, state: c.state,
       lean: c.lean, leanText: c.leanText, density: c.signals.density,
       facts: c.hints.map((h) => ({ label: h.label, value: h.value, baseline: h.baseline, lean: h.lean })),
     })) ?? null,
@@ -334,7 +333,8 @@ export default function NetworkPage() {
 
         {clusterInfo && (
           <section className={styles.card}>
-            <h2>Low-trust clusters</h2>
+            <h2>Isolated clusters</h2>
+            <div className={styles.muted} style={{ marginBottom: 4 }}>Groups trust from the roots can&apos;t reach.</div>
             {clusterInfo.clusters.length === 0 && <div className={styles.muted}>None: nobody sits behind a narrow way in.</div>}
             {clusterInfo.clusters.map((c) => (
               <button
@@ -343,9 +343,9 @@ export default function NetworkPage() {
                 onClick={() => setSelectedCluster(c.id === selectedCluster ? null : c.id)}
               >
                 <strong>{c.label}</strong>
-                <span>{c.members.length} accounts{c.flag && (c.flag.status === "open" || c.flag.status === "reverifying") ? " · flagged" : ""}</span>
+                <span>{c.members.length} accounts{STATE_SUFFIX[c.state]}</span>
                 <span className={styles.spacer} />
-                <span className={styles.muted}>{c.leanText.replace(/ \(.*\)/, "")}</span>
+                <span className={c.state === "human" ? styles.provenText : styles.muted}>{c.leanText.replace(/ \(.*\)/, "")}</span>
               </button>
             ))}
           </section>
@@ -497,12 +497,14 @@ function FlagRow({ flag, byId, onSelect, children }: {
   );
 }
 
+const STATE_SUFFIX: Record<Cluster["state"], string> = { human: " · human", flagged: " · flagged", watch: "" };
+
 /** One cluster's signals next to everyone else's, with which way each leans and why. */
 function ClusterCard({ cluster, baseline, onClose }: {
   cluster: Cluster; baseline: Signals | null; onClose: () => void;
 }) {
   const s = cluster.signals;
-  const flagText = !cluster.flag ? "not flagged yet"
+  const flagText = !cluster.flag ? (cluster.state === "human" ? "not flagged: proven human" : "not flagged yet")
     : { open: "flagged, not opened yet", reverifying: "re-verifying", confirmed_fake: "confirmed fake", cleared: "cleared" }[cluster.flag.status];
   const leanMark = (l: string) => (l === "ai" ? "AI-like" : l === "human" ? "human-like" : "no lean");
   return (
@@ -534,7 +536,8 @@ function ClusterCard({ cluster, baseline, onClose }: {
       </div>
       <p className={styles.hintWhy} style={{ marginTop: 8 }}>
         SybilRank only finds groups that sit behind a narrow way in; a remote village and an AI ring both do.
-        These signals are hints for deciding what to look at first. Re-verification decides.
+        What decides is proof that the people are human: bonds proven by checks over time, or a passed re-verification.
+        The other signals are hints for deciding what to look at first.
         {baseline ? "" : " (No baseline: everyone is in a cluster.)"} In the demo networks the generator built villages and
         AI rings differently on exactly these traits, so they separate cleanly here; real ones won&apos;t always.
       </p>

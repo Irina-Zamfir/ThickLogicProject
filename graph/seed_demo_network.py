@@ -93,6 +93,12 @@ def seed(sb, seed_value: int = 42) -> dict:
     activity = demo_activity(net, seed_value)
     for part in chunks(activity):
         sb.table("trust_events").insert(part).execute()
+    # bond checks: one row per person, "bond:<outcome>:<other person's id>" (sybilrank.bond_checks_db)
+    checks = demo_bond_checks(net, seed_value)
+    bond_rows = [{"user_id": uid(x), "delta": 0, "reason": f"bond:{outcome}:{uid(y)}", "created_at": when.isoformat()}
+                 for a, b, outcome, when in checks for x, y in ((a, b), (b, a))]
+    for part in chunks(bond_rows):
+        sb.table("trust_events").insert(part).execute()
 
     group = lambda g: [uid(k) for k in net.keys(g)]
     fixed_into = lambda g: sorted({uid(e["voucher"]) for e in net.edges.values() if e["fixed"]
@@ -102,6 +108,7 @@ def seed(sb, seed_value: int = 42) -> dict:
         "roots": group("root"),
         "ring": group("ai"),
         "village": group("village"),
+        "hamlet": group("hamlet"),
         "bridge": group("bridge")[0],
         "village_attach": fixed_into("village"),
         "victim": uid("victim"),
@@ -110,7 +117,7 @@ def seed(sb, seed_value: int = 42) -> dict:
         "names": {uid(k): n["name"] for k, n in net.nodes.items()},
     }
     TRUTH.write_text(json.dumps(truth, indent=1), encoding="utf-8")
-    return {"users": len(users), "vouches": len(vouches), "activity": len(activity)}
+    return {"users": len(users), "vouches": len(vouches), "activity": len(activity), "bond_checks": len(checks)}
 
 
 # Activity on other apps (web/lib/activity.ts): same event names and weights, stored in trust_events
@@ -138,7 +145,7 @@ def demo_activity(net: demo_network.DemoNetwork, seed_value: int) -> list[dict]:
             add(key, "active_day", rng.randint(12, 25))
             add(key, "positive_contribution", rng.randint(2, 6))
             continue
-        if group == "village":                  # remote, rarely online
+        if group in ("village", "hamlet"):      # remote, rarely online
             add(key, "active_day", rng.randint(0, 3))
             continue
         tier = rng.choices(["none", "light", "regular", "heavy"], weights=[15, 35, 30, 20])[0]
@@ -151,6 +158,12 @@ def demo_activity(net: demo_network.DemoNetwork, seed_value: int) -> list[dict]:
     return rows
 
 
+def demo_bond_checks(net: demo_network.DemoNetwork, seed_value: int) -> list[tuple]:
+    """The demo's bond check history (demo_network.simulate_bond_checks): the hamlet proved its
+    bonds over the past year; the village hasn't been checked yet, so it still gets flagged."""
+    return demo_network.simulate_bond_checks(net, random.Random(seed_value + 13), bonded=lambda c: c == "hamlet")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Seed or wipe the demo network")
     ap.add_argument("--reset", action="store_true", help="only delete demo_ rows")
@@ -161,7 +174,7 @@ if __name__ == "__main__":
     if not args.reset:
         r = seed(sb, args.seed)
         print(f"inserted {r['users']} users, {r['vouches']} vouches (+ relations), "
-              f"{r['activity']} app activity events; truth in {TRUTH.name}")
+              f"{r['activity']} app activity events, {r['bond_checks']} bond checks; truth in {TRUTH.name}")
         # compute trust scores right away (no flags yet), so nobody sits at a meaningless 0
         import sybilrank
         sybilrank.run(no_flags=True)

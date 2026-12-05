@@ -14,9 +14,14 @@ export type NetUser = {
   gateway_status: "member" | "under_review" | "pending" | "removed";
   flag_id: string | null; demo: boolean;
   x?: number; y?: number;   // precomputed position (large test network: laid out on the server)
+  bonds?: number;           // confirmed bonds (relationships proven by bond checks, lib/bonds.ts)
 };
-/** weight: how much this vouch counts toward the vouchee's trust (0..1, the voucher's own standing). */
-export type NetEdge = { source: string; target: string; relation: string; direct_add: boolean; bridge: boolean; weight: number };
+/** weight: how much this vouch counts toward the vouchee's trust (0..1, the voucher's own standing).
+ *  bond: this pair's bond checks in the last year, when there were any. */
+export type NetEdge = {
+  source: string; target: string; relation: string; direct_add: boolean; bridge: boolean; weight: number;
+  bond?: { passed: number; failed: number; confirmed: boolean };
+};
 export type NetFlag = {
   id: string; member_ids: string[]; bridge_ids: string[]; avg_trust: number | null;
   status: "open" | "reverifying" | "confirmed_fake" | "cleared";

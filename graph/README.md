@@ -30,27 +30,33 @@ The admin routes (`/api/admin/...`) run these for you; see `web/lib/defense.ts`.
   - app activity: a full seed is `SEED_SHARE = 0.1` of one root's trust, at `EVIDENCE_FULL = 30` points
   - passing re-verification: `REVERIFY_EVIDENCE = 15`, counted for 180 days
 
-  Only people in good standing or verified people may seed. Verified means they passed re-verification, or they remain in a flag where at least half passed. The AI ring farms activity and gets no seeds. At `REVERIFY_EVIDENCE = 30` the village jumped to about 1.5, above a typical member, so it was halved.
-- `python tune_offline.py 50` checks three scenarios on 50 random networks:
-  - before re-verification: exactly the ring and the village are flagged
+  - confirmed bonds (below): `BOND_EVIDENCE = 5` each, up to `BOND_EVIDENCE_MAX = 15`, only for people below the cutoff on roots alone
+
+  Only people in good standing or verified people may seed. Verified means they passed re-verification, they remain in a flag where at least half passed, or they're bond-verified. The AI ring farms activity and gets no seeds. At `REVERIFY_EVIDENCE = 30` the village jumped to about 1.5, above a typical member, so it was halved.
+- **Bond checks** (decision 9): random-time questions between two linked people, stored in `trust_events` as `bond:<outcome>:<other id>`. A bond is confirmed at `BOND_CONFIRM_CHECKS = 3` passed days spanning `BOND_MIN_SPAN_DAYS = 30`, with at most 1 failure per 3 passes, within `BOND_DAYS = 365`, while the vouch is still active. Confirmed bonds with `BOND_MIN_PARTNERS = 2` people make you bond-verified: you may seed and you aren't flagged. Mirrored in `web/lib/bonds.ts`.
+- `python tune_offline.py 50` checks four scenarios on 50 random networks:
+  - before re-verification: exactly the ring and the village are flagged, not the hamlet (bonds proven)
   - after the village passes: only the ring is flagged
   - only half the village re-verifies: the other half still clears the cutoff
+  - control, bond history ignored: the hamlet is flagged too
 
-  All three currently pass 50/50.
+  All four currently pass 50/50, and no AI account is ever bond-verified.
 - `trust_score` is only the **network** part of the trust users and apps see. `web/lib/risk.ts` adds vouches and app activity (see section 3 of `gateway-api-proposal.md`).
 
 ## Demo activity (seed_demo_network.py)
 App events go into `trust_events` as `app:<app>:<event>` (apps: videoapp, forum, marketplace), spread over the last 90 days:
-real humans in none/light/regular/heavy tiers with ~6% getting one upheld report or spam; the AI ring farms activity (it still stays medium, because its network part is near 0); the village has little.
+real humans in none/light/regular/heavy tiers with ~6% getting one upheld report or spam; the AI ring farms activity (it still stays medium, because its network part is near 0); the village and the hamlet have little.
+
+Bond checks (`demo_network.simulate_bond_checks`), over the past year: every link inside the hamlet was checked 3–6 times and nearly all passed; about 1 in 4 links between other real people was checked 1–4 times; about 1 in 3 AI pairs tried 1–3 times and mostly failed or were caught copying. The village hasn't been checked yet, so it still gets flagged and re-verifies. The hamlet (12 people, one link out) is added with its own random generator, so the rest of the demo is unchanged.
 
 ## Large test network (large_network.py)
 About 3000 accounts with ids only, no names. On `/admin/network`, choose **Test network → Large** to view it.
-- Shape: 30 roots, towns of 60–140 people, 4 remote villages and 5 AI rings of 15–80 accounts.
+- Shape: 30 roots, towns of 60–140 people, 5 remote villages and 5 AI rings of 15–80 accounts. Two villages proved their bonds (16 people with 2 links out, 24 with a single link out); three haven't been checked yet.
 - Built in memory and scored with the same SybilRank and human evidence seeds, in about 2 s. Nothing is written to Supabase.
 - `web/lib/large-network.ts` computes risk with `risk.ts` and lays the network out once. It caches the result in `large_network.view.json`; both generated files are git-ignored.
 - The page is read-only for this network. Its "Rebuild" button makes a fresh one.
-- Current result: exactly the 5 rings and the 4 villages are flagged, with every bridge identified and none of the 2682 humans flagged.
+- Current result: exactly the 5 rings and the 3 unchecked villages are flagged, with every bridge identified and none of the 2662 humans flagged. The two villages with proven bonds aren't flagged.
 
 ## demo_truth.json
-Written by the seed script (git-ignored): which ids are the AI ring, the village, the bridge, the victim.
+Written by the seed script (git-ignored): which ids are the AI ring, the village, the hamlet, the bridge, the victim.
 The database never knows who is fake; only the tests read this file.

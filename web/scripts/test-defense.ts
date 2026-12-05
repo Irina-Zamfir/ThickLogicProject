@@ -10,13 +10,14 @@ import { runGraphScript } from "../lib/graph-runner";
 import { flagAsAI, handleChallengeFinished, openFlag, removeUsers, resolveFlag, runTrust } from "../lib/defense";
 import { describeSteps } from "../lib/defense-report";
 import { trustExtras } from "../lib/activity";
+import { BOND_MIN_PARTNERS, bondStats } from "../lib/bonds";
 import { renderNotification, SAMPLE_PAYLOADS } from "../lib/notifications";
 import { computeRisk, voucherWeight } from "../lib/risk";
 import { VOUCHES_REQUIRED } from "../lib/constants";
 import type { Flag, Notification, NotificationType, User } from "../lib/types";
 
 type Truth = {
-  roots: string[]; ring: string[]; village: string[]; bridge: string;
+  roots: string[]; ring: string[]; village: string[]; hamlet: string[]; bridge: string;
   village_attach: string[]; victim: string; victim_ai_voucher: string; names: Record<string, string>;
 };
 
@@ -68,6 +69,24 @@ async function main() {
   check(`village flagged (all ${truth.village.length})`, !!villageFlag && sameSet(villageFlag.member_ids, truth.village));
   check("no other flags (no normal family/friends/coworkers)", flags.length === 2, `${flags.length} flags`);
   if (!ringFlag || !villageFlag) throw new Error("cannot continue without both flags");
+
+  // the hamlet: one link to the main network, but a year of bond checks proved its relationships
+  const bonds = await bondStats();
+  const hamletSet = new Set(truth.hamlet);
+  const proven = new Map<string, number>();
+  for (const [k, s] of bonds) {
+    const [a, b] = k.split("|");
+    if (s.confirmed && hamletSet.has(a) && hamletSet.has(b)) for (const id of [a, b]) proven.set(id, (proven.get(id) ?? 0) + 1);
+  }
+  check(`hamlet (${truth.hamlet.length}, one link out) not flagged: its bonds are proven`,
+    !flags.some((f) => f.member_ids.some((m) => hamletSet.has(m))));
+  check(`every hamlet member has ${BOND_MIN_PARTNERS}+ proven bonds`, truth.hamlet.every((id) => (proven.get(id) ?? 0) >= BOND_MIN_PARTNERS),
+    `fewest ${Math.min(...truth.hamlet.map((id) => proven.get(id) ?? 0))}`);
+  const hamletNow = await users(truth.hamlet);
+  const hamletMin = Math.min(...hamletNow.map((u) => u.trust_score));
+  check("hamlet scores above the flag cutoff (0.45) on its own bond seeds", hamletMin >= 0.45, `lowest ${hamletMin.toFixed(2)}`);
+  const ringBonds = [...bonds].filter(([k, s]) => s.confirmed && k.split("|").some((id) => truth.ring.includes(id)));
+  check("no AI pair has a proven bond (they tried and failed)", ringBonds.length === 0, `${ringBonds.length}`);
 
   console.log("\n   opening both flags");
   await openFlag(villageFlag.id);

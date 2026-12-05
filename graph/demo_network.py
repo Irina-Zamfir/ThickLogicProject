@@ -10,14 +10,18 @@ Shape (see alin.md, step 2):
   human who vouched for 2 of them
 - one "victim" human vouched for by MIN_VOUCHES - 1 humans and 1 AI account (loses a vouch
   when the ring goes)
+- a hamlet of 12 real humans attached by a single link, whose relationships are proven by bond
+  checks over the past year (should NOT be flagged: it counts as human on its own)
 """
 from __future__ import annotations
 
 import random
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 
 MIN_VOUCHES = 5  # VOUCHES_REQUIRED in web/lib/constants.ts
 VILLAGE_SIZE = 12
+HAMLET_SIZE = 12  # 1 link out: 12 * 5 - 1 inner vouches needed, 66 pairs available
 # Every vouch is one relationship with one direction, so n people need >= MIN_VOUCHES * n
 # relationships between them: about 2 * MIN_VOUCHES per person, plus slack for the orientation.
 MIN_RELATIONSHIPS = 2 * MIN_VOUCHES + 2
@@ -159,15 +163,7 @@ def build(seed: int = 42) -> DemoNetwork:
         village.append(k)
     # n people need n * MIN_VOUCHES vouches but only 2 come from outside, so a village needs
     # nearly all of its inner links. Small villages are like that: everyone knows everyone.
-    vrel = ["neighbor", "cousin", "sibling", "grandparent"]
-    _dense(net, rng, village, 0.9, vrel)
-    pairs = VILLAGE_SIZE * (VILLAGE_SIZE - 1) // 2
-    need = VILLAGE_SIZE * MIN_VOUCHES - 2 + 2  # inner vouches needed, plus a little slack
-    missing = [(a, b) for i, a in enumerate(village) for b in village[i + 1:]
-               if frozenset((a, b)) not in net.edges]
-    rng.shuffle(missing)
-    while pairs - len(missing) < need and missing:
-        net.add_edge(*missing.pop(), rng.choice(vrel))
+    _isolated(net, rng, village, links_out=2)
     attach = rng.sample(mainland, 2)
     net.add_edge(attach[0], village[0], "cousin", voucher=attach[0])
     net.add_edge(attach[1], village[1], "friend", voucher=attach[1])
@@ -191,8 +187,68 @@ def build(seed: int = 42) -> DemoNetwork:
         net.add_edge(h, "victim", rel, voucher=h)
     net.add_edge(ring[5], "victim", "coworker", voucher=ring[5])
 
+    # --- hamlet: real humans, one link out, bonds proven by checks (separate generator, added
+    # last, so everything above stays exactly as it was before the hamlet existed)
+    hrng = random.Random(seed + 1000)
+    taken = {n["name"] for n in net.nodes.values()}
+    hamlet = []
+    for i in range(HAMLET_SIZE):
+        surname = ("Ene", "Toma", "Sandu")[i * 3 // HAMLET_SIZE]
+        first = next(f for f in hrng.sample(FIRST, len(FIRST)) if f"{f} {surname}" not in taken)
+        taken.add(f"{first} {surname}")
+        net.add_node(f"hm{i}", f"{first} {surname}", "hamlet", "hamlet")
+        hamlet.append(f"hm{i}")
+    _isolated(net, hrng, hamlet, links_out=1)
+    link = hrng.choice([h for h in mainland if h not in (bridge, *attach, *v_humans)])
+    net.add_edge(link, hamlet[0], "cousin", voucher=link)
+
     _orient(net, rng)
     return net
+
+
+def _isolated(net: DemoNetwork, rng: random.Random, members: list[str], links_out: int):
+    """A remote community. n people need n * MIN_VOUCHES vouches but only `links_out` come from
+    outside, so it needs nearly all of its inner links: everyone knows everyone."""
+    rels = ["neighbor", "cousin", "sibling", "grandparent"]
+    _dense(net, rng, members, 0.9, rels)
+    pairs = len(members) * (len(members) - 1) // 2
+    need = len(members) * MIN_VOUCHES - links_out + 2  # inner vouches needed, plus a little slack
+    missing = [(a, b) for i, a in enumerate(members) for b in members[i + 1:]
+               if frozenset((a, b)) not in net.edges]
+    rng.shuffle(missing)
+    while pairs - len(missing) < need and missing:
+        net.add_edge(*missing.pop(), rng.choice(rels))
+
+
+def simulate_bond_checks(net: DemoNetwork, rng: random.Random, bonded=lambda cluster: False,
+                         now: datetime | None = None) -> list[tuple[str, str, str, datetime]]:
+    """Bond check history over the past year: (a, b, outcome, when) per check.
+    - pairs inside a `bonded(cluster)` community: checked 3-6 times over the year, nearly all pass
+    - other real people: about 1 pair in 4 was checked 1-4 times, mostly passed
+    - AI accounts: about 1 pair in 3 tried 1-3 times; they rarely pass (the answers don't match a
+      shared life) and copying each other's answers is caught as suspicious
+    - remote villages not marked bonded: never checked yet; links between groups: not checked"""
+    now = now or datetime.now(timezone.utc)
+    out = []
+
+    def checks(a, b, n, p_pass, fail="failed"):
+        for d in sorted(rng.sample(range(2, 360), n)):
+            outcome = "passed" if rng.random() < p_pass else fail
+            out.append((a, b, outcome, now - timedelta(days=d, minutes=rng.randint(0, 900))))
+
+    human = ("human", "bridge", "victim", "root")
+    for e in net.edges.values():
+        a, b = e["voucher"], e["vouchee"]
+        na, nb = net.nodes[a], net.nodes[b]
+        if na["cluster"] == nb["cluster"] and bonded(na["cluster"]):
+            checks(a, b, rng.randint(3, 6), 0.93)
+        elif na["group"] in human and nb["group"] in human:
+            if rng.random() < 0.25:
+                checks(a, b, rng.randint(1, 4), 0.9)
+        elif na["group"] == "ai" and nb["group"] == "ai":
+            if rng.random() < 0.35:
+                checks(a, b, rng.randint(1, 3), 0.1, fail=rng.choice(["failed", "suspicious"]))
+    return out
 
 
 def _orient(net: DemoNetwork, rng: random.Random):

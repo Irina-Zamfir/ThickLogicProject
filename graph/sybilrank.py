@@ -49,6 +49,24 @@ COMMUNITY_PASS_RATIO = 0.5   # a resolved flag where at least half passed is a v
 REVERIFIED_REASON = "app:thicklogic:reverified"  # activity.ts: GATEWAY_APP_ID + "reverified"
 STRIKES_TO_RESTRICT = 2      # mirrors defense.ts: at this many strikes you can't vouch or seed
 
+# --- bond checks (decision 9: relationships proven over time) ------------------------------------
+# Now and then, at a random time, two people linked by a vouch get the same short questions about
+# their shared life (Raisa's question bank and scoring). Each check's outcome is logged for both of
+# them in trust_events as "bond:<passed|failed|suspicious>:<other person's id>". A bond is confirmed
+# after several passed checks spread over time with few failures. Someone with confirmed bonds to 2+
+# people is bond-verified: they may plant a seed even when the roots' trust can't reach them, and
+# they aren't flagged. So a remote community that keeps proving its bonds counts as human on its
+# own, without anyone from the main network vouching it in. Constants mirrored in web/lib/bonds.ts.
+BOND_PREFIX = "bond:"
+BOND_DAYS = 365              # checks count for a year
+BOND_CONFIRM_CHECKS = 3      # passed checks (on different days) to confirm a bond
+BOND_MIN_SPAN_DAYS = 30      # first to last passed check: proof built over time, not in one sitting
+BOND_MAX_FAIL_RATIO = 1 / 3  # failed or suspicious checks allowed per passed one (people misremember)
+BOND_EVIDENCE = 5            # evidence points per confirmed bond...
+BOND_EVIDENCE_MAX = 15       # ...up to half a seed (3 bonds), like passing re-verification. With
+                             # uncapped full seeds the hamlet scored 1.4-1.7, above the typical member
+BOND_MIN_PARTNERS = 2        # confirmed bonds with this many different people: bond-verified
+
 GRAPH_STATUSES = ("member", "pending", "flagged")
 ACTIVE_FLAG_STATUSES = ("open", "reverifying")
 GRAPH_JSON = Path(__file__).resolve().parent.parent / "web" / "public" / "graph.json"
@@ -116,16 +134,25 @@ def effective(g: nx.Graph, score: dict[str, float]) -> tuple[dict[str, float], f
 
 
 def evidence_seeds(g: nx.Graph, roots: list[str], evidence: dict[str, float],
-                   verified: set[str]) -> dict[str, float]:
+                   verified: set[str], bonds: dict[str, float] | None = None) -> dict[str, float]:
     """Who plants an extra seed, and how big (a fraction of one root's trust).
-    `evidence`: human-action points per account (app activity, re-verification).
-    `verified`: passed re-verification recently, or in a community that mostly passed it.
+    `evidence`: human-action points per account (app activity, re-verification, confirmed bonds).
+    `verified`: passed re-verification recently, in a community that mostly passed it, or
+    bond-verified (confirmed bonds with BOND_MIN_PARTNERS people).
     Eligible, below STRIKES_TO_RESTRICT: members who can vouch and are above the cutoff on roots
     alone, or verified people (also when pending: removing their neighbours can cost them a vouch,
     and vouching for a neighbour who didn't re-verify gives them a strike; the strike's penalty
     already lowers their score, it shouldn't also cancel their proof of being human).
-    A cluster that only farms app activity gets nothing."""
+    A cluster that only farms app activity gets nothing.
+    `bonds`: confirmed-bond points (bond_evidence). They count only for people the roots can't
+    reach (below the cutoff on roots alone). Seeds are there to reach those people; on 20 demo
+    networks, also seeding the well-connected majority raised the median, and with it the bar,
+    until a half re-verified village fell back under it in 18 of 20."""
     base_eff, cutoff = effective(g, sybilrank(g, roots))
+    evidence = dict(evidence)
+    for v, points in (bonds or {}).items():
+        if v in base_eff and base_eff[v] < cutoff:
+            evidence[v] = evidence.get(v, 0.0) + points
     seeds = {}
     for v, points in evidence.items():
         n = g.nodes.get(v) if v in g else None
@@ -138,6 +165,43 @@ def evidence_seeds(g: nx.Graph, roots: list[str], evidence: dict[str, float],
         if ok:
             seeds[v] = SEED_SHARE * min(1.0, points / EVIDENCE_FULL)
     return seeds
+
+
+def bond_pairs(checks) -> dict[frozenset, dict]:
+    """Per linked pair: passed and failed check days, first and last passed check.
+    `checks`: (a, b, outcome, when) tuples; a check logged for both people (two rows) counts once,
+    and so do several checks of one pair on the same day."""
+    days: dict[frozenset, dict[str, set]] = {}
+    for a, b, outcome, when in checks:
+        if a == b:
+            continue
+        d = days.setdefault(frozenset((a, b)), {"passed": set(), "failed": set()})
+        d["passed" if outcome == "passed" else "failed"].add(when.date())
+    out = {}
+    for pair, d in days.items():
+        passed = sorted(d["passed"])
+        out[pair] = {"passed": len(passed), "failed": len(d["failed"]),
+                     "first": passed[0] if passed else None, "last": passed[-1] if passed else None}
+    return out
+
+
+def bond_confirmed(stat: dict) -> bool:
+    return (stat["passed"] >= BOND_CONFIRM_CHECKS
+            and (stat["last"] - stat["first"]).days >= BOND_MIN_SPAN_DAYS
+            and stat["failed"] <= stat["passed"] * BOND_MAX_FAIL_RATIO)
+
+
+def bond_evidence(g: nx.Graph, pairs: dict[frozenset, dict]) -> tuple[dict[str, float], set[str], set[frozenset]]:
+    """Evidence points per account from confirmed bonds, the bond-verified set, and the confirmed
+    pairs. Only pairs still linked by an active vouch count: a revoked vouch ends the bond."""
+    confirmed = {p for p, s in pairs.items() if bond_confirmed(s) and g.has_edge(*p)}
+    count: dict[str, int] = {}
+    for p in confirmed:
+        for v in p:
+            count[v] = count.get(v, 0) + 1
+    evidence = {v: float(min(BOND_EVIDENCE_MAX, BOND_EVIDENCE * c)) for v, c in count.items()}
+    verified = {v for v, c in count.items() if c >= BOND_MIN_PARTNERS}
+    return evidence, verified, confirmed
 
 
 def find_suspicious_clusters(g: nx.Graph, score: dict[str, float], vouches: list[dict],
@@ -198,14 +262,15 @@ def run_offline(seed: int = 42) -> None:
     vouches = [{"voucher_id": e["voucher"], "vouchee_id": e["vouchee"], "revoked": False}
                for e in net.edges.values()]
     g = build_graph(users, vouches)
-    from seed_demo_network import demo_activity, uid  # the demo's app activity, as evidence
+    from seed_demo_network import demo_activity, demo_bond_checks, uid  # the demo's evidence
     key = {uid(k): k for k in net.nodes}
     evidence: dict[str, float] = {}
     for r in demo_activity(net, seed):
         evidence[key[r["user_id"]]] = evidence.get(key[r["user_id"]], 0) + r["delta"]
+    bond_ev, bonded, _ = bond_evidence(g, bond_pairs(demo_bond_checks(net, seed)))
     roots = [k for k, n in net.nodes.items() if n["is_root"]]
-    score = sybilrank(g, roots, seeds=evidence_seeds(g, roots, evidence, verified=set()))
-    clusters, cutoff = find_suspicious_clusters(g, score, vouches, exempt=set())
+    score = sybilrank(g, roots, seeds=evidence_seeds(g, roots, evidence, verified=bonded, bonds=bond_ev))
+    clusters, cutoff = find_suspicious_clusters(g, score, vouches, exempt=bonded)
 
     group = lambda v: net.nodes[v]["group"]
     print(summarize(g, clusters, cutoff, label=lambda v: f"{v}({group(v)})"))
@@ -262,6 +327,23 @@ def human_evidence(sb, flags: list[dict], status: dict[str, str], now: datetime)
     return evidence, verified
 
 
+def bond_checks_db(sb, now: datetime) -> list[tuple]:
+    """Bond check outcomes from trust_events ("bond:<outcome>:<other id>") in the last BOND_DAYS."""
+    since = (now - timedelta(days=BOND_DAYS)).isoformat()
+    checks = []
+    for start in range(0, 10**7, 1000):
+        rows = (sb.table("trust_events").select("user_id,reason,created_at")
+                .like("reason", BOND_PREFIX + "%").gte("created_at", since)
+                .order("id").range(start, start + 999).execute().data or [])
+        for r in rows:
+            parts = r["reason"].split(":")
+            if len(parts) == 3:
+                checks.append((r["user_id"], parts[2], parts[1], _when(r["created_at"])))
+        if len(rows) < 1000:
+            break
+    return checks
+
+
 def run(dry_run: bool = False, no_flags: bool = False) -> dict:
     from db import client, fetch_all
 
@@ -275,12 +357,15 @@ def run(dry_run: bool = False, no_flags: bool = False) -> dict:
     g = build_graph(users, vouches)
     roots = [u["id"] for u in users if u["is_root"] and u["status"] != "removed"]
     evidence, verified = human_evidence(sb, flags, status, now)
-    seeds = evidence_seeds(g, roots, evidence, verified)
+    bond_ev, bonded, confirmed = bond_evidence(g, bond_pairs(bond_checks_db(sb, now)))
+    seeds = evidence_seeds(g, roots, evidence, verified | bonded, bonds=bond_ev)
     score = sybilrank(g, roots, seeds=seeds)
-    print(f"{len(seeds)} human evidence seeds ({sum(1 for v in seeds if v in verified)} verified by re-verification)")
+    print(f"{len(seeds)} human evidence seeds ({sum(1 for v in seeds if v in verified)} verified by re-verification, "
+          f"{len(bonded)} bond-verified from {len(confirmed)} confirmed bonds)")
 
-    # exempt: roots, people already under an active flag, people who recently passed re-verification
-    exempt = set(roots)
+    # exempt: roots, bond-verified people, people already under an active flag, people who
+    # recently passed re-verification
+    exempt = set(roots) | bonded
     for f in flags:
         if f["status"] in ACTIVE_FLAG_STATUSES:
             exempt.update(f["member_ids"])

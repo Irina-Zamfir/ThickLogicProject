@@ -8,8 +8,13 @@ view. Accounts have no names, only ids (U-0001). Who is really an AI is printed 
 for tuning, never written to the snapshot: the page has to see it the way SybilRank does.
 
 Shape: 30 roots; towns of 60-140 people (families everyone-knows-everyone, plus friends and
-coworkers in town, plus a few links to other towns); 4 remote villages attached by 2 links each;
-5 AI rings (15-80 accounts) each attached through 1-3 bridge humans.
+coworkers in town, plus a few links to other towns); 5 remote villages; 5 AI rings (15-80
+accounts) each attached through 1-3 bridge humans.
+
+Bond checks (sybilrank.py, decision 9): a year of history. Two villages proved their bonds (the
+16-person one, 2 links out, and a 24-person one with a single link out): they count as human on
+their own and aren't flagged. The other three haven't been checked yet, so they're flagged and
+would have to re-verify. Some AI pairs tried and mostly failed.
 """
 from __future__ import annotations
 
@@ -19,13 +24,15 @@ import random
 from collections import deque
 from pathlib import Path
 
-from demo_network import CROSS_REL, FAMILY_REL, MIN_VOUCHES, ROOT_REL, DemoNetwork, _dense
-from sybilrank import build_graph, evidence_seeds, find_suspicious_clusters, sybilrank
+from demo_network import CROSS_REL, FAMILY_REL, MIN_VOUCHES, ROOT_REL, DemoNetwork, _dense, simulate_bond_checks
+from sybilrank import (bond_confirmed, bond_evidence, bond_pairs, build_graph, evidence_seeds,
+                       find_suspicious_clusters, sybilrank)
 
 OUT = Path(__file__).with_name("large_network.json")
 ROOTS = 30
 RING_SIZES = [15, 25, 40, 60, 80]
-VILLAGE_SIZES = [12, 13, 14, 16]  # n people need n*5 - 2 inner vouches: below 12 that's more than n(n-1)/2 pairs
+# (size, links out, bonds proven). n people need n*5 - links inner vouches: below 12 that's more than n(n-1)/2 pairs
+VILLAGES = [(12, 2, False), (13, 2, False), (14, 2, False), (16, 2, True), (24, 1, True)]
 MIN_RELATIONSHIPS = 2 * MIN_VOUCHES + 2
 
 
@@ -40,7 +47,7 @@ def build_large(n: int = 3000, seed: int = 7) -> DemoNetwork:
         return k
 
     roots = [node("root", "roots", True) for _ in range(ROOTS)]
-    special = sum(RING_SIZES) + sum(VILLAGE_SIZES)
+    special = sum(RING_SIZES) + sum(size for size, _, _ in VILLAGES)
     humans_target = n - ROOTS - special
 
     # --- towns
@@ -88,13 +95,12 @@ def build_large(n: int = 3000, seed: int = 7) -> DemoNetwork:
         for h in rng.sample(mainland, 25):
             net.add_edge(r, h, rng.choice(ROOT_REL), voucher=r)
 
-    # --- remote villages: real, dense inside, 2 links out
-    for vi, size in enumerate(VILLAGE_SIZES):
+    # --- remote villages: real, dense inside, 1-2 links out
+    for vi, (size, links, _) in enumerate(VILLAGES):
         village = [node("village", f"village{vi}") for _ in range(size)]
         _dense(net, rng, village, 1.0, ["neighbor", "cousin", "sibling", "grandparent"])
-        a, b = rng.sample(mainland, 2)
-        net.add_edge(a, village[0], "cousin", voucher=a)
-        net.add_edge(b, village[1], "friend", voucher=b)
+        for i, a in enumerate(rng.sample(mainland, links)):
+            net.add_edge(a, village[i], ("cousin", "friend")[i], voucher=a)
 
     # --- AI rings: dense inside, let in by 1-3 bridge humans
     for ri, size in enumerate(RING_SIZES):
@@ -183,8 +189,11 @@ def main() -> None:
                for e in net.edges.values()]
     g = build_graph(users, vouches)
     roots = [k for k, n in net.nodes.items() if n["is_root"]]
-    score = sybilrank(g, roots, seeds=evidence_seeds(g, roots, act, verified=set()))
-    clusters, cutoff = find_suspicious_clusters(g, score, vouches, exempt=set())
+    proven = {f"village{vi}" for vi, (_, _, bonds) in enumerate(VILLAGES) if bonds}
+    pairs = bond_pairs(simulate_bond_checks(net, random.Random(args.seed + 2), bonded=lambda c: c in proven))
+    bond_ev, bonded, confirmed = bond_evidence(g, pairs)
+    score = sybilrank(g, roots, seeds=evidence_seeds(g, roots, act, verified=bonded, bonds=bond_ev))
+    clusters, cutoff = find_suspicious_clusters(g, score, vouches, exempt=bonded)
 
     snapshot = {
         "seed": args.seed, "cutoff": cutoff,
@@ -192,6 +201,9 @@ def main() -> None:
         "vouches": vouches,
         "flags": [{"member_ids": c["member_ids"], "bridge_ids": c["bridge_ids"], "avg_trust": round(c["avg_trust"], 4)}
                   for c in clusters],
+        # per checked pair: passed / failed check days and whether the bond is confirmed
+        "bonds": [{"a": a, "b": b, "passed": s["passed"], "failed": s["failed"], "confirmed": bond_confirmed(s)}
+                  for (a, b), s in ((sorted(p), s) for p, s in pairs.items())],
     }
     args.out.write_text(json.dumps(snapshot, separators=(",", ":")), encoding="utf-8")
 
@@ -201,6 +213,15 @@ def main() -> None:
     for n in net.nodes.values():
         counts[n["group"]] = counts.get(n["group"], 0) + 1
     print(f"{len(net.nodes)} accounts, {len(vouches)} vouches, groups {counts}, cutoff {cutoff:.3f}")
+    by_cluster: dict[str, list[str]] = {}
+    for k, n in net.nodes.items():
+        by_cluster.setdefault(n["cluster"], []).append(k)
+    print(f"bond checks: {len(pairs)} pairs checked, {len(confirmed)} bonds confirmed, {len(bonded)} bond-verified "
+          f"({sum(1 for v in bonded if group(v) == 'ai')} AI)")
+    for vi, (size, links, bonds) in enumerate(VILLAGES):
+        members = by_cluster[f"village{vi}"]
+        print(f"  village{vi} ({size}, {links} link{'s' if links > 1 else ''} out, bonds {'proven' if bonds else 'not checked'}): "
+              f"{sum(1 for m in members if m in bonded)} bond-verified, min score {min(score[m] for m in members):.2f}")
     for i, c in enumerate(clusters, 1):
         kinds: dict[str, int] = {}
         for m in c["member_ids"]:

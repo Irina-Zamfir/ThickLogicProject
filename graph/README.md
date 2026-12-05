@@ -1,0 +1,32 @@
+# /graph: trust scoring and the demo network (Alin)
+
+## Setup (once)
+```bash
+cd graph
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt     # Windows
+# .venv/bin/python -m pip install -r requirements.txt       # macOS/Linux
+```
+Put `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `graph/.env` (git-ignored).
+
+## Scripts
+| command | what it does |
+|---|---|
+| `python seed_demo_network.py` | wipe `demo_` accounts, insert a fresh demo network (136 accounts, 563 vouches) |
+| `python seed_demo_network.py --reset` | only wipe the `demo_` accounts (and their flags) |
+| `python sybilrank.py` | recompute `trust_score` for everyone, create flags, write `web/public/graph.json` |
+| `python sybilrank.py --dry-run` | same, but write nothing |
+| `python sybilrank.py --offline` | run on the in-memory demo network, no database |
+| `python tune_offline.py 50` | check the flagging rules on 50 random demo networks |
+| `python check_db.py` | read-only: which tables exist and their row counts |
+
+The admin routes (`/api/admin/...`) run these for you; see `web/lib/defense.ts`.
+
+## Tuning (sybilrank.py)
+- `trust_score` is scaled so the median member scores **1.0**. A penalty of 0.2 = 20% of a typical member's trust.
+- `CUTOFF_RATIO = 0.45` (alin.md suggested starting at 0.20). On 50 random networks the AI ring stays below ~0.26, the 2-link village below ~0.35, and real humans above ~0.63: 0.20 missed the village, 0.45 sits in the gap.
+- People who passed re-verification aren't flagged again for `REFLAG_COOLDOWN_DAYS = 30`; otherwise the village would be flagged on every run.
+
+## demo_truth.json
+Written by the seed script (git-ignored): which ids are the AI ring, the village, the bridge, the victim.
+The database never knows who is fake; only the tests read this file.

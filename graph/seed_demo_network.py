@@ -1,0 +1,109 @@
+"""Writes the demo network (demo_network.py) to Supabase. Every account's name starts with `demo_`.
+
+    python seed_demo_network.py           wipe old demo rows, then insert a fresh network
+    python seed_demo_network.py --reset   only wipe the demo rows
+
+Also writes graph/demo_truth.json (who is really an AI, the village, the bridge, ...) for the
+tests. The database itself never knows who is fake: SybilRank has to find out.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import uuid
+from pathlib import Path
+
+import demo_network
+from db import client, fetch_all
+
+PREFIX = "demo_"
+NAMESPACE = uuid.UUID("6d1c3f0e-1f4b-4a7e-9a52-7d0c2b5e9a10")  # stable ids across reseeds
+INVITES_PER_MEMBER = 5  # web/lib/constants.ts
+TRUTH = Path(__file__).with_name("demo_truth.json")
+
+
+def uid(key: str) -> str:
+    return str(uuid.uuid5(NAMESPACE, key))
+
+
+def chunks(rows: list, n: int = 500):
+    for i in range(0, len(rows), n):
+        yield rows[i:i + n]
+
+
+def reset(sb) -> int:
+    demo = [u["id"] for u in fetch_all(sb, "users", "id,name") if u["name"].startswith(PREFIX)]
+    if not demo:
+        return 0
+    # flags hold member ids in an array (no foreign key), so remove the demo ones by hand
+    for part in chunks(demo, 100):
+        sb.table("flags").delete().overlaps("member_ids", part).execute()
+    # users cascade to vouches, relations, notifications, trust_events, requests, challenges
+    for part in chunks(demo, 100):
+        sb.table("users").delete().in_("id", part).execute()
+    return len(demo)
+
+
+def seed(sb, seed_value: int = 42) -> dict:
+    net = demo_network.build(seed_value)
+    indeg = net.in_degree()
+    outdeg = {k: 0 for k in net.nodes}
+    for e in net.edges.values():
+        outdeg[e["voucher"]] += 1
+
+    users = []
+    for i, (k, n) in enumerate(net.nodes.items()):
+        users.append({
+            "id": uid(k),
+            "public_id": f"{n['name'][:3].upper()}-{5000 + i}",
+            "name": PREFIX + n["name"],
+            "is_root": n["is_root"],
+            "status": "member",
+            "can_vouch": True,
+            "can_add_directly": n["is_root"],
+            "invites_left": max(0, INVITES_PER_MEMBER - outdeg[k]),
+            "vouch_count": indeg[k],
+            "trust_score": 0,
+        })
+    vouches = [{"voucher_id": uid(e["voucher"]), "vouchee_id": uid(e["vouchee"]),
+                "relation_type": e["relation"], "challenge_id": None}
+               for e in net.edges.values()]
+    relations = [{"user_id": v["vouchee_id"], "other_user_id": v["voucher_id"],
+                  "relation_type": v["relation_type"]} for v in vouches]
+
+    for part in chunks(users):
+        sb.table("users").insert(part).execute()
+    for part in chunks(vouches):
+        sb.table("vouches").insert(part).execute()
+    for part in chunks(relations):
+        sb.table("relations").insert(part).execute()
+
+    group = lambda g: [uid(k) for k in net.keys(g)]
+    fixed_into = lambda g: sorted({uid(e["voucher"]) for e in net.edges.values() if e["fixed"]
+                                   and net.nodes[e["vouchee"]]["group"] == g
+                                   and net.nodes[e["voucher"]]["group"] != g})
+    truth = {
+        "roots": group("root"),
+        "ring": group("ai"),
+        "village": group("village"),
+        "bridge": group("bridge")[0],
+        "village_attach": fixed_into("village"),
+        "victim": uid("victim"),
+        "victim_ai_voucher": next(uid(e["voucher"]) for e in net.edges.values()
+                                  if e["vouchee"] == "victim" and net.nodes[e["voucher"]]["group"] == "ai"),
+        "names": {uid(k): n["name"] for k, n in net.nodes.items()},
+    }
+    TRUTH.write_text(json.dumps(truth, indent=1), encoding="utf-8")
+    return {"users": len(users), "vouches": len(vouches)}
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description="Seed or wipe the demo network")
+    ap.add_argument("--reset", action="store_true", help="only delete demo_ rows")
+    ap.add_argument("--seed", type=int, default=42, help="random seed for the network shape")
+    args = ap.parse_args()
+    sb = client()
+    print(f"deleted {reset(sb)} demo users")
+    if not args.reset:
+        r = seed(sb, args.seed)
+        print(f"inserted {r['users']} users and {r['vouches']} vouches (+ relations); truth in {TRUTH.name}")

@@ -37,7 +37,7 @@ Trust answers *"how sure are we this is a real, well-behaved human?"*. It is the
 
 **Bands** (what most apps will actually use): `low` below 45, `medium` 45–69, `high` 70 and up.
 
-**Why flagged users stay `human: true`:** a flag means "suspicious, re-verifying", not "AI". The remote village is the honest case. Their risk goes high so apps can be careful for the 48h review, but we don't declare them non-human until they fail. Passing re-verification adds a `reverified` activity event (+15), so honest but thinly connected people can climb out of "high".
+**Flagged users stay `human: true` while under review** (Alin, 2026-12-05; Raisa voted for `human: false`, Irina to break the tie). How human we think someone is, is a **percentage, not a switch**: trust starts at 0 for a new account and grows with the network, vouches and activity. A flag is suspicion, not proof, so it shows up in that percentage and in risk (at least 80, status `under_review`), not as a flipped `human`. `human: false` is kept for accounts that are not verified members at all: pending (not enough vouches yet) and removed (failed re-verification). The remote village is the honest case: real people who would otherwise be told "not human" for up to 48h. Apps that want to be strict still can: `under_review` and `risk_band: high` are both in the response. Passing re-verification adds a `reverified` activity event (+15), so honest but thinly connected people can climb out of "high".
 
 ### Activity: apps report what happened, the gateway decides what it's worth
 Apps send an **event name**, never a number. The gateway owns the weights and a daily cap per event, so no single app can push someone's trust around:
@@ -217,7 +217,7 @@ Checked by hand through HTTP on 2026-12-05: 1, 2, 6 and 8 pass; 3 by reading the
 1. Approve the framing: **we are a human-only gateway for other apps.**
 2. Approve the trust model (network + vouches + activity) and the risk bands (section 3), or propose another. This replaces the percentile as the trust number users see.
 3. Let apps report activity at all? (Proposed: yes, event names only, gateway-owned weights and daily caps.)
-4. Flagged users stay `human: true` with high risk (proposed), or become `human: false` while under review?
+4. Flagged users stay `human: true` with high risk, or become `human: false` while under review? **Raisa: `human: false`. Alin: `human: true`, because human-ness is the trust percentage (starts at 0, grows), not a switch. Code keeps `human: true` until the team decides; Irina to break the tie.**
 5. Passing re-verification gives +15 trust (proposed, so the village can recover), or nothing?
 6. Include the optional `name` scope, or only the anonymous verdict?
 7. Product name for the "Sign in with ___" button (the demo says ThickLogic).

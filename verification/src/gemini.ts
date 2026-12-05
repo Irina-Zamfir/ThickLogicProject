@@ -16,9 +16,9 @@ export type GenerateFn = (params: GenerateParams) => Promise<{ text?: string | u
 
 type Env = Record<string, string | undefined>;
 
-/** The key's variable name: GEMINI_API_KEY, or `api_key` as it is named today. */
+/** Only GEMINI_API_KEY: the generic `api_key` may hold another provider's key, which must never go to Google. */
 export function readGeminiKey(env: Env = process.env): string | undefined {
-  return env.GEMINI_API_KEY?.trim() || env.api_key?.trim() || undefined;
+  return env.GEMINI_API_KEY?.trim() || undefined;
 }
 
 export function createGeminiLLM(opts: { apiKey?: string; model?: string; generate?: GenerateFn; env?: Env } = {}): LLM & { model: string } {
@@ -28,7 +28,7 @@ export function createGeminiLLM(opts: { apiKey?: string; model?: string; generat
 
   let generate = opts.generate;
   if (!generate) {
-    if (!apiKey) throw new Error("No Gemini key: set GEMINI_API_KEY (or api_key) in the server environment.");
+    if (!apiKey) throw new Error("No Gemini key: set GEMINI_API_KEY in the server environment.");
     const client = new GoogleGenAI({ apiKey });
     generate = (params) => client.models.generateContent(params);
   }

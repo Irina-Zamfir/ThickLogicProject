@@ -39,13 +39,14 @@ function policyFor(p: Profile): Policy {
     return { level: "blocked", ...none, title: "This account was removed from ThickLogic",
       detail: "It couldn't be re-verified as a real person, so VideoApp can't let it in." };
   }
-  if (!p.human) {
-    return { level: "blocked", ...none, title: "Finish verifying on ThickLogic first",
-      detail: "VideoApp is for verified humans only. Get the vouches you need, then come back." };
-  }
+  // Checked before !p.human: accounts under review are not human until re-verified.
   if (p.status === "under_review") {
     return { level: "blocked", ...none, title: "Your account is being re-verified",
       detail: "ThickLogic noticed unusual connections. You can watch again as soon as you're cleared." };
+  }
+  if (!p.human) {
+    return { level: "blocked", ...none, title: "Finish verifying on ThickLogic first",
+      detail: "VideoApp is for verified humans only. Get the vouches you need, then come back." };
   }
   if (p.risk_band === "high") {
     return { level: "blocked", ...none, title: "Your trust is too low to watch right now",
@@ -156,8 +157,8 @@ export default function VideoAppClient({ searchParams }: { searchParams: Promise
             <span className={styles.chip}>
               <strong>{profile.name ?? "Anonymous human"}</strong>
               <span className={styles.muted}>
-                {!profile.human ? "Not verified"
-                  : profile.status === "under_review" ? `Under review · ${profile.risk}`
+                {profile.status === "under_review" ? `Under review · ${profile.risk}`
+                  : !profile.human ? "Not verified"
                   : `${BAND_WORD[profile.risk_band]} · ${profile.risk}`}
               </span>
             </span>

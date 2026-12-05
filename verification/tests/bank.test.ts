@@ -9,12 +9,12 @@ import {
 } from "../src/constants";
 
 const bank = loadBank();
-const migration = readFileSync(
-  new URL("../../supabase/migrations/20261205120000_question_bank.sql", import.meta.url), "utf8");
+const migration = ["20261205120000_question_bank.sql", "20261205140000_relation_child.sql"]
+  .map((f) => readFileSync(new URL(`../../supabase/migrations/${f}`, import.meta.url), "utf8")).join("\n");
 
 describe("question bank content (A3)", () => {
-  test("has all 156 questions with unique ids", () => {
-    expect(bank).toHaveLength(156);
+  test("has all 168 questions with unique ids", () => {
+    expect(bank).toHaveLength(168);
     expect(new Set(bank.map((q) => q.id)).size).toBe(bank.length);
   });
 
@@ -35,7 +35,7 @@ describe("question bank content (A3)", () => {
   });
 
   test("only family relations get family-custom questions", () => {
-    const family = new Set(["mother", "father", "sibling", "grandparent", "cousin", "aunt_uncle"]);
+    const family = new Set(["mother", "father", "sibling", "grandparent", "cousin", "aunt_uncle", "child"]);
     for (const q of bank.filter((q) => /family/i.test(q.text) && q.level === "culture")) expect(family.has(q.relation!)).toBe(true);
   });
 

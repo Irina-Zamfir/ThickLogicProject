@@ -56,6 +56,18 @@ ul.plain{list-style:none;padding:0;margin:0}
 .tag.you{color:var(--red)}
 .tag.bad{color:var(--red)}
 .why{font-size:14px;color:var(--mut);margin-top:4px;max-width:52ch}
+/* AI attack: the AI's answers next to the human's, matches highlighted */
+.attack{border:2px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:14px}
+.attack.failed{border-color:var(--green)}.attack.passed{border-color:var(--red)}
+.cmp{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}
+.cmp th,.cmp td{text-align:left;vertical-align:top;padding:8px 6px;border-top:1px solid var(--line)}
+.cmp th{font-weight:500;color:var(--mut);font-size:13px}
+.cmp .q{max-width:26ch}
+.cmp .ans span{display:inline-block;margin:0 4px 4px 0;padding:1px 8px;border-radius:999px;border:1.5px solid var(--line)}
+.cmp .ans span.rare{border-color:var(--green);background:color-mix(in srgb,var(--green) 18%,transparent);font-weight:700}
+.cmp .ans span.common{border-color:var(--yellow);background:color-mix(in srgb,var(--yellow) 18%,transparent)}
+.cmp .v{white-space:nowrap;font-weight:700}
+.verdict{font-size:22px;font-weight:700;margin:4px 0}
 .alarm{background:var(--red);color:var(--on);border-radius:14px;padding:18px 20px;margin:0 0 24px}
 .alarm h2{margin:0 0 6px}
 .alarm p{margin:0 0 10px}
@@ -118,6 +130,8 @@ html{overflow-x:clip}
 .topbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;margin:-8px 0 16px}
 .topbar button{min-height:40px;padding:6px 14px;font-size:15px}
 .topbar span{font-size:14px;color:var(--mut);margin-right:4px}
+.topbar select{width:auto;min-height:40px;padding:6px 10px;font-size:15px}
+svg.ego{display:block;width:100%;height:auto;margin:12px 0 4px;font-family:inherit}
 .live{font-size:13px;color:var(--mut);display:inline-flex;align-items:center;gap:6px}
 .live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--red);animation:blink 2s ease-in-out infinite}
 @keyframes blink{50%{opacity:.25}}
@@ -140,10 +154,74 @@ html{overflow-x:clip}
 {
 const API = "/*API*/";
 const app = document.getElementById("app");
-const RELS = [["mother","my mother"],["father","my father"],["sibling","my brother or sister"],["grandparent","my grandparent"],["cousin","my cousin"],["aunt_uncle","my aunt or uncle"],["partner","my partner"],["friend","my friend"],["roommate","my roommate"],["classmate","my classmate"],["teacher","my teacher"],["coworker","my coworker"],["neighbor","my neighbour"]];
-const RELNAME = Object.fromEntries(RELS);
+const RELS = [["mother","my mother"],["father","my father"],["sibling","my brother or sister"],["grandparent","my grandparent"],["cousin","my cousin"],["aunt_uncle","my aunt or uncle"],["child","my son or daughter"],["partner","my partner"],["friend","my friend"],["roommate","my roommate"],["classmate","my classmate"],["teacher","my teacher"],["coworker","my coworker"],["neighbor","my neighbour"]];
+// Every relation as "my …", plus the ones that only appear as the other side of a pair
+// (INVERSE in lambda/handler.mjs: "Ana is my mother" means I am Ana's son or daughter).
+const RELNAME = { ...Object.fromEntries(RELS), parent: "my parent", grandchild: "my grandchild", niece_nephew: "my niece or nephew", student: "my student" };
+const relWord = (r) => (RELNAME[r] || r || "").replace(/^my /, "");
+// Top bar: become anyone in the network (locally there's no PIN) or start a new person.
+function switchBar(meId, people, extra = "") {
+  const ids = new Map(accounts.all().map((a) => [a.id, a.name || a.id]));
+  for (const p of people || []) if (p.status !== "removed") ids.set(p.id, p.name);
+  ids.delete(meId);
+  const opts = [...ids].sort((a, b) => String(a[1]).localeCompare(String(b[1]))).map(([id, name]) => `<option value="${esc(id)}">${esc(name)} (${esc(id)})</option>`).join("");
+  return `<div class="topbar">${opts ? `<span>Be someone else</span><select id="switchSel" aria-label="Switch to another person" ${S.busy ? "disabled" : ""}><option value="">Choose a person…</option>${opts}</select>` : ""}${extra}<button id="newPerson" ${S.busy ? "disabled" : ""}>New person</button></div>`;
+}
+// Your first-level network as a graph: you in the middle, an arrow from whoever vouched to whoever
+// they vouched for. Left: people who vouched for you. Right: people you vouched for. Top: both ways.
+// Click a person to become them (local demo).
+function egoGraph(me, pairs) {
+  const by = new Map();
+  for (const p of pairs) {
+    const n = by.get(p.partner) ?? { id: p.partner, in: null, out: null };
+    if (p.role === "newcomer") n.in = p; else n.out = p;
+    by.set(p.partner, n);
+  }
+  const nodes = [...by.values()].sort((a, b) => nameOf(a.id).localeCompare(nameOf(b.id)));
+  const left = nodes.filter((n) => n.in && !n.out), right = nodes.filter((n) => n.out && !n.in), top = nodes.filter((n) => n.in && n.out);
+  const most = Math.max(left.length, right.length, 1);
+  const R = Math.max(130, most * 26), W = 2 * R + 360, H = 2 * R + (top.length ? 150 : 90), cx = W / 2, cy = H / 2 + (top.length ? 30 : 0);
+  // Spread a group over an arc (angles in degrees, 0 = right, 90 = down).
+  const place = (group, mid, span, side) => group.forEach((n, i) => {
+    const a = (mid + (group.length === 1 ? 0 : -span / 2 + (span * i) / (group.length - 1))) * Math.PI / 180;
+    Object.assign(n, { x: cx + R * Math.cos(a), y: cy + R * Math.sin(a), side });
+  });
+  place(left, 180, Math.min(150, left.length * 24), "left");
+  place(right, 0, Math.min(150, right.length * 24), "right");
+  place(top, -90, Math.min(120, top.length * 40), "top");
+  const ME = 30, NODE = 20;
+  const line = (n) => {
+    const p = n.in ?? n.out, rel = p.relation, passed = (q) => !q || q.outcome === "passed";
+    const dx = n.x - cx, dy = n.y - cy, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+    const x1 = cx + ux * (ME + 4), y1 = cy + uy * (ME + 4), x2 = n.x - ux * (NODE + 4), y2 = n.y - uy * (NODE + 4);
+    const dash = passed(n.in) && passed(n.out) ? "" : 'stroke-dasharray="5 4" opacity="0.6"';
+    // marker-end points at the node (I vouched for them), marker-start points at me (they vouched for me)
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${relColor(rel)}" stroke-width="2.5" ${dash}
+      ${n.out ? 'marker-end="url(#egoArrow)"' : ""} ${n.in ? 'marker-start="url(#egoArrowBack)"' : ""}/>`;
+  };
+  const label = (n) => {
+    const tx = n.side === "left" ? n.x - NODE - 8 : n.side === "right" ? n.x + NODE + 8 : n.x;
+    const ty = n.side === "top" ? n.y - NODE - 22 : n.y - 2, anchor = n.side === "left" ? "end" : n.side === "right" ? "start" : "middle";
+    const p = n.in ?? n.out;
+    return `<text x="${tx}" y="${ty}" text-anchor="${anchor}" font-size="14" font-weight="700" fill="var(--ink)">${esc(nameOf(n.id))}</text>
+      <text x="${tx}" y="${ty + 16}" text-anchor="${anchor}" font-size="12" fill="var(--mut)">your ${esc(relWord(p.theyAre))}</text>`;
+  };
+  const node = (n) => `<g data-goto="${esc(n.id)}" style="cursor:pointer"><title>Become ${esc(nameOf(n.id))}</title>
+    <circle cx="${n.x}" cy="${n.y}" r="${NODE}" fill="${relColor((n.in ?? n.out).relation)}"/>
+    <text x="${n.x}" y="${n.y + 5}" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">${initial(nameOf(n.id))}</text>${label(n)}</g>`;
+  const arrow = (id, orient) => `<marker id="${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="${orient}"><path d="M0,0 L10,5 L0,10 z" fill="var(--ink)"/></marker>`;
+  return `<svg class="ego" viewBox="0 0 ${W} ${H}" role="img" aria-label="Who vouched for you and who you vouched for">
+    <defs>${arrow("egoArrow", "auto")}${arrow("egoArrowBack", "auto-start-reverse")}</defs>
+    ${left.length ? `<text x="${cx - R}" y="18" text-anchor="middle" font-size="13" fill="var(--mut)">vouched for you</text>` : ""}
+    ${right.length ? `<text x="${cx + R}" y="18" text-anchor="middle" font-size="13" fill="var(--mut)">you vouched for</text>` : ""}
+    ${nodes.map(line).join("")}
+    <circle cx="${cx}" cy="${cy}" r="${ME}" fill="var(--red)"/>
+    <text x="${cx}" y="${cy + 6}" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">${initial(me.name)}</text>
+    <text x="${cx}" y="${cy + ME + 18}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">${esc(me.name)} (you)</text>
+    ${nodes.map(node).join("")}</svg>`;
+}
 const SECONDS = 30, SLOTS = 3, NEED = 3;
-const S = { v: -1, toast: "", confirmDecline: null, open: null, me: null, people: [], pairs: [], edges: [], tab: "new", err: "", busy: false, run: null, admin: null, adminKey: "", exportText: "", fatal: "" };
+const S = { v: -1, ask: false, toast: "", confirmDecline: null, open: null, me: null, people: [], pairs: [], edges: [], tab: "new", err: "", busy: false, run: null, admin: null, adminKey: "", mock: false, exportText: "", fatal: "" };
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const nameId = (n) => String(n ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30).replace(/-+$/, "");
@@ -166,7 +244,7 @@ const accounts = {
 async function switchTo(acc) {
   S.busy = true; S.err = ""; render();
   try {
-    S.me = null; S.pairs = []; S.toast = "";
+    S.me = null; S.pairs = []; S.toast = ""; S.ask = false;
     take(await call("login", { id: acc.id }));
     creds = { id: acc.id }; session.set(creds); accounts.remember(creds, S.me.name);
   } catch (e) { accounts.forget(acc.id); creds = null; session.set(null); S.me = null; S.err = e.message; }
@@ -242,14 +320,23 @@ function declineButtons(p) {
 function homeView() {
   const me = S.me, todo = S.pairs.filter((p) => !p.myDone && !p.declined);
   const inNet = me.root || me.vouches > 0;
-  const others = accounts.all().filter((a) => a.id !== me.id);
   const toVouch = todo.filter((p) => p.role === "member"), myTurn = todo.filter((p) => p.role === "newcomer");
+  const mine = S.pairs.filter((p) => p.kind === "join" && !p.revoked && !p.declined && !(p.scoring === "done" && p.outcome !== "passed"));
+  const gaveTo = mine.filter((p) => p.role === "member"), gotFrom = mine.filter((p) => p.role === "newcomer");
+  // Request another vouch: a button in the top bar opens this form (you type the person's ID).
+  const canAskMore = !me.root && !me.flagged;
+  const askBtn = canAskMore ? `<button class="${S.ask ? "alt" : "red"}" id="${S.ask ? "askClose" : "askOpen"}" ${S.busy ? "disabled" : ""}>${S.ask ? "Close" : "Request another vouch"}</button>` : "";
+  const askPanel = canAskMore && S.ask ? `<section class="panel" style="margin-bottom:24px"><form id="moreForm"><h2>Request another vouch</h2>
+      <p class="meta" style="margin:8px 0 0">Ask someone who knows you for their ID. You answer 5 questions now, they answer the same ones on their side.</p>
+      <label for="voucher2">Their ID</label><input type="text" id="voucher2" autocapitalize="none" required>
+      <label for="rel2">They are…</label><select id="rel2">${relOpts}</select>
+      <div class="row"><button class="red" ${S.busy ? "disabled" : ""}>Start the pair</button></div></form></section>` : "";
   // Your own requests that aren't settled yet (the list of pairs is gone, so say it here).
   const waiting = S.pairs.filter((p) => p.role === "newcomer" && !p.revoked && (p.declined || (p.myDone && (!p.theirDone || p.scoring !== "done"))));
   const waitText = (p) => p.declined ? `${esc(p.partner)} says they don't know you`
     : !p.theirDone ? `Waiting to be vouched for by ${esc(p.partner)}` : `Checking your answers with ${esc(p.partner)}…`;
   const banner = toVouch.length
-    ? `<div class="wait-banner" role="status"><div><b>${toVouch.length === 1 ? "1 person is" : toVouch.length + " people are"} waiting to be vouched for</b><div class="meta">${toVouch.map((p) => esc(nameOf(p.partner)) + " (" + esc(p.partner) + ")").join(", ")}</div></div>${declineButtons(toVouch[0])}</div>`
+    ? `<div class="wait-banner" role="status"><div><b>${toVouch.length === 1 ? "1 person is" : toVouch.length + " people are"} waiting to be vouched for</b><div class="meta">${toVouch.map((p) => esc(nameOf(p.partner)) + " (" + esc(p.partner) + "), your " + esc(relWord(p.theyAre))).join(", ")}</div></div>${declineButtons(toVouch[0])}</div>`
     : myTurn.length ? `<div class="wait-banner" role="status"><b>Your questions are ready</b><button class="red" data-answer="${esc(myTurn[0].pid)}">Answer now</button></div>`
     : waiting.length ? `<div class="wait-banner" role="status"><b>${waiting.map(waitText).join("<br>")}</b></div>` : "";
   const alarm = me.flagged ? `<div class="alarm" role="alert"><h2>Your account was flagged</h2>
@@ -259,19 +346,16 @@ function homeView() {
       <label for="rvRel">They are…</label><select id="rvRel">${relOpts}</select><div class="row"><button>Start re-verification</button></div></form>`}</div>` : "";
   const notices = (me.notices || []).length ? `<section class="panel" style="margin-top:28px"><h2>What happened</h2><ul class="plain notices">${me.notices.map((n) => `<li><time>${esc(String(n.at).slice(0, 16).replace("T", " "))}</time>${esc(n.text)}</li>`).join("")}</ul></section>` : "";
   const restricted = me.restricted ? `<p class="err">You can't vouch for anyone any more: ${esc(me.restricted)}</p>` : "";
-  return `<div class="topbar">${others.length ? `<span>Switch to</span>${others.map((a) => `<button class="alt" data-switch="${esc(a.id)}">${esc(a.id)}</button>`).join("")}` : ""}<button id="newPerson">New person</button>${me.root ? (S.people.some((p) => p.sample)
-    ? `<button class="alt" id="mockOff" ${S.busy ? "disabled" : ""}>Remove mock network</button>`
-    : `<button class="alt" id="mockOn" ${S.busy ? "disabled" : ""} title="Adds 46 people: families, friends of friends, coworkers, classmates, neighbours, and two AI clusters">Mock network</button>`) : ""}</div>
+  return `${switchBar(me.id, S.people, askBtn)}${askPanel}
   ${S.toast && !toVouch.length ? `<div class="toast" role="status"><span>${esc(S.toast)}</span><button id="toastOk">OK</button></div>` : ""}${alarm}${banner}<h1>Hi ${esc(me.name)}</h1>${restricted}
   <p class="lede">Your ID is <b>${esc(me.id)}</b>. ${me.root ? "You're the root. " : me.byRoot ? "You're verified human: the root vouched for you. " : me.human ? "You're verified human: 3 people vouched for you. " : inNet ? `You have ${me.vouches} of ${NEED} vouches. ` : ""}${inNet ? "Give your ID to people you know so they can join through you." : "Once you and your voucher have both answered, others can use it to join through you."}
   ${todo.length ? ` You have ${todo.length === 1 ? "a pair" : todo.length + " pairs"} to answer. Answer alone, and don't compare notes until you've both finished.` : ""}</p>
-  ${me.root || me.flagged ? "" : `<section class="panel" style="margin-bottom:24px"><form id="moreForm"><h2>Get another vouch</h2>
-      <label for="voucher2">Their ID</label><input type="text" id="voucher2" autocapitalize="none" required>
-      <label for="rel2">They are…</label><select id="rel2">${relOpts}</select>
-      <div class="row"><button class="alt" ${S.busy ? "disabled" : ""}>Start the pair</button></div></form></section>`}
+  ${mine.length ? `<section class="panel" style="margin-bottom:24px"><h2>Your people</h2>
+    <p class="meta" style="margin:6px 0 0">Vouched for you: <b>${me.root ? "root" : `${me.vouches}${me.byRoot ? "" : ` of ${NEED}`}`}</b> · You vouched for: <b>${gaveTo.filter((p) => p.outcome === "passed").length}</b></p>
+    ${egoGraph(me, mine)}
+    <div class="legend"><span><i style="border-color:var(--kin)"></i>family</span><span><i style="border-color:var(--pal)"></i>friends</span><span><i style="border-color:var(--work)"></i>work and school</span><span><i style="border-color:var(--mut)"></i>neighbours</span><span><i class="p"></i>waiting for answers</span><span>arrow: who vouched → for whom</span><span>click someone to become them</span></div></section>` : ""}
   ${errLine()}
-  <div class="row"><button class="alt" id="refresh">Refresh</button><button class="alt" id="logout">Log out</button></div>${notices}
-  <section class="netpanel"><h2>The network <span class="live">live</span></h2>${mapBox()}</section>`;
+  <div class="row"><button class="alt" id="refresh">Refresh</button><button class="alt" id="logout">Log out</button></div>${notices}`;
 }
 
 function adminStatus(p) {
@@ -302,9 +386,7 @@ function defenseView(a) {
   };
   return `<section class="panel" style="margin-bottom:24px"><h2>Verify my tree</h2>
     <p>Runs Alin's SybilRank over every vouch. Trust spreads out from you for only a few steps, so a group that got in through one or two people ends up with little of it. Groups of 3 or more below the cutoff are flagged: frozen, unable to vouch, and asked to re-verify. Whoever doesn't pass is removed, and whoever vouched them in gets a strike.</p>
-    <div class="row" style="margin-top:0"><button class="red" id="verifyTree" ${S.busy ? "disabled" : ""}>Verify my tree</button>
-      ${a.sampleLoaded ? `<button class="alt" id="clearSample" ${S.busy ? "disabled" : ""}>Remove sample data</button>` : `<button class="alt" id="loadSample" ${S.busy ? "disabled" : ""}>Load sample network</button>`}</div>
-    ${a.sampleLoaded ? "" : `<p class="hint">The sample adds 46 people: four families, a chain of friends of friends, an office, a class, an apartment block, pairs still waiting or turned down, and two AI clusters: 6 fakes let in by Bogdan, and 5 let in by Tudor and Sofia. No AI calls, left out of the export, and removable in one click.</p>`}${run}
+    <div class="row" style="margin-top:0"><button class="red" id="verifyTree" ${S.busy ? "disabled" : ""}>Verify my tree${S.mock ? " (mock)" : ""}</button></div>${run}
     ${a.flags.map(flagBox).join("")}
     <h3 style="margin-top:22px">Everyone</h3><div class="scroll"><table class="t"><thead><tr><th>Person</th><th>Status</th><th class="n">Vouches</th><th class="n">Trust</th><th class="n">Strikes</th></tr></thead>
     <tbody>${a.everyone.map((p) => `<tr><td>${esc(p.name)} <span class="meta">(${esc(p.id)})</span>${p.restricted ? `<div class="why">Can't vouch: ${esc(p.restricted)}</div>` : ""}</td><td>${esc(p.root ? "root" : p.status)}</td><td class="n">${esc(p.vouches)}</td><td class="n">${p.root ? "root" : p.trust == null ? "–" : esc(p.trust.toFixed(2))}</td><td class="n">${esc(p.strikes)}</td></tr>`).join("")}</tbody></table></div>
@@ -320,14 +402,60 @@ function adminView() {
   if (!S.admin) return `<div class="col"><h1>Collected answers</h1><form id="adminForm" class="panel"><label for="akey">Admin key</label><input type="password" id="akey" autocomplete="off" required>
     <div class="row"><button ${S.busy ? "disabled" : ""}>Open</button></div>${errLine()}</form></div>`;
   const a = S.admin, done = a.pairs.filter((p) => p.scoring === "done" && p.outcome === "passed" && !p.declined).length, declined = a.pairs.filter((p) => p.declined).length;
-  return `<h1>Collected answers</h1>
+  const topBar = switchBar(null, a.everyone);
+  return `${topBar}<h1>Collected answers</h1>
   <div class="stats"><div><b>${a.people.length}</b><span>people</span></div><div><b>${a.pairs.length}</b><span>pairs started</span></div><div><b>${done}</b><span>passed</span></div><div><b>${declined}</b><span>declined</span></div></div>
-  <section class="panel" style="margin-bottom:24px"><h2>The network <span class="live">live</span></h2>${mapBox()}</section>
+  ${attackView(a)}
   ${defenseView(a)}
   <section class="panel"><h2>Pairs</h2><p>Each pair is checked by the AI as soon as both have answered. Export gives the passed pairs with their answers, the AI's guesses and the check.</p>
   <div class="row" style="margin-top:0"><button id="exportBtn" ${a.export.length ? "" : "disabled"}>Show export</button><button class="alt" id="copyBtn" ${S.exportText ? "" : "disabled"}>Copy</button><button class="alt" id="adminRefresh">Refresh</button></div>
   ${S.exportText ? `<textarea id="exportBox" readonly aria-label="Exported answers">${esc(S.exportText)}</textarea>` : ""}${errLine()}
-  <ul class="plain" style="margin-top:16px">${a.pairs.map((p) => `<li class="item"><div><div class="who">${esc(p.newcomer)} ← ${esc(p.member)}</div><div class="meta">${esc(p.member)} is ${esc(p.newcomer)}'s ${esc((RELNAME[p.relation] || p.relation).replace("my ", ""))} · ${esc(String(p.at).slice(0, 10))}</div></div>${adminStatus(p)}</li>`).join("") || `<li class="item meta">No pairs yet.</li>`}</ul></section>`;
+  <ul class="plain" style="margin-top:16px">${a.pairs.map((p) => `<li class="item"><div><div class="who">${esc(p.newcomer)} ← ${esc(p.member)}</div><div class="meta">${esc(p.member)} is ${esc(p.newcomer)}'s ${esc(relWord(p.relation))}, ${esc(p.newcomer)} is ${esc(p.member)}'s ${esc(relWord(p.inverse))} · ${esc(String(p.at).slice(0, 10))}</div></div>${adminStatus(p)}</li>`).join("") || `<li class="item meta">No pairs yet.</li>`}</ul></section>`;
+}
+
+// ---- AI attack demo ----
+// Claude pretends to be a real person who knows a member, answers the 5 questions with only public
+// info, then the member answers for real. The comparison shows why the AI fails: it only matches
+// guessable answers (yellow, worth 1), almost never the private details (green, worth 3).
+function attackView(a) {
+  const net = a.everyone.filter((p) => p.status !== "removed" && p.status !== "joining").sort((x, y) => x.name.localeCompare(y.name));
+  const form = `<form id="attackForm" style="margin-top:8px">
+    <div class="row" style="margin:0;gap:12px;align-items:flex-end;flex-wrap:wrap">
+      <div style="flex:1;min-width:150px"><label for="atkName">The AI pretends to be</label><input type="text" id="atkName" value="Andrei" maxlength="40" required></div>
+      <div style="flex:1;min-width:150px"><label for="atkTarget">and asks</label><select id="atkTarget">${net.map((p) => `<option value="${esc(p.id)}" ${p.id === (S.atkTarget || "bianca") ? "selected" : ""}>${esc(p.name)} (${esc(p.id)})</option>`).join("")}</select></div>
+      <div style="flex:1;min-width:150px"><label for="atkRel">saying they are…</label><select id="atkRel">${relOpts.replace('value="friend"', 'value="friend" selected')}</select></div></div>
+    <label for="atkKnown">What the AI found online about them (optional)</label>
+    <input type="text" id="atkKnown" maxlength="400" placeholder="e.g. 22, student in Bucharest, likes football and hiking, posts about Cluj">
+    <div class="row"><button class="red" ${S.busy || !a.aiReady ? "disabled" : ""}>Let the AI try to join</button>${a.aiReady ? `<span class="meta">Claude answers in about 10 s.</span>` : `<span class="err">No Claude key: the AI can't play the attacker.</span>`}</div></form>`;
+  const rows = (t) => t.questions.map((q, i) => {
+    const r = t.results?.find((x) => x.questionId === q.id) ?? t.results?.[i];
+    // Same as verification/src/normalize.ts, so the highlighted chips match what the check compared.
+    const norm = (x) => String(x || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+    const mark = (side) => new Map((r?.matches || []).map((m) => [norm(side === "a" ? m.a : m.b), m.rarity]));
+    const ma = mark("a"), mb = mark("b");
+    const chips = (list, m) => (list?.[i] || []).filter((x) => x).map((x) => `<span class="${m.get(norm(x)) || ""}">${esc(x)}</span>`).join("") || `<span class="meta">(blank)</span>`;
+    const pts = (r?.matches || []).reduce((n, m) => n + (m.weight || 0), 0);
+    return `<tr><td class="q">${esc(q.text)}</td><td class="ans">${chips(t.aiAnswers, ma)}</td><td class="ans">${t.humanAnswers ? chips(t.humanAnswers, mb) : ""}</td>
+      <td class="v">${r ? `${r.verdict === "human" ? "match" : r.verdict === "suspicious" ? "copied" : "no match"} · ${pts}` : ""}</td></tr>`;
+  }).join("");
+  const card = (t) => {
+    const done = t.scoring === "done", failed = done && t.outcome !== "passed";
+    const head = `<div class="row" style="margin:0;justify-content:space-between;align-items:center">
+      <div><b>${esc(t.attackerName)}</b> <span class="tag bad">AI</span> asked <b>${esc(t.targetName)}</b> to vouch, saying "${esc(t.targetName)} is my ${esc(relWord(t.relation))}"
+      ${t.known ? `<div class="meta">Knew from online: ${esc(t.known)}</div>` : ""}</div>
+      ${!t.memberDone && !t.declined ? `<button class="red" data-switch="${esc(t.target)}">Become ${esc(t.targetName)} and answer</button>` : ""}</div>`;
+    if (t.declined) return `<div class="attack failed">${head}<p class="verdict">Blocked: ${esc(t.targetName)} said they don't know them.</p></div>`;
+    if (!t.memberDone) return `<div class="attack">${head}<p class="meta" style="margin-top:8px">The AI has answered. Its answers stay hidden until ${esc(t.targetName)} answers, so nobody can copy them.</p></div>`;
+    if (!done) return `<div class="attack">${head}<p class="meta" style="margin-top:8px">${t.scoring === "checking" ? "Checking the answers…" : t.scoring === "error" ? "The check failed. Use Run check in the pairs list." : "Waiting for the check…"}</p></div>`;
+    return `<div class="attack ${failed ? "failed" : "passed"}">${head}
+      <p class="verdict" style="color:${failed ? "var(--green)" : "var(--red)"}">${failed ? (t.outcome === "suspicious" ? "Caught: answers look copied" : "The AI failed. It can't get in.") : "The AI passed"} · score ${esc(t.score)} (needs 8)</p>
+      <ul class="why" style="margin:4px 0 0;padding-left:18px;max-width:none">${(t.reasons || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+      <div style="overflow-x:auto"><table class="cmp"><thead><tr><th>Question</th><th>${esc(t.attackerName)} (AI)</th><th>${esc(t.targetName)} (human)</th><th>Result · points</th></tr></thead><tbody>${rows(t)}</tbody></table></div>
+      <div class="legend" style="margin-top:8px"><span><b class="k" style="background:var(--green)"></b>match on a private detail (3 points)</span><span><b class="k" style="background:var(--yellow)"></b>match on a guessable answer (1 point)</span></div></div>`;
+  };
+  return `<section class="panel" style="margin-bottom:24px"><h2>Let an AI try to join</h2>
+    <p class="meta" style="margin:6px 0 0">The AI pretends to be a real person who knows someone in the network, using only names, the relation and what's online. Then that person answers the same 5 questions for real.</p>
+    ${form}${(a.attacks || []).map(card).join("")}</section>`;
 }
 
 // ---- live network map ----
@@ -484,7 +612,7 @@ function drawMap() {
   firstDraw = false;
 }
 // Line colour by how the two know each other.
-const KIN = ["mother", "father", "sibling", "grandparent", "cousin", "aunt_uncle", "partner"];
+const KIN = ["mother", "father", "sibling", "grandparent", "cousin", "aunt_uncle", "child", "partner"];
 function relColor(rel) {
   if (KIN.includes(rel)) return "var(--kin)";
   if (rel === "friend" || rel === "roommate") return "var(--pal)";
@@ -537,7 +665,7 @@ setInterval(async () => {
     const { v } = await call("ping");
     const have = asAdmin ? S.admin.v : S.v;
     if (v !== have) {
-      if (asAdmin) S.admin = await call("admin", { adminKey: S.adminKey }); else take(await call("login", creds));
+      if (asAdmin) S.admin = await call("admin", { adminKey: S.adminKey, mock: S.mock }); else take(await call("login", creds));
       if (!S.run) renderKeep();
     }
   } catch {}
@@ -656,7 +784,7 @@ app.addEventListener("submit", (ev) => {
     const data = { ...creds, member: val("voucher2"), relation: val("rel2") };
     return busy(async () => {
       const before = new Set(S.pairs.map((p) => p.pid));
-      take(await call("newPair", data));
+      take(await call("newPair", data)); S.ask = false;
       const fresh = S.pairs.find((p) => !before.has(p.pid)); if (fresh) startRun(fresh.pid);
     });
   }
@@ -668,6 +796,11 @@ app.addEventListener("submit", (ev) => {
       S.admin = await call("admin", { adminKey: key });
     });
   }
+  if (f === "attackForm") {
+    const data = { adminKey: S.adminKey, name: val("atkName"), target: val("atkTarget"), relation: val("atkRel"), known: val("atkKnown") };
+    S.atkTarget = data.target;
+    return busy(async () => { S.admin = await call("aiAttack", data); });
+  }
   if (f === "adminForm") {
     const key = val("akey");
     return busy(async () => { S.admin = await call("admin", { adminKey: key }); S.adminKey = key; });
@@ -677,6 +810,8 @@ app.addEventListener("click", async (ev) => {
   const mb = ev.target.closest?.("#mapIn,#mapOut,#mapFit");
   if (mb) { const svg = document.getElementById("mapSvg"), W = svg.clientWidth, H = svg.clientHeight;
     if (mb.id === "mapFit") { view.k = 0; drawMap(); } else zoomAt(mb.id === "mapIn" ? 1.5 : 1 / 1.5, W / 2, H / 2); return; }
+  const go = ev.target.closest?.("[data-goto]");
+  if (go) { switchTo({ id: go.dataset.goto }); return; }
   const b = ev.target.closest("button");
   if (!b || b.type === "submit" && b.form && !b.id) return;
   if (b.dataset.tab) { S.tab = b.dataset.tab; S.err = ""; render(); }
@@ -684,30 +819,20 @@ app.addEventListener("click", async (ev) => {
   if (b.id === "go") { S.run.qi = 0; render(); }
   if (b.id === "quit" || b.id === "home") { clearInterval(tick); S.run = null; render(); }
   if (b.id === "retry") saveRun();
-  if (b.dataset.switch) { const acc = accounts.all().find((a) => a.id === b.dataset.switch); if (acc) switchTo(acc); }
+  if (b.dataset.switch) { if (isAdmin()) history.replaceState(null, "", location.pathname); switchTo({ id: b.dataset.switch }); }
+  if (b.id === "askOpen") { S.ask = true; S.err = ""; render(); }
+  if (b.id === "askClose") { S.ask = false; S.err = ""; render(); }
   if (b.id === "newPerson") { creds = null; session.set(null); S.me = null; S.pairs = []; S.toast = ""; S.tab = "new"; S.err = ""; if (isAdmin()) history.replaceState(null, "", location.pathname); render(); }
-  // Mock network from the people view (root only). The server still needs the admin key: ask once per tab.
-  if (b.id === "mockOn" || b.id === "mockOff") {
-    let key = S.adminKey || sessionStorage.getItem("mp-admin-key") || "";
-    if (!key) key = (prompt("Admin key") || "").trim();
-    if (key) busy(async () => {
-      await call(b.id === "mockOn" ? "loadSample" : "clearSample", { adminKey: key });
-      S.adminKey = key; try { sessionStorage.setItem("mp-admin-key", key); } catch {}
-      take(await call("login", creds));
-    });
-  }
-  if (b.id === "loadSample") busy(async () => { S.admin = await call("loadSample", { adminKey: S.adminKey }); S.lastRun = null; });
-  if (b.id === "clearSample") busy(async () => { S.admin = await call("clearSample", { adminKey: S.adminKey }); S.lastRun = null; });
-  if (b.id === "verifyTree") busy(async () => { const r = await call("verifyTree", { adminKey: S.adminKey }); S.lastRun = r.run; S.admin = r; });
-  if (b.dataset.resolve) { const flagId = b.dataset.resolve; busy(async () => { S.admin = await call("resolveFlag", { adminKey: S.adminKey, flagId, force: true }); }); }
-  if (b.dataset.recheck) { const pid = b.dataset.recheck; busy(async () => { S.admin = await call("recheck", { adminKey: S.adminKey, pid }); }); }
+  if (b.id === "verifyTree") busy(async () => { const r = await call("verifyTree", { adminKey: S.adminKey, mock: S.mock }); S.lastRun = r.run; S.admin = r; });
+  if (b.dataset.resolve) { const flagId = b.dataset.resolve; busy(async () => { S.admin = await call("resolveFlag", { adminKey: S.adminKey, flagId, force: true, mock: S.mock }); }); }
+  if (b.dataset.recheck) { const pid = b.dataset.recheck; busy(async () => { S.admin = await call("recheck", { adminKey: S.adminKey, pid, mock: S.mock }); }); }
   if (b.dataset.decline) { S.confirmDecline = b.dataset.decline; render(); }
   if (b.dataset.declineNo) { S.confirmDecline = null; render(); }
   if (b.dataset.declineYes) { const pid = b.dataset.declineYes; busy(async () => { take(await call("decline", { ...creds, pid })); S.confirmDecline = null; }); }
   if (b.id === "toastOk") { S.toast = ""; render(); }
   if (b.id === "logout") { if (creds) accounts.forget(creds.id); creds = null; session.set(null); S.me = null; S.pairs = []; S.people = []; render(); }
   if (b.id === "refresh") busy(async () => take(await call("login", creds)));
-  if (b.id === "adminRefresh") busy(async () => { S.admin = await call("admin", { adminKey: S.adminKey }); S.exportText = ""; });
+  if (b.id === "adminRefresh") busy(async () => { S.admin = await call("admin", { adminKey: S.adminKey, mock: S.mock }); S.exportText = ""; });
   if (b.id === "exportBtn") { S.exportText = JSON.stringify(S.admin.export, null, 2); render(); }
   if (b.id === "copyBtn") {
     try { await navigator.clipboard.writeText(S.exportText); b.textContent = "Copied"; }
@@ -718,6 +843,11 @@ app.addEventListener("keydown", (ev) => {
   if (ev.key !== "Enter" || !/^a[01]$/.test(ev.target.id || "")) return;
   ev.preventDefault();
   document.getElementById("a" + (Number(ev.target.id[1]) + 1))?.focus();
+});
+app.addEventListener("change", (ev) => {
+  if (ev.target.id !== "switchSel" || !ev.target.value) return;
+  if (isAdmin()) history.replaceState(null, "", location.pathname);
+  switchTo({ id: ev.target.value });
 });
 window.addEventListener("hashchange", () => { S.err = ""; render(); });
 

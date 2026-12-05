@@ -11,7 +11,7 @@ export type Prompt = { system: string; prompt: string };
 
 const RELATION_LABELS: Record<RelationType, string> = {
   mother: "mother", father: "father", sibling: "sibling", grandparent: "grandparent",
-  cousin: "cousin", aunt_uncle: "aunt or uncle", partner: "partner", friend: "friend",
+  cousin: "cousin", aunt_uncle: "aunt or uncle", child: "son or daughter", partner: "partner", friend: "friend",
   roommate: "roommate (now or in the past)", classmate: "classmate (now or in the past)",
   teacher: "teacher (now or in the past)", coworker: "coworker", neighbor: "neighbor",
 };

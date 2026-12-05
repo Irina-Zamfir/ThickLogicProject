@@ -176,30 +176,52 @@ test("a failed re-verification can be retried; after the deadline the admin page
   assert.equal(r.strikes, 1); assert.equal(r.canVouch, true);
 });
 
-test("sample network: SybilRank catches the fake ring; removing the sample leaves real data as it was", async () => {
+test("mock network: only in the admin's mock view, SybilRank catches both AI clusters, removing it leaves real data as it was", async () => {
   const { api, vouch, store } = setup();
   await api({ action: "setupRoot", adminKey: "k", name: "Raisa" });
   await vouch("irina", "raisa");                                   // real data
-  const before = JSON.stringify([...store.m.entries()].filter(([k]) => !k.startsWith("config#version")), (k, v) => (v === null && k !== "" ? undefined : v));
-  const loaded = await api({ action: "loadSample", adminKey: "k" });
-  assert.equal(loaded.sampleLoaded, true);
-  assert.equal(loaded.everyone.length, 48, "raisa, irina and 46 sample people");
-  await rejects(api({ action: "loadSample", adminKey: "k" }), "sample_loaded");
-  assert.equal(loaded.export.length, 1, "sample pairs are never exported");
+  const real = await api({ action: "verifyTree", adminKey: "k" }); // the root gets a real trust score
+  const snap = () => JSON.stringify([...store.m.entries()].filter(([k]) => !k.startsWith("config#version")), (k, v) => (v === null && k !== "" ? undefined : v));
+  const before = snap();
 
-  const r = await api({ action: "verifyTree", adminKey: "k" });
-  // exactly the two AI clusters, nobody real
+  const loaded = await api({ action: "loadSample", adminKey: "k" });
+  assert.equal(loaded.mock, true);
+  assert.equal(loaded.sampleLoaded, true);
+  assert.equal(loaded.everyone.length, 47, "the root and 46 mock people, no real people");
+  assert.ok(!loaded.everyone.some((p) => p.id === "irina"));
+  assert.ok(loaded.everyone.filter((p) => !p.root).every((p) => p.id.startsWith("mock-")));
+  await rejects(api({ action: "loadSample", adminKey: "k" }), "sample_loaded");
+  assert.equal(loaded.export.length, 0, "mock pairs are never exported");
+
+  // The real network doesn't see the mock: not the admin's real view, not anyone's page, no logins.
+  const realView = await api({ action: "admin", adminKey: "k" });
+  assert.equal(realView.mock, false);
+  assert.deepEqual(realView.everyone.map((p) => p.id).sort(), ["irina", "raisa"]);
+  assert.equal(realView.sampleLoaded, true);
+  const page = await api({ action: "login", id: "raisa" });
+  assert.deepEqual(page.people.map((p) => p.id).sort(), ["irina", "raisa"]);
+  await rejects(api({ action: "login", id: "mock-ana" }), "bad_login");
+  await assert.rejects(api({ action: "join", name: "Zoe", member: "mock-ana", relation: "friend", consent: true }), (e) => e.code !== undefined && e.code !== "bad_action");
+  assert.ok(!store.m.has("person#zoe"), "nobody can join through a mock person");
+
+  const r = await api({ action: "verifyTree", adminKey: "k", mock: true });
+  // exactly the two AI clusters, nobody else
   const found = Object.fromEntries(r.run.clusters.map((c) => [c.memberIds.join(","), c.bridgeIds.join(",")]));
-  assert.deepEqual(found, { "costel,iulia,marcel,matei,sorin,vlad": "bogdan", "denis,florin,gabi,lucian,robert": "sofia,tudor" });
-  const ring = r.flags.find((f) => f.memberIds.includes("vlad"));
-  const res = await api({ action: "resolveFlag", adminKey: "k", flagId: ring.id, force: true });
-  assert.deepEqual(res.resolved.removed.sort(), ["costel", "iulia", "marcel", "matei", "sorin", "vlad"]);
-  assert.ok(res.resolved.report.restricted.includes("bogdan"));
+  assert.deepEqual(found, { "mock-costel,mock-iulia,mock-marcel,mock-matei,mock-sorin,mock-vlad": "mock-bogdan",
+    "mock-denis,mock-florin,mock-gabi,mock-lucian,mock-robert": "mock-sofia,mock-tudor" });
+  const ring = r.flags.find((f) => f.memberIds.includes("mock-vlad"));
+  // a mock flag can't be resolved from the real view
+  const wrong = await api({ action: "resolveFlag", adminKey: "k", flagId: ring.id, force: true });
+  assert.equal(wrong.resolved.skipped, "no such flag here");
+  const res = await api({ action: "resolveFlag", adminKey: "k", flagId: ring.id, force: true, mock: true });
+  assert.deepEqual(res.resolved.removed.sort(), ["mock-costel", "mock-iulia", "mock-marcel", "mock-matei", "mock-sorin", "mock-vlad"]);
+  assert.ok(res.resolved.report.restricted.includes("mock-bogdan"));
+  assert.equal((await api({ action: "admin", adminKey: "k" })).flags.length, 0, "mock flags don't show in the real view");
+  assert.equal(real.everyone.find((p) => p.id === "raisa").trust, (await api({ action: "admin", adminKey: "k" })).everyone.find((p) => p.id === "raisa").trust,
+    "the root's real trust isn't touched by the mock");
 
   const cleared = await api({ action: "clearSample", adminKey: "k" });
   assert.equal(cleared.sampleLoaded, false);
   assert.deepEqual(cleared.everyone.map((p) => p.id).sort(), ["irina", "raisa"]);
-  assert.equal(cleared.flags.length, 0);
-  const after = JSON.stringify([...store.m.entries()].filter(([k]) => !k.startsWith("config#version")), (k, v) => (v === null && k !== "" ? undefined : v));
-  assert.equal(after, before, "real data is exactly as before");
+  assert.equal(snap(), before, "real data is exactly as before");
 });

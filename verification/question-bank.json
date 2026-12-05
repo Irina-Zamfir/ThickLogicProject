@@ -411,6 +411,64 @@
         }
       ]
     },
+    "child": {
+      "culture": [
+        {
+          "text": "Name 3 things your family says or does before a meal.",
+          "answerType": "phrase"
+        },
+        {
+          "text": "Name 3 dishes that are always on the table at Christmas or Easter in your family.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 home remedies your family swears by.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 superstitions your family takes seriously.",
+          "answerType": "phrase"
+        }
+      ],
+      "history": [
+        {
+          "text": "Name 3 things [NEWCOMER] always said when [MEMBER] was little.",
+          "answerType": "phrase"
+        },
+        {
+          "text": "Name 3 dishes [NEWCOMER] made that [MEMBER] loved or refused to eat.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 times [MEMBER] got in trouble as a kid.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 places the family went on trips or holidays.",
+          "answerType": "place"
+        }
+      ],
+      "recent": [
+        {
+          "text": "Name 3 things you two talked about on the phone recently.",
+          "answerType": "topic"
+        },
+        {
+          "text": "Name 3 things [NEWCOMER] keeps reminding [MEMBER] about lately.",
+          "answerType": "topic"
+        }
+      ],
+      "perspective": [
+        {
+          "text": "Describe [NEWCOMER] as a parent in 3 words.",
+          "answerType": "trait"
+        },
+        {
+          "text": "Name 3 phrases [NEWCOMER] always says.",
+          "answerType": "phrase"
+        }
+      ]
+    },
     "partner": {
       "culture": [
         {

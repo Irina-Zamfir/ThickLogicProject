@@ -212,3 +212,40 @@ test("unknown action and self-vouch", async () => {
   await rejects(api({ action: "join", name: "Raisa", pin: "1234", member: "raisa", relation: "friend", consent: true }), "name_taken");
   await rejects(api({ action: "join", name: "Cat", pin: "1234", member: "cat", relation: "friend", consent: true }), "self");
 });
+
+test("each side sees its own relation: 'Raisa is my mother' -> Raisa sees 'my son or daughter'", async () => {
+  const { api } = fresh({ requirePin: false });
+  await api({ action: "setupRoot", adminKey: "secret-admin", name: "Raisa", pin: "1234" });
+  const ana = await api({ action: "join", name: "Ana", member: "raisa", relation: "mother", consent: true });
+  assert.equal(ana.pairs[0].theyAre, "mother");
+  const raisa = await api({ action: "login", id: "raisa", pin: "1234" });
+  assert.equal(raisa.pairs[0].relation, "mother");
+  assert.equal(raisa.pairs[0].theyAre, "child");
+  const admin = await api({ action: "admin", adminKey: "secret-admin" });
+  assert.equal(admin.pairs[0].inverse, "child");
+  assert.deepEqual([admin.edges[0].relation, admin.edges[0].inverse], ["mother", "child"]);
+  // Questions are still chosen from the newcomer's side (Raisa is Ana's mother).
+  assert.ok(ana.pairs[0].questions.some((q) => q.id.startsWith("ro-mother-")));
+});
+
+test("AI attack: the impostor answers first, the member answers, the normal check decides", async () => {
+  const seen = [];
+  const impostor = async (input) => { seen.push(input); return { answers: input.questions.map(() => ["sarmale", "football", "funny"]), seconds: 4 }; };
+  const { api } = fresh({ requirePin: false, impostor, scorer: fakeScorer("failed") });
+  await api({ action: "setupRoot", adminKey: "secret-admin", name: "Raisa", pin: "1234" });
+  await rejects(api({ action: "aiAttack", adminKey: "nope", name: "Andrei", target: "raisa", relation: "friend" }), "not_admin");
+  const r = await api({ action: "aiAttack", adminKey: "secret-admin", name: "Andrei", target: "raisa", relation: "friend", known: "likes football" });
+  assert.equal(r.attacker, "andrei"); assert.equal(seen[0].names.member, "Raisa"); assert.equal(seen[0].known, "likes football");
+  assert.equal(r.attacks.length, 1); assert.equal(r.attacks[0].memberDone, false);
+  // The member sees an ordinary request and answers it; then the check runs.
+  const raisa = await api({ action: "login", id: "raisa", pin: "1234" });
+  const p = raisa.pairs.find((x) => x.partner === "andrei");
+  assert.equal(p.role, "member"); assert.equal(p.questions.length, 5);
+  await api({ action: "answer", id: "raisa", pin: "1234", pid: p.pid, answers: ans("r"), seconds: secs });
+  const adm = await api({ action: "admin", adminKey: "secret-admin" });
+  const t = adm.attacks[0];
+  assert.equal(t.outcome, "failed"); assert.deepEqual(t.aiAnswers[0], ["sarmale", "football", "funny"]); assert.ok(t.humanAnswers);
+  assert.equal(adm.everyone.find((x) => x.id === "andrei").status, "joining", "the AI never gets in");
+  // A second attack with the same name gets its own ID.
+  assert.equal((await api({ action: "aiAttack", adminKey: "secret-admin", name: "Andrei", target: "raisa", relation: "friend" })).attacker, "andrei-2");
+});

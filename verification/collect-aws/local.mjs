@@ -1,22 +1,50 @@
-// Run Memory Pairs on your own computer, no AWS: same page, same server logic, data in a local file.
+// Run Memory Pairs on your own computer: the page, the server logic, data in a local file.
 //   node collect-aws/local.mjs          then open http://localhost:8787
-// Data: collect-aws/.local-data.json (gitignored). Delete it to start over.
+// Data: collect-aws/.local-data.json (gitignored). Delete it to start over from the demo network.
+// Demo network: collect-aws/demo-data.json (in git). A fresh copy of the repo starts with it, so
+// everyone sees the same people and vouches. To update it from your current data:
+//   node collect-aws/local.mjs --save-demo
 // Only reachable from this computer (listens on 127.0.0.1).
 import { createServer } from "node:http";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { ApiError, createApi } from "./lambda/handler.mjs";
 
 const PORT = Number(process.env.PORT || 8787);
 const here = (f) => new URL(f, import.meta.url);
 const DATA = here("./.local-data.json");
+const DEMO = here("./demo-data.json");
 const KEY_FILE = here("./.local-admin-key");
 
 const bank = JSON.parse(readFileSync(here("../question-bank.json"), "utf8"));
 const page = () => readFileSync(here("./template.html"), "utf8").replace("/*API*/", "/api");
 
+// --save-demo: copy the current network into demo-data.json (without old hidden mock items), then stop.
+if (process.argv.includes("--save-demo")) {
+  const all = JSON.parse(readFileSync(DATA, "utf8"));
+  const kept = Object.fromEntries(Object.entries(all).filter(([, v]) => !v.sample));
+  writeFileSync(DEMO, JSON.stringify(kept, null, 2) + "\n");
+  console.log(`Saved ${Object.keys(kept).length} items to collect-aws/demo-data.json. Commit it to share the network.`);
+  process.exit(0);
+}
+// First run on this computer: start from the demo network.
+if (!existsSync(DATA) && existsSync(DEMO)) copyFileSync(DEMO, DATA);
+// The database is one JSON file. It's saved after every change, so the network survives restarts.
+// Saving writes a temp file and renames it over the old one, so a crash mid-save can't corrupt it.
 const items = new Map(existsSync(DATA) ? Object.entries(JSON.parse(readFileSync(DATA, "utf8"))) : []);
-const save = () => writeFileSync(DATA, JSON.stringify(Object.fromEntries(items), null, 2));
+const save = () => {
+  const tmp = new URL("./.local-data.json.tmp", import.meta.url);
+  writeFileSync(tmp, JSON.stringify(Object.fromEntries(items), null, 2));
+  renameSync(tmp, DATA);
+};
+// A copy of the data each time the site starts, in collect-aws/.local-backups (the last 20 are kept).
+const BACKUPS = here("./.local-backups/");
+if (existsSync(DATA)) {
+  mkdirSync(BACKUPS, { recursive: true });
+  copyFileSync(DATA, new URL(`data-${new Date().toISOString().replace(/[:.]/g, "-")}.json`, BACKUPS));
+  const old = readdirSync(BACKUPS).filter((f) => f.startsWith("data-")).sort().slice(0, -20);
+  for (const f of old) rmSync(new URL(f, BACKUPS));
+}
 const store = {
   async get(pk) { return items.has(pk) ? structuredClone(items.get(pk)) : null; },
   async put(item, { unique } = {}) {
@@ -33,12 +61,13 @@ if (!existsSync(KEY_FILE)) writeFileSync(KEY_FILE, randomBytes(12).toString("bas
 const adminKey = readFileSync(KEY_FILE, "utf8").trim();
 // The Claude key comes from the project's .env (like npm run test:live). Its value is never printed.
 try { process.loadEnvFile(new URL("../../.env", import.meta.url)); } catch {}
-let scorer = null, scoringNote = "off (no Claude key found in .env)";
+let scorer = null, impostor = null, scoringNote = "off (no Claude key found in .env)";
 try {
-  const { createClaudeLLM, readClaudeKey, scorePair } = await import("./lambda/verification.mjs");
-  if (readClaudeKey()) { const llm = createClaudeLLM(); scorer = (input) => scorePair(input, llm); scoringNote = `on (${llm.model}, 2 calls per pair once both answered)`; }
+  const { createClaudeLLM, readClaudeKey, scorePair, impostorAnswers } = await import("./lambda/verification.mjs");
+  if (readClaudeKey()) { const llm = createClaudeLLM(); scorer = (input) => scorePair(input, llm);
+    if (impostorAnswers) impostor = (input) => impostorAnswers(input, llm); scoringNote = `on (${llm.model}, 2 calls per pair once both answered)`; }
 } catch { scoringNote = "off (run: python collect-aws/build.py, to bundle the scorer)"; }
-const api = createApi({ store, bank, adminKey, scorer }); // no PIN locally
+const api = createApi({ store, bank, adminKey, scorer, impostor }); // no PIN locally
 
 createServer(async (req, res) => {
   const send = (status, type, body) => { res.writeHead(status, { "content-type": type }); res.end(body); };
@@ -62,7 +91,8 @@ createServer(async (req, res) => {
   people:  http://localhost:${PORT}
   you:     http://localhost:${PORT}/#admin
   admin key: ${adminKey}   (also in collect-aws/.local-admin-key)
-  data:      collect-aws/.local-data.json  (delete it to start over)
+  data:      collect-aws/.local-data.json  (saved on every change; delete it to start over)
+  backups:   collect-aws/.local-backups/   (one per start, last 20 kept)
   scoring:   ${scoringNote}
 Press Ctrl+C to stop.`);
 });

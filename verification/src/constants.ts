@@ -2,7 +2,7 @@
 // RELATION_TYPES and the challenge sizes must match backend-contract.md.
 
 export const RELATION_TYPES = [
-  "mother", "father", "sibling", "grandparent", "cousin", "aunt_uncle",
+  "mother", "father", "sibling", "grandparent", "cousin", "aunt_uncle", "child",
   "partner", "friend", "roommate", "classmate", "teacher", "coworker", "neighbor",
 ] as const;
 export type RelationType = (typeof RELATION_TYPES)[number];

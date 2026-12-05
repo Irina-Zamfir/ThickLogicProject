@@ -1,0 +1,67 @@
+{
+  "at": "2026-12-05T15:38:29.508Z",
+  "step": "C3",
+  "model": "claude-opus-5-5",
+  "seconds": 8.102,
+  "source": "llm",
+  "fallbacks": [],
+  "questions": [
+    {
+      "id": "gen-1",
+      "text": "Name 3 things your family always does when someone celebrates their name day.",
+      "level": "culture",
+      "answerType": "event"
+    },
+    {
+      "id": "gen-2",
+      "text": "Name 3 nicknames Maria has called Ana over the years.",
+      "level": "history",
+      "answerType": "phrase"
+    },
+    {
+      "id": "gen-3",
+      "text": "Name 3 chores or tasks Ana used to help Maria with as a child.",
+      "level": "history",
+      "answerType": "event"
+    },
+    {
+      "id": "gen-4",
+      "text": "Name 3 things Maria cooked or packed for Ana to take home in the last few weeks.",
+      "level": "recent",
+      "answerType": "thing"
+    },
+    {
+      "id": "gen-5",
+      "text": "Describe Ana in 3 words, the way Maria would describe them to the neighbors.",
+      "level": "perspective",
+      "answerType": "trait"
+    }
+  ],
+  "aiGuesses": [
+    [
+      "call to say La mulți ani",
+      "bake a cake",
+      "family dinner"
+    ],
+    [
+      "puiul bunicii",
+      "mititelul",
+      "comoara mea"
+    ],
+    [
+      "picking fruit",
+      "feeding the chickens",
+      "watering the garden"
+    ],
+    [
+      "sarmale",
+      "zacuscă",
+      "homemade cozonac"
+    ],
+    [
+      "smart",
+      "hardworking",
+      "kind"
+    ]
+  ]
+}

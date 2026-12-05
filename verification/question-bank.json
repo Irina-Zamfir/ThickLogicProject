@@ -6,12 +6,12 @@
     },
     "rules": [
       "Both people answer the same question, so it must make sense from both sides.",
-      "Every question asks for 3 short items (1-4 words each), answerable in 20 seconds.",
+      "Every question asks for 3 short items (1-4 words each), answerable in 30 seconds.",
       "Prefer small, private, unposted details: smells, nicknames, objects, mistakes, inside jokes.",
       "No yes/no questions, nothing found on social media (birthdays, schools, cities), nothing hurtful."
     ],
     "levels": {
-      "culture": "shared by the whole community; an AI can guess these, so matches count little",
+      "culture": "customs of the world these two share (their family, friend group, flat, school, workplace, street); an AI can guess these, so matches count little. Each relation has its own: a friend can't answer about the other's family.",
       "history": "shared past of these two people, including basics like how they met",
       "recent": "fresh and unposted, so no AI training data contains it",
       "perspective": "how the member sees the newcomer; should differ by relation"
@@ -20,40 +20,6 @@
   },
   "romanian": {
     "_any": {
-      "culture": [
-        {
-          "text": "Name 3 things your family says or does before a meal.",
-          "answerType": "phrase"
-        },
-        {
-          "text": "Name 3 dishes that are always on the table at Christmas or Easter in your family.",
-          "answerType": "thing"
-        },
-        {
-          "text": "Name 3 things the older people in your family always warn you about.",
-          "answerType": "phrase"
-        },
-        {
-          "text": "Name 3 home remedies your family swears by.",
-          "answerType": "thing"
-        },
-        {
-          "text": "Name 3 superstitions your family takes seriously.",
-          "answerType": "phrase"
-        },
-        {
-          "text": "Name 3 things that always happen at a family wedding or baptism.",
-          "answerType": "event"
-        },
-        {
-          "text": "Name 3 things your family does on Easter besides eating.",
-          "answerType": "event"
-        },
-        {
-          "text": "Name 3 things that are always in the pantry or cellar at home.",
-          "answerType": "thing"
-        }
-      ],
       "history": [
         {
           "text": "Name 3 places you two have been together more than once.",
@@ -106,6 +72,24 @@
       ]
     },
     "mother": {
+      "culture": [
+        {
+          "text": "Name 3 things your family says or does before a meal.",
+          "answerType": "phrase"
+        },
+        {
+          "text": "Name 3 things the older people in your family always warn you about.",
+          "answerType": "phrase"
+        },
+        {
+          "text": "Name 3 things that are always in the pantry or cellar at home.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 home remedies your family swears by.",
+          "answerType": "thing"
+        }
+      ],
       "history": [
         {
           "text": "Name 3 things [MEMBER] always said when [NEWCOMER] was little.",
@@ -146,6 +130,24 @@
       ]
     },
     "father": {
+      "culture": [
+        {
+          "text": "Name 3 things your family says or does before a meal.",
+          "answerType": "phrase"
+        },
+        {
+          "text": "Name 3 things your family does on Easter besides eating.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 things that are always in the pantry or cellar at home.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 dishes that are always on the table at Christmas or Easter in your family.",
+          "answerType": "thing"
+        }
+      ],
       "history": [
         {
           "text": "Name 3 things [MEMBER] taught [NEWCOMER] to do.",
@@ -186,6 +188,24 @@
       ]
     },
     "sibling": {
+      "culture": [
+        {
+          "text": "Name 3 things the older people in your family always warn you about.",
+          "answerType": "phrase"
+        },
+        {
+          "text": "Name 3 superstitions your family takes seriously.",
+          "answerType": "phrase"
+        },
+        {
+          "text": "Name 3 dishes that are always on the table at Christmas or Easter in your family.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 things your family says or does before a meal.",
+          "answerType": "phrase"
+        }
+      ],
       "history": [
         {
           "text": "Name 3 things you two fought about as kids.",
@@ -226,6 +246,24 @@
       ]
     },
     "grandparent": {
+      "culture": [
+        {
+          "text": "Name 3 dishes that are always on the table at Christmas or Easter in your family.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 home remedies your family swears by.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 superstitions your family takes seriously.",
+          "answerType": "phrase"
+        },
+        {
+          "text": "Name 3 things that are always in the pantry or cellar at home.",
+          "answerType": "thing"
+        }
+      ],
       "history": [
         {
           "text": "Name 3 dishes that were always on the table at [MEMBER]'s house.",
@@ -266,6 +304,24 @@
       ]
     },
     "cousin": {
+      "culture": [
+        {
+          "text": "Name 3 things that always happen at a family wedding or baptism.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 things your family does on Easter besides eating.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 dishes that are always on the table at Christmas or Easter in your family.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 superstitions your family takes seriously.",
+          "answerType": "phrase"
+        }
+      ],
       "history": [
         {
           "text": "Name 3 family gatherings where you two spent time together.",
@@ -302,6 +358,24 @@
       ]
     },
     "aunt_uncle": {
+      "culture": [
+        {
+          "text": "Name 3 things that always happen at a family wedding or baptism.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 dishes that are always on the table at Christmas or Easter in your family.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 things the older people in your family always warn you about.",
+          "answerType": "phrase"
+        },
+        {
+          "text": "Name 3 things your family does on Easter besides eating.",
+          "answerType": "event"
+        }
+      ],
       "history": [
         {
           "text": "Name 3 things [MEMBER] did with [NEWCOMER] when [NEWCOMER] was a kid.",
@@ -338,6 +412,20 @@
       ]
     },
     "partner": {
+      "culture": [
+        {
+          "text": "Name 3 things you two always do on each other's birthday.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 dishes you two always make or order for a holiday.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 things you two always do on a lazy Sunday.",
+          "answerType": "event"
+        }
+      ],
       "history": [
         {
           "text": "Name 3 things about how you two met.",
@@ -378,6 +466,20 @@
       ]
     },
     "friend": {
+      "culture": [
+        {
+          "text": "Name 3 things your group of friends always does on someone's birthday.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 drinks or snacks that are always there when you two hang out.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 things that always happen when your group goes out.",
+          "answerType": "event"
+        }
+      ],
       "history": [
         {
           "text": "Name 3 things about how you two met.",
@@ -418,6 +520,20 @@
       ]
     },
     "roommate": {
+      "culture": [
+        {
+          "text": "Name 3 things you two always did to save money while living together.",
+          "answerType": "thing"
+        },
+        {
+          "text": "Name 3 things that always happened at your place on weekends.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 house rules you two had, written or not.",
+          "answerType": "phrase"
+        }
+      ],
       "history": [
         {
           "text": "Name 3 things about the place you lived together (street, room, something broken).",
@@ -458,6 +574,20 @@
       ]
     },
     "classmate": {
+      "culture": [
+        {
+          "text": "Name 3 events that happened every year at your school.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 things everyone in your class did before a big exam.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 things students at your school always complained about.",
+          "answerType": "topic"
+        }
+      ],
       "history": [
         {
           "text": "Name 3 teachers you two had together, or what you called them.",
@@ -498,6 +628,20 @@
       ]
     },
     "teacher": {
+      "culture": [
+        {
+          "text": "Name 3 events that happened every year at your school.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 rules everyone had to follow in [MEMBER]'s class.",
+          "answerType": "phrase"
+        },
+        {
+          "text": "Name 3 things [MEMBER] did at the start of every class.",
+          "answerType": "event"
+        }
+      ],
       "history": [
         {
           "text": "Name 3 things that happened in [MEMBER]'s class that [NEWCOMER] took part in.",
@@ -534,6 +678,20 @@
       ]
     },
     "coworker": {
+      "culture": [
+        {
+          "text": "Name 3 things that always happen at your workplace's holiday party.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 things everyone at your work complains about.",
+          "answerType": "topic"
+        },
+        {
+          "text": "Name 3 things that are always in the kitchen or break room at work.",
+          "answerType": "thing"
+        }
+      ],
       "history": [
         {
           "text": "Name 3 things about [NEWCOMER]'s first days at work.",
@@ -574,6 +732,20 @@
       ]
     },
     "neighbor": {
+      "culture": [
+        {
+          "text": "Name 3 things everyone on your street or in your building complains about.",
+          "answerType": "topic"
+        },
+        {
+          "text": "Name 3 things that happen on your street or in your building every year.",
+          "answerType": "event"
+        },
+        {
+          "text": "Name 3 shops or places nearby that everyone around you uses.",
+          "answerType": "place"
+        }
+      ],
       "history": [
         {
           "text": "Name 3 things about the building or street you both live on.",

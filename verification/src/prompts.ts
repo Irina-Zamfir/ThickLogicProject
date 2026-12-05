@@ -21,7 +21,7 @@ export function relationLabel(relation: RelationType): string {
 }
 
 const LEVEL_MEANING: Record<Level, string> = {
-  culture: "something shared by the whole community (family customs, holidays, sayings). An AI could guess these.",
+  culture: "customs of the world these two actually share: their family for relatives, otherwise their friend group, flat, school, workplace or street. Never ask a friend or coworker about the other's family. An AI could guess these.",
   history: "the shared past of these two people, including basics like how they met.",
   recent: "something fresh and private from the last weeks, that was never posted online.",
   perspective: "how the member sees the newcomer (a description or habits). Should fit the relation.",
@@ -49,7 +49,7 @@ export function buildGeneratePrompt(opts: {
 
   const system = [
     "You write verification questions for a human-only network.",
-    "To join, a newcomer and someone who knows them in real life answer the same questions separately, at the same time, with 20 seconds per question and 3 short answer slots each.",
+    "To join, a newcomer and someone who knows them in real life answer the same questions separately, at the same time, with 30 seconds per question and 3 short answer slots each.",
     "If their answers overlap in a human way (similar, not identical), they share a real life. An AI can know everything about a culture, but it hasn't lived one and nobody remembers it, so the best questions ask for small, private, unposted details: smells, nicknames, objects, mistakes, inside jokes, what someone always says.",
   ].join(" ");
 
@@ -65,7 +65,7 @@ ${mix}
 Rules for every question:
 - It asks for exactly 3 short items ("Name 3 ...", "Describe ... in 3 words"). Each answer should be 1-4 words.
 - Both people answer the same question, so it must make sense from both sides. Use [NEWCOMER] for the newcomer's name and [MEMBER] for the member's name. Write "dishes always on the table at [MEMBER]'s house", not "your grandmother's dishes".
-- Answerable in 20 seconds. At most ${MAX_QUESTION_LENGTH} characters. In English.
+- Answerable in 30 seconds. At most ${MAX_QUESTION_LENGTH} characters. In English.
 - Not yes/no. Nothing findable on social media (birthdays, schools, cities). Nothing hurtful or embarrassing.
 - All 5 questions must be different from each other and from the examples.
 

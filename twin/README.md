@@ -35,7 +35,7 @@ node twin/check.mjs measure 3        # every scenario 3 times: measures a, b, c,
 `measure` prints the rates it saw and a command to rerun the simulation with them (`node twin/sim.mjs 50 a=.. b=.. c=.. d=..`). The page has a **Live check** panel too, served by `node twin/server.mjs`. Every check is saved in `twin/runs/`, which is git-ignored.
 
 **Setup.** Copy `twin/.env.example` to `twin/.env`, which is git-ignored. Without that file, everything runs on `mock`, which only tests the plumbing.
-- **Ollama** (free, runs on this computer, no limits): install it from ollama.com, run `ollama pull gemma4:e4b`, then set `TWIN_PROVIDER=ollama`. It is slow without a good GPU.
+- **Ollama** (free, runs on this computer, no limits): install it from ollama.com, run `ollama pull qwen3:4b-instruct`, then set `TWIN_PROVIDER=ollama`. It is slow without a good GPU. Use instruct (non-thinking) models: a thinking model writes long hidden reasoning before every answer.
 - **Groq** (free key at console.groq.com, about 1,000 requests a day per model): set `TWIN_PROVIDER=groq` and `GROQ_API_KEY=...`. The default model is `openai/gpt-oss-120b`. One `measure 3` makes 90 calls.
 - **OpenRouter** (`:free` models, 50 requests a day): set `TWIN_PROVIDER=openrouter`, `OPENROUTER_API_KEY` and `TWIN_MODEL`.
 - **Mixing:** you can choose a provider per role with `TWIN_PLAYER_*`, `TWIN_TWIN_*` and `TWIN_JUDGE_*`. A good mix is a small local model for the people and twins, with a strong judge on Groq.

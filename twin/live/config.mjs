@@ -8,7 +8,7 @@ if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
 
 export const PROVIDERS = {
   mock: { label: "Mock (no AI, for testing the plumbing)", needsKey: false, defaultModel: "mock" },
-  ollama: { label: "Ollama (on this computer)", needsKey: false, defaultModel: "gemma4:e4b", base: (env) => `${(env.OLLAMA_URL ||"http://localhost:11434").replace(/\/$/, "")}/v1` },
+  ollama: { label: "Ollama (on this computer)", needsKey: false, defaultModel: "qwen3:4b-instruct", base: (env) => `${(env.OLLAMA_URL ||"http://localhost:11434").replace(/\/$/, "")}/v1` },
   groq: { label: "Groq", needsKey: true, keyVar: "GROQ_API_KEY", defaultModel: "openai/gpt-oss-120b", base: () => "https://api.groq.com/openai/v1" },
   openrouter: { label: "OpenRouter", needsKey: true, keyVar: "OPENROUTER_API_KEY", defaultModel: null, base: () => "https://openrouter.ai/api/v1" },
 };

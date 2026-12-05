@@ -81,12 +81,13 @@ export function judgePrompt({ questions, answersA, answersB, twinA, twinB }) {
   TwinA: ${twinA[i].join(" | ")}
   TwinB: ${twinB[i].join(" | ")}`;
   return {
-    system: `You compare short answers in a test of a human-verification app. For each question decide three things:
-  m:  does at least one of A's answers mean the same specific thing as one of B's answers?
-  pA: does at least one of A's answers mean the same specific thing as one of TwinA's guesses?
-  pB: does at least one of B's answers mean the same specific thing as one of TwinB's guesses?
-Same meaning counts despite different wording, spelling, language or level of detail, as long as it's clearly the same person, place, object, event, habit or phrase ("grandma's zacusca" = "jar of zacuscă"). A broad category doesn't match a specific thing ("food" vs "sarmale"). Empty answers never match.
-Reply with JSON only: {"items": [{"m": true, "pA": false, "pB": false}, ...]}, one item per question, in order.`,
+    system: `You compare short answers in a test of a human-verification app. Be strict: most pairs of people do NOT match on most questions. For each question look for three pairs:
+  m:  one of A's answers and one of B's answers that mean the same specific thing
+  pA: one of A's answers and one of TwinA's guesses that mean the same specific thing
+  pB: one of B's answers and one of TwinB's guesses that mean the same specific thing
+Same meaning counts despite different wording, spelling, language or level of detail, as long as it's clearly the same person, place, object, event, habit or phrase ("grandma's zacusca" = "jar of zacuscă"). A broad category doesn't match a specific thing ("food" vs "sarmale"), and two different things on the same theme don't match ("Catan" vs "board games night" does, "Catan" vs "FIFA" doesn't). Empty answers never match.
+For each pair, copy the two answers exactly as written, or write null if there is no such pair.
+Reply with JSON only: {"items": [{"m": ["answer from A", "answer from B"], "pA": null, "pB": null}, ...]}, one item per question, in order.`,
     prompt: questions.map(block).join("\n\n"),
   };
 }
@@ -97,19 +98,31 @@ export function cleanAnswers(key, n) {
     const arr = data?.[key];
     if (!Array.isArray(arr) || arr.length < n) throw new Error(`expected "${key}" with ${n} arrays`);
     return arr.slice(0, n).map((a) => {
-      const items = (Array.isArray(a) ? a : [a]).map((x) => String(x ?? "").trim().slice(0, 60)).filter(Boolean).slice(0, SLOTS);
+      // "drink, laugh, eat" in one slot is 3 answers: split, then keep only the first 3 in all
+      const items = (Array.isArray(a) ? a : [a]).flatMap((x) => String(x ?? "").split(/[,;]/)).map((x) => x.trim().slice(0, 60)).filter(Boolean).slice(0, SLOTS);
       while (items.length < SLOTS) items.push("");
       return items;
     });
   };
 }
 
-export function cleanJudgement(n) {
+/**
+ * The judge must quote the matching pair; a pair only counts if both quotes really are among the answers
+ * (small models tend to say "match" to everything otherwise). Keeps the quotes, to show why.
+ */
+export function cleanJudgement(n, { answersA, answersB, twinA, twinB }) {
+  const has = (list, q) => { const s = norm(String(q ?? "")).trim(); return s.length > 0 && list.some((x) => x && (norm(x) === s || (s.length >= 3 && norm(x).includes(s)) || (norm(x).length >= 3 && s.includes(norm(x))))); };
   return (data) => {
     const items = data?.items;
     if (!Array.isArray(items) || items.length < n) throw new Error(`expected "items" with ${n} entries`);
-    const yes = (v) => v === true || v === "true" || v === 1 || v === "yes";
-    return items.slice(0, n).map((x) => ({ m: yes(x?.m), pA: yes(x?.pA), pB: yes(x?.pB) }));
+    return items.slice(0, n).map((x, i) => {
+      // a quoted pair that really is among the answers, or else answers that are plainly identical
+      // (small judges miss those when they have 15 decisions to make)
+      const same = (left, right) => { const a = left.find((a) => a && right.some((b) => norm(b).trim() === norm(a).trim())); return a ? [a, right.find((b) => norm(b).trim() === norm(a).trim())] : null; };
+      const pair = (v, left, right) => (Array.isArray(v) && v.length >= 2 && has(left, v[0]) && has(right, v[1]) ? [String(v[0]), String(v[1])] : same(left, right));
+      const why = { m: pair(x?.m, answersA[i], answersB[i]), pA: pair(x?.pA, answersA[i], twinA[i]), pB: pair(x?.pB, answersB[i], twinB[i]) };
+      return { m: Boolean(why.m), pA: Boolean(why.pA), pB: Boolean(why.pB), why };
+    });
   };
 }
 
@@ -127,6 +140,6 @@ export function mockPlayer({ kind, me, other, scriptKey }, n) {
 }
 export function mockTwin({ me }, n) { return { guesses: fromLines(CAST.people[me].online, n) }; }
 export function mockJudge({ answersA, answersB, twinA, twinB }) {
-  const overlap = (x, y) => x.some((a) => a && y.some((b) => b && norm(a) === norm(b)));
+  const overlap = (x, y) => { const a = x.find((a) => a && y.some((b) => b && norm(a) === norm(b))); return a ? [a, y.find((b) => norm(b) === norm(a))] : null; };
   return { items: answersA.map((_, i) => ({ m: overlap(answersA[i], answersB[i]), pA: overlap(answersA[i], twinA[i]), pB: overlap(answersB[i], twinB[i]) })) };
 }

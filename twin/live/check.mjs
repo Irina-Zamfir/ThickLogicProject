@@ -32,9 +32,9 @@ export async function runCheck(id, { seed = Date.now() % 100000, save = true, en
   const twin = (side) => chatJSON({ role: "twin", ...twinPrompt(side), validate: cleanAnswers("guesses", n), mock: () => mockTwin(side, n), temperature: 0.3, env });
   const [pa, pb, ta, tb] = await Promise.all([player(sideA), player(sideB), twin(sideA), twin(sideB)]);
   const seen = { questions: qs, answersA: pa.data, answersB: pb.data, twinA: ta.data, twinB: tb.data };
-  const judged = await chatJSON({ role: "judge", ...judgePrompt(seen), validate: cleanJudgement(n), mock: () => mockJudge(seen), temperature: 0, env });
+  const judged = await chatJSON({ role: "judge", ...judgePrompt(seen), validate: cleanJudgement(n, seen), mock: () => mockJudge(seen), temperature: 0, env });
 
-  const rows = judged.data.map((j) => ({ m: j.m, p1: j.pA, p2: j.pB }));
+  const rows = judged.data.map((j) => ({ m: j.m, p1: j.pA, p2: j.pB, why: j.why }));
   const wts = weights(DEFAULTS);
   const result = {
     at: new Date().toISOString(),

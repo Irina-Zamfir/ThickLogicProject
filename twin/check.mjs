@@ -35,7 +35,8 @@ function printCheck(r) {
     console.log(`     ${first(sc.b).padEnd(8)}${r.answersB[i].filter(Boolean).join(" | ")}`);
     console.log(`     twin A  ${r.twinA[i].filter(Boolean).join(" | ")}`);
     console.log(`     twin B  ${r.twinB[i].filter(Boolean).join(" | ")}`);
-    console.log(`     ${row.m ? "MATCH" : "no match"}, twin A ${row.p1 ? "hit" : "miss"}, twin B ${row.p2 ? "hit" : "miss"}   -> A: ${caseOf(row.m, row.p1)}, B: ${caseOf(row.m, row.p2)}`);
+    const why = (p) => (p ? ` ("${p[0]}" = "${p[1]}")` : "");
+    console.log(`     ${row.m ? "MATCH" : "no match"}${why(row.why?.m)}, twin A ${row.p1 ? "hit" : "miss"}, twin B ${row.p2 ? "hit" : "miss"}   -> A: ${caseOf(row.m, row.p1)}, B: ${caseOf(row.m, row.p2)}`);
   });
   const side = (label, p) => `${label}: partner ${p.partner >= 0 ? "+" : ""}${p.partner.toFixed(2)}, twin ${p.twin >= 0 ? "+" : ""}${p.twin.toFixed(2)}`;
   console.log(`\n  ${side(first(sc.a), r.pointsA)}   ${side(first(sc.b), r.pointsB)}   (proof needs ${tau.toFixed(2)} in total, over several checks; twin ≤ -${tau.toFixed(2)} means AI)`);

@@ -93,8 +93,15 @@ test("live: replies are cleaned and checked", () => {
   assert.deepEqual(extractJson('Sure!\n```json\n{"x": 1}\n```'), { x: 1 });
   assert.throws(() => extractJson("no json here"));
   assert.deepEqual(cleanAnswers("answers", 2)({ answers: [["a", " b ", "c", "d"], "solo"] }), [["a", "b", "c"], ["solo", "", ""]]);
+  assert.deepEqual(cleanAnswers("answers", 1)({ answers: [["drink, laugh, eat", "Catan"]] }), [["drink", "laugh", "eat"]], "packed answers are split");
   assert.throws(() => cleanAnswers("answers", 3)({ answers: [["a"]] }));
-  assert.deepEqual(cleanJudgement(1)({ items: [{ m: "true", pA: 0, pB: "yes" }] }), [{ m: true, pA: false, pB: true }]);
+  // the judge must quote a real pair: "true" or made-up quotes don't count
+  const seen = { answersA: [["jar of zacuscă", "Catan", ""]], answersB: [["Zacusca", "blue couch", ""]], twinA: [["hike", "", ""]], twinB: [["coffee", "", ""]] };
+  const j = cleanJudgement(1, seen)({ items: [{ m: ["jar of zacuscă", "zacusca"], pA: true, pB: ["coffee", "board games"] }] })[0];
+  assert.deepEqual([j.m, j.pA, j.pB], [true, false, false]);
+  // identical answers count even if the judge missed them
+  const k = cleanJudgement(1, { ...seen, twinA: [["Hike", "CATAN", ""]] })({ items: [{ m: null, pA: null, pB: null }] })[0];
+  assert.deepEqual([k.m, k.pA, k.pB], [false, true, false]);
 });
 
 test("live: talks the OpenAI chat format and retries once on an unusable reply", async () => {

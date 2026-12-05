@@ -22,8 +22,10 @@ export function extractJson(text) {
  *   validate(data): returns the cleaned data, or throws if it's wrong
  *   mock(): what the mock provider answers
  */
-export async function chatJSON({ role, system, prompt, validate, mock, temperature = 0.7, timeoutMs = 90_000, env }) {
+export async function chatJSON({ role, system, prompt, validate, mock, temperature = 0.7, timeoutMs, env }) {
   const cfg = roleConfig(role, env);
+  // local models on a CPU are slow, and Ollama may queue parallel calls: give them longer
+  timeoutMs ??= Number((env ?? process.env).TWIN_TIMEOUT) * 1000 || (cfg.provider === "ollama" ? 600_000 : 90_000);
   const started = Date.now();
   if (cfg.provider === "mock") return { data: validate(await mock()), ms: Date.now() - started, model: "mock" };
   if (cfg.problem) throw new LlmError(cfg.problem);

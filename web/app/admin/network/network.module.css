@@ -184,6 +184,7 @@
 .part_network { background: var(--part-network); }
 .part_vouches { background: var(--part-vouches); }
 .part_activity { background: var(--part-activity); }
+.part_vetted { background: var(--ink); }
 .loss_evidence { background: repeating-linear-gradient(135deg, var(--risk-high) 0 2px, transparent 2px 4.5px); }
 .loss_state { background: repeating-linear-gradient(135deg, var(--ink-2) 0 2px, transparent 2px 4.5px); }
 .trbZones { position: relative; height: 5px; margin-top: 2px; }

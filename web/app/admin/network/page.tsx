@@ -288,6 +288,11 @@ function UserCard({ user, data, busy, onSelect, onPass }: {
           <button className={styles.link} onClick={() => onSelect(e[key])}>{other?.name ?? "unknown"}</button>
           {e.bridge && <span className={styles.muted}> (bridge)</span>}
           <span className={styles.muted}> {RELATION_LABEL(e.relation)}</span>
+          {key === "source" && (
+            <span className={styles.muted} title="How much this vouch counts: the voucher's own network standing">
+              {" "}· counts {Math.round(e.weight * 100)}%
+            </span>
+          )}
         </span>
       );
     });

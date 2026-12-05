@@ -9,7 +9,8 @@ import { supabaseAdmin } from "../lib/supabase";
 import { runGraphScript } from "../lib/graph-runner";
 import { handleChallengeFinished, openFlag, removeUsers, resolveFlag, runTrust } from "../lib/defense";
 import { renderNotification, SAMPLE_PAYLOADS } from "../lib/notifications";
-import { computeRisk } from "../lib/risk";
+import { computeRisk, voucherWeight } from "../lib/risk";
+import { VOUCHES_REQUIRED } from "../lib/constants";
 import type { Flag, Notification, NotificationType, User } from "../lib/types";
 
 type Truth = {
@@ -62,7 +63,7 @@ async function main() {
   check("AI ring flagged (all 20, nothing else)", !!ringFlag && sameSet(ringFlag.member_ids, truth.ring));
   check("bridge human identified", !!ringFlag && sameSet(ringFlag.bridge_ids, [truth.bridge]),
     ringFlag ? ringFlag.bridge_ids.map((b) => truth.names[b] ?? b).join(", ") : "no ring flag");
-  check("village flagged (all 8)", !!villageFlag && sameSet(villageFlag.member_ids, truth.village));
+  check(`village flagged (all ${truth.village.length})`, !!villageFlag && sameSet(villageFlag.member_ids, truth.village));
   check("no other flags (no normal family/friends/coworkers)", flags.length === 2, `${flags.length} flags`);
   if (!ringFlag || !villageFlag) throw new Error("cannot continue without both flags");
 
@@ -73,9 +74,9 @@ async function main() {
   check("flagged accounts frozen", frozen.every((u) => u.status === "flagged" && !u.can_vouch));
   check("each got reverification_required", (await notes(truth.ring[3], "reverification_required")).length === 1);
 
-  console.log("\n2. Village: 6 of 8 pass re-verification, resolve removes only the other 2");
-  const passers = truth.village.slice(0, 6);
-  const failers = truth.village.slice(6);
+  const failers = truth.village.slice(-2);
+  const passers = truth.village.slice(0, -2);
+  console.log(`\n2. Village: ${passers.length} of ${truth.village.length} pass re-verification, resolve removes only the other 2`);
   for (const id of passers) await handleChallengeFinished({ kind: "reverify", status: "passed", user_a: id });
   check("passers are no longer flagged", (await users(passers)).every((u) => u.status !== "flagged"));
   check("passers got reverification_passed", (await notes(passers[0], "reverification_passed")).length === 1);
@@ -104,7 +105,8 @@ async function main() {
   console.log("\n4. A human vouched for by an AI account loses that vouch");
   const victim = await user(truth.victim);
   check("victim got vouch_revoked", (await notes(truth.victim, "vouch_revoked")).length === 1);
-  check("victim dropped to pending (2 of 3 vouches)", victim.status === "pending" && victim.vouch_count === 2,
+  check(`victim dropped to pending (${VOUCHES_REQUIRED - 1} of ${VOUCHES_REQUIRED} vouches)`,
+    victim.status === "pending" && victim.vouch_count === VOUCHES_REQUIRED - 1,
     `${victim.status}, ${victim.vouch_count} vouches`);
 
   console.log("\n6. Running SybilRank again creates no new flag for the same cluster");
@@ -133,13 +135,22 @@ async function main() {
   check(`all ${rendered.length} rendered notifications are clean`, leftovers.length === 0, JSON.stringify(leftovers[0] ?? ""));
 
   console.log("\nTrust and risk (gateway proposal)");
-  const base = { is_root: false, strikes: 0, can_vouch: true, trust_score: 1.0, trust_penalty: 0, vouch_count: 4, status: "member" as const };
-  check("typical member (well connected, 4 vouches, some activity) is low risk", computeRisk(base, 5).riskBand === "low",
-    `risk ${computeRisk(base, 5).risk}`);
-  check("more humans vouching = more trust", computeRisk({ ...base, vouch_count: 7 }).trust > computeRisk(base).trust);
+  const base = { is_root: false, strikes: 0, can_vouch: true, trust_score: 1.0, trust_penalty: 0, status: "member" as const };
+  const typical = { vouchWeight: 6, activity: 5 }; // 6 vouches from trusted members, some app use
+  check("typical member (well connected, 6 trusted vouches, some activity) is low risk",
+    computeRisk(base, typical).riskBand === "low", `risk ${computeRisk(base, typical).risk}`);
+  check("more humans vouching = more trust",
+    computeRisk(base, { ...typical, vouchWeight: 8 }).trust > computeRisk(base, typical).trust);
+  const fakeVoucher = { is_root: false, trust_score: 0.08, trust_penalty: 0, status: "member" as const };
+  const trustedVoucher = { ...fakeVoucher, trust_score: 1.0 };
+  check("a vouch from a trusted member counts far more than one from a fake account",
+    voucherWeight(trustedVoucher) === 1 && voucherWeight(fakeVoucher) < 0.15,
+    `trusted ${voucherWeight(trustedVoucher)}, fake ${voucherWeight(fakeVoucher).toFixed(2)}`);
+  check("roots have trust 100", computeRisk({ ...base, is_root: true, trust_score: 0.3 }).trust === 100);
   check("activity on apps raises trust, abuse lowers it",
-    computeRisk(base, 15).trust > computeRisk(base).trust && computeRisk(base, -25).trust < computeRisk(base).trust);
-  const flagged = computeRisk({ ...base, status: "flagged" }, 20);
+    computeRisk(base, { ...typical, activity: 15 }).trust > computeRisk(base, typical).trust
+    && computeRisk(base, { ...typical, activity: -25 }).trust < computeRisk(base, typical).trust);
+  const flagged = computeRisk({ ...base, status: "flagged" }, { ...typical, activity: 20 });
   check("flagged = under_review, risk >= 80, still human", flagged.status === "under_review" && flagged.risk >= 80 && flagged.human);
   check("removed = not human", !computeRisk({ ...base, status: "removed" }).human);
   check("restricted bridge is high risk", computeRisk({ ...base, strikes: 2, can_vouch: false, trust_penalty: 0.4 }).riskBand === "high");

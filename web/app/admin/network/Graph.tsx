@@ -5,7 +5,7 @@
 // removed = small gray dot.
 import { useEffect, useMemo, useRef, useState } from "react";
 import styles from "./network.module.css";
-import { BAND_LABEL, STATUS_LABEL, type NetEdge, type NetUser, type Point } from "./model";
+import { BAND_LABEL, RELATION_LABEL, STATUS_LABEL, type NetEdge, type NetUser, type Point } from "./model";
 import { Marker, MarkerIcon } from "./Marker";
 import { TrustRiskBar } from "./TrustRiskBar";
 
@@ -242,8 +242,19 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
           </div>
           <TrustRiskBar user={hovered} compact />
           <div className={`${styles.num} ${styles.muted}`}>
-            network {hovered.parts.network} + vouches {hovered.parts.vouches} + activity {fmtSigned(hovered.parts.activity)}
+            {hovered.is_root ? "root: vetted by known humans"
+              : `vouches ${hovered.parts.vouches} + network ${hovered.parts.network} + activity ${fmtSigned(hovered.parts.activity)}`}
           </div>
+          {selectedId && hovered.id !== selectedId && visibleEdges
+            .filter((e) => (e.source === hovered.id && e.target === selectedId) || (e.source === selectedId && e.target === hovered.id))
+            .map((e) => (
+              <div key={`${e.source}>${e.target}`} className={styles.row}>
+                <VouchIcon dir={e.target === selectedId ? "in" : "out"} />
+                {e.target === selectedId
+                  ? <span>vouches for {byId.get(selectedId)?.name} <span className={styles.muted}>({RELATION_LABEL(e.relation)}, counts {Math.round(e.weight * 100)}%)</span></span>
+                  : <span>{byId.get(selectedId)?.name} vouches for them <span className={styles.muted}>({RELATION_LABEL(e.relation)})</span></span>}
+              </div>
+            ))}
           <div className={`${styles.num} ${styles.muted}`}>{hovered.vouch_count} vouches · {hovered.strikes} strikes</div>
           {!hovered.can_vouch && hovered.status !== "removed" && <div className={styles.muted}>Can&apos;t vouch</div>}
         </div>

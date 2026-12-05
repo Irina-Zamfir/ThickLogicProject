@@ -9,7 +9,7 @@ import "server-only";
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { supabaseAdmin } from "./supabase";
 import { computeRisk, type GatewayStatus, type RiskBand } from "./risk";
-import { activitySums } from "./activity";
+import { trustExtras } from "./activity";
 import { displayName } from "./notifications";
 import type { UserWithTrust } from "./types";
 
@@ -127,7 +127,7 @@ export async function profileFor(userId: string, appId: string, scope: Scope[]):
   if (error) throw error;
   if (!data) return null;
   const u = data as UserWithTrust;
-  const r = computeRisk(u, (await activitySums([u.id])).get(u.id) ?? 0);
+  const r = computeRisk(u, (await trustExtras([u.id]))(u.id));
   return {
     sub: pairwiseSub(u.id, appId),
     human: r.human,

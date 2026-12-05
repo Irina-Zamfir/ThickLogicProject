@@ -24,9 +24,10 @@ export function TrustRiskBar({ user, compact = false }: { user: NetUser; compact
   // blue row: scaled so it ends exactly at trust + (activity taken back), whatever the rounding
   const end = clamp(trust + neg, 0, 100);
   const raw = [
-    { key: "network", w: parts.network, title: `Network +${parts.network}: trust reaching them through real people (max 50)` },
-    { key: "vouches", w: parts.vouches, title: `Vouches +${parts.vouches}: ${user.vouch_count} humans vouch for them (max 30)` },
+    { key: "network", w: parts.network, title: `Network +${parts.network}: trust reaching them through real people (max 30)` },
+    { key: "vouches", w: parts.vouches, title: `Vouches +${parts.vouches}: ${user.vouch_count} people vouch for them, each counted by the voucher's own standing (max 50)` },
     { key: "activity", w: Math.max(0, parts.activity), title: `Activity +${parts.activity}: good behaviour reported by apps (max 20)` },
+    { key: "vetted", w: parts.vetted, title: `Root +${parts.vetted}: vetted by people we know are human, so trust is always 100` },
   ];
   const rawSum = raw.reduce((s, r) => s + r.w, 0);
   const k = rawSum > 0 ? end / rawSum : 0;
@@ -102,10 +103,16 @@ export function TrustRiskBar({ user, compact = false }: { user: NetUser; compact
         ))}
       </div>
       <div className={`${styles.trbEq} ${styles.num}`}>
-        <span><Key cls={styles.part_network} /> network {parts.network}</span>
-        {" + "}<span><Key cls={styles.part_vouches} /> vouches {parts.vouches}</span>
-        {" + "}<span>{neg > 0 ? <Key cls={styles.loss_evidence} /> : <Key cls={styles.part_activity} />} activity {parts.activity >= 0 ? `+${parts.activity}` : `−${neg}`}</span>
-        {" = "}<strong>trust {trust}</strong>
+        {user.is_root ? (
+          <><span><Key cls={styles.part_vetted} /> root, vetted by known humans</span>{" = "}<strong>trust 100</strong></>
+        ) : (
+          <>
+            <span><Key cls={styles.part_vouches} /> vouches {parts.vouches}</span>
+            {" + "}<span><Key cls={styles.part_network} /> network {parts.network}</span>
+            {" + "}<span>{neg > 0 ? <Key cls={styles.loss_evidence} /> : <Key cls={styles.part_activity} />} activity {parts.activity >= 0 ? `+${parts.activity}` : `−${neg}`}</span>
+            {" = "}<strong>trust {trust}</strong>
+          </>
+        )}
       </div>
       <div className={`${styles.trbEq} ${styles.num}`}>
         {adds.unverified > 0 ? (

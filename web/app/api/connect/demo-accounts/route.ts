@@ -1,7 +1,7 @@
 // GET /api/connect/demo-accounts: DEV ONLY. A few demo accounts per risk level, so the consent
 // page can offer "sign in as..." shortcuts while there is no real login.
 import { computeRisk } from "@/lib/risk";
-import { activitySums } from "@/lib/activity";
+import { trustExtras } from "@/lib/activity";
 import { displayName } from "@/lib/notifications";
 import { supabaseAdmin } from "@/lib/supabase";
 import { errorResponse } from "@/lib/admin";
@@ -12,9 +12,9 @@ export async function GET() {
   try {
     const { data, error } = await supabaseAdmin().from("users_with_trust").select("*").like("name", "demo_%");
     if (error) throw error;
-    const activity = await activitySums();
+    const extras = await trustExtras();
     const rows = (data as UserWithTrust[]).filter((u) => !u.is_root)
-      .map((u) => ({ u, r: computeRisk(u, activity.get(u.id) ?? 0) }));
+      .map((u) => ({ u, r: computeRisk(u, extras(u.id)) }));
     const pick = (label: string, list: typeof rows, n = 2) => list.slice(0, n).map(({ u, r }) => ({
       group: label, name: displayName(u.name), public_id: u.public_id, risk: r.risk, risk_band: r.riskBand, status: r.status,
     }));

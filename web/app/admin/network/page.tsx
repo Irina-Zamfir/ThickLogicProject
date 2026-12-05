@@ -14,6 +14,10 @@ import {
 
 const TOKEN_KEY = "thicklogic.adminToken";
 const THEME_KEY = "thicklogic.networkTheme";
+const DB_KEY = "thicklogic.networkDb";
+/** Test networks: the live demo in Supabase, or the generated large one (read-only, no names). */
+type Db = "demo" | "large";
+const DB_LABEL: Record<Db, string> = { demo: "Demo (Supabase, ~150)", large: "Large (generated, 3000)" };
 type Step = { title: string; detail?: string; done: boolean };
 
 export default function NetworkPage() {
@@ -30,6 +34,20 @@ export default function NetworkPage() {
   const positions = useRef(new Map<string, Point>());
   const [layoutVersion, setLayoutVersion] = useState(0);
   const [growth, setGrowth] = useState<Growth | null>(null);
+  const [db, setDb] = useState<Db>("demo");
+  const dbRef = useRef<Db>("demo");
+  const switchDb = (next: Db) => {
+    if (next === db) return;
+    localStorage.setItem(DB_KEY, next);
+    dbRef.current = next;
+    positions.current.clear();
+    setData(null);
+    setSelectedId(null);
+    setGrowth(null);
+    setLastSteps(null);
+    setSearch("");
+    setDb(next);
+  };
   // theme: follows the system until the toolbar toggle is used, then remembered in this browser
   const [themeChoice, setThemeChoice] = useState<"light" | "dark" | null>(null);
   const [systemDark, setSystemDark] = useState(false);
@@ -50,13 +68,16 @@ export default function NetworkPage() {
   const growthPlaying = growth?.playing ?? false;
   const growthSize = growth?.order.length ?? 0;
 
-  // growth animation: one account joins per tick, ~14 s for the whole network
+  // growth animation: ~14 s for the whole network; one account per tick, or a batch when it's large
   useEffect(() => {
     if (!growthPlaying) return;
-    const tick = Math.max(45, Math.min(160, 14000 / Math.max(1, growthSize)));
+    // large networks: ~120 bigger batches, since every tick re-renders thousands of nodes
+    const large = growthSize > 1000;
+    const tick = large ? 110 : Math.max(45, Math.min(160, 14000 / Math.max(1, growthSize)));
+    const step = large ? Math.ceil(growthSize / 120) : 1;
     const t = setInterval(() => setGrowth((g) => {
       if (!g || !g.playing) return g;
-      const count = Math.min(g.order.length, g.count + 1);
+      const count = Math.min(g.order.length, g.count + step);
       return { ...g, count, playing: count < g.order.length };
     }), tick);
     return () => clearInterval(t);
@@ -72,6 +93,11 @@ export default function NetworkPage() {
     const saved = localStorage.getItem(TOKEN_KEY) ?? "";
     setToken(saved);
     setTokenInput(saved);
+    const savedDb = localStorage.getItem(DB_KEY);
+    if (savedDb === "large") {
+      dbRef.current = "large";
+      setDb("large");
+    }
   }, []);
 
   const call = useCallback(async (method: "GET" | "POST", url: string, body?: unknown) => {
@@ -89,9 +115,12 @@ export default function NetworkPage() {
   const load = useCallback(async (relayout = false) => {
     if (!token) return;
     try {
-      const net: Network = await call("GET", "/api/admin/network");
+      const net: Network = await call("GET", db === "large" ? "/api/admin/network?db=large" : "/api/admin/network");
+      if (dbRef.current !== db) return; // switched networks while this was loading
       if (relayout) positions.current.clear();
       const before = positions.current.size;
+      // the large network comes laid out by the server; the demo is laid out here
+      for (const u of net.users) if (u.x !== undefined && u.y !== undefined && !positions.current.has(u.id)) positions.current.set(u.id, { x: u.x, y: u.y });
       layout(net.users, net.edges, positions.current);
       if (relayout || before === 0) setLayoutVersion((v) => v + 1);
       setData(net);
@@ -99,7 +128,7 @@ export default function NetworkPage() {
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
-  }, [call, token]);
+  }, [call, token, db]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -124,6 +153,11 @@ export default function NetworkPage() {
     [data, showRemoved],
   );
   const byId = useMemo(() => new Map((data?.users ?? []).map((u) => [u.id, u])), [data]);
+  // "Everyone by risk": capped so 3000 rows don't slow the panel
+  const matching = useMemo(() => users
+    .filter((u) => !search || `${u.name} ${u.public_id}`.toLowerCase().includes(search.toLowerCase()))
+    .sort((a, b) => b.risk - a.risk || a.trust - b.trust), [users, search]);
+  const tableRows = matching.slice(0, 200);
   const selected = selectedId ? byId.get(selectedId) ?? null : null;
   const reveal = useMemo(() => growth && {
     shown: new Set(growth.order.slice(0, growth.count)),
@@ -151,6 +185,7 @@ export default function NetworkPage() {
     );
   }
 
+  const readonly = db === "large";
   const live = (data?.users ?? []).filter((u) => u.status !== "removed");
   const count = (f: (u: NetUser) => boolean) => live.filter(f).length;
   const activeFlags = (data?.flags ?? []).filter((f) => f.status === "open" || f.status === "reverifying");
@@ -160,12 +195,26 @@ export default function NetworkPage() {
     <div className={styles.root} data-theme={theme}>
       <div className={styles.toolbar}>
         <span className={styles.title}>Trust network</span>
-        <button className={styles.button} disabled={!!busy} onClick={() => act("Reset demo network", "POST", "/api/admin/demo/reset")}>
-          Reset demo
-        </button>
-        <button className={`${styles.button} ${styles.primary}`} disabled={!!busy} onClick={() => act("Run trust (SybilRank)", "POST", "/api/admin/trust/run")}>
-          Run trust
-        </button>
+        <label className={styles.check}>
+          Test network{" "}
+          <select className={styles.input} value={db} disabled={!!busy} onChange={(e) => switchDb(e.target.value as Db)}>
+            {(Object.keys(DB_LABEL) as Db[]).map((k) => <option key={k} value={k}>{DB_LABEL[k]}</option>)}
+          </select>
+        </label>
+        {readonly ? (
+          <button className={styles.button} disabled={!!busy} onClick={() => act("Rebuild large network", "POST", "/api/admin/network/large")}>
+            Rebuild
+          </button>
+        ) : (
+          <>
+            <button className={styles.button} disabled={!!busy} onClick={() => act("Reset demo network", "POST", "/api/admin/demo/reset")}>
+              Reset demo
+            </button>
+            <button className={`${styles.button} ${styles.primary}`} disabled={!!busy} onClick={() => act("Run trust (SybilRank)", "POST", "/api/admin/trust/run")}>
+              Run trust
+            </button>
+          </>
+        )}
         <button className={styles.button} disabled={!!busy} onClick={() => load()}>Refresh</button>
         <button className={styles.button} disabled={!!busy} onClick={() => load(true)}>Re-layout</button>
         <button
@@ -219,11 +268,24 @@ export default function NetworkPage() {
           )}
         />
       ) : (
-        <div className={styles.canvas}><div className={styles.empty}>{error ?? "Loading the network…"}</div></div>
+        <div className={styles.canvas}>
+          <div className={styles.empty}>
+            {error ?? (db === "large" ? "Loading the large network… the first time it's built and laid out (a few seconds)." : "Loading the network…")}
+          </div>
+        </div>
       )}
 
       <aside className={styles.panel}>
         {error && data && <div className={`${styles.card} ${styles.error}`}>{error}</div>}
+        {readonly && data && (
+          <div className={styles.card}>
+            <strong>Large test network</strong>
+            <div className={styles.muted}>
+              Generated, not in the database: {data.users.length} accounts, {data.edges.length} vouches, no names.
+              Scored with the same SybilRank and risk rules; read-only, so actions are hidden. “Rebuild” makes a fresh one.
+            </div>
+          </div>
+        )}
 
         <section className={styles.card}>
           <h2>Accounts</h2>
@@ -243,6 +305,7 @@ export default function NetworkPage() {
             user={selected}
             data={data!}
             busy={!!busy}
+            readonly={readonly}
             onSelect={setSelectedId}
             onPass={() => act(`Pass re-verification: ${selected.name}`, "POST", "/api/admin/reverify/pass", { userId: selected.id })}
             onMarkAI={(ids, confirm) => act(
@@ -276,14 +339,16 @@ export default function NetworkPage() {
           {activeFlags.length === 0 && <div className={styles.muted}>No open flags. Press “Run trust”.</div>}
           {activeFlags.map((f) => (
             <FlagRow key={f.id} flag={f} byId={byId} onSelect={setSelectedId}>
-              {f.status === "open" && (
+              {!readonly && f.status === "open" && (
                 <button className={styles.button} disabled={!!busy} onClick={() => act("Open flag", "POST", `/api/admin/flags/${f.id}/open`)}>
                   Open (ask to re-verify)
                 </button>
               )}
-              <button className={styles.button} disabled={!!busy} onClick={() => act("Force resolve flag", "POST", `/api/admin/flags/${f.id}/resolve?force=1`)}>
-                Force resolve
-              </button>
+              {!readonly && (
+                <button className={styles.button} disabled={!!busy} onClick={() => act("Force resolve flag", "POST", `/api/admin/flags/${f.id}/resolve?force=1`)}>
+                  Force resolve
+                </button>
+              )}
             </FlagRow>
           ))}
           {pastFlags.length > 0 && <div className={styles.muted} style={{ marginTop: 10 }}>Resolved</div>}
@@ -297,10 +362,7 @@ export default function NetworkPage() {
           <table className={styles.table}>
             <thead><tr><th>Name</th><th>Status</th><th>Risk</th><th>Trust</th></tr></thead>
             <tbody>
-              {[...users]
-                .filter((u) => !search || `${u.name} ${u.public_id}`.toLowerCase().includes(search.toLowerCase()))
-                .sort((a, b) => b.risk - a.risk || a.trust - b.trust)
-                .map((u) => (
+              {tableRows.map((u) => (
                   <tr key={u.id} className={u.id === selectedId ? styles.selectedRow : undefined} onClick={() => setSelectedId(u.id)}>
                     <td>{u.name}{u.is_root ? " (root)" : ""}</td>
                     <td className={styles.muted}>{STATUS_LABEL[u.gateway_status]}</td>
@@ -310,6 +372,11 @@ export default function NetworkPage() {
                 ))}
             </tbody>
           </table>
+          {matching.length > tableRows.length && (
+            <div className={styles.muted} style={{ marginTop: 6 }}>
+              Showing the {tableRows.length} riskiest of {matching.length}. Search to find anyone else.
+            </div>
+          )}
         </section>
 
         <section className={styles.card}>
@@ -411,8 +478,8 @@ function GrowthPlayer({ growth, newest, vouchedBy, vouches, onChange }: {
   );
 }
 
-function UserCard({ user, data, busy, onSelect, onPass, onMarkAI }: {
-  user: NetUser; data: Network; busy: boolean; onSelect: (id: string | null) => void; onPass: () => void;
+function UserCard({ user, data, busy, readonly, onSelect, onPass, onMarkAI }: {
+  user: NetUser; data: Network; busy: boolean; readonly: boolean; onSelect: (id: string | null) => void; onPass: () => void;
   onMarkAI: (ids: string[], confirm: boolean) => void;
 }) {
   const [withVouchees, setWithVouchees] = useState(false);
@@ -421,7 +488,7 @@ function UserCard({ user, data, busy, onSelect, onPass, onMarkAI }: {
   const vouchedFor = data.edges.filter((e) => e.source === user.id);
   // Roots, removed accounts and anyone already under review can't be (re)flagged: flagAsAI skips them.
   const markableUser = (u?: NetUser) => !!u && !u.is_root && u.status !== "removed" && u.status !== "flagged";
-  const canMark = markableUser(user);
+  const canMark = !readonly && markableUser(user);
   const markable = vouchedFor.map((e) => e.target).filter((id) => markableUser(byId.get(id)));
   const ids = withVouchees ? [user.id, ...markable] : [user.id];
   const people =(list: typeof vouchedBy, key: "source" | "target") => list.length === 0
@@ -467,7 +534,7 @@ function UserCard({ user, data, busy, onSelect, onPass, onMarkAI }: {
         <dt><VouchIcon dir="in" /> Vouched by</dt><dd>{people(vouchedBy, "source")}</dd>
         <dt><VouchIcon dir="out" /> Vouched for</dt><dd>{people(vouchedFor, "target")}</dd>
       </dl>
-      {user.status === "flagged" && (
+      {!readonly && user.status === "flagged" && (
         <div className={styles.row} style={{ marginTop: 8 }}>
           <button className={styles.button} disabled={busy} onClick={onPass}>Pass re-verification (demo)</button>
         </div>

@@ -43,6 +43,14 @@ The admin routes (`/api/admin/...`) run these for you; see `web/lib/defense.ts`.
 App events go into `trust_events` as `app:<app>:<event>` (apps: videoapp, forum, marketplace), spread over the last 90 days:
 real humans in none/light/regular/heavy tiers with ~6% getting one upheld report or spam; the AI ring farms activity (it still stays medium, because its network part is near 0); the village has little.
 
+## Large test network (large_network.py)
+About 3000 accounts with ids only, no names. On `/admin/network`, choose **Test network → Large** to view it.
+- Shape: 30 roots, towns of 60–140 people, 4 remote villages and 5 AI rings of 15–80 accounts.
+- Built in memory and scored with the same SybilRank and human evidence seeds, in about 2 s. Nothing is written to Supabase.
+- `web/lib/large-network.ts` computes risk with `risk.ts` and lays the network out once. It caches the result in `large_network.view.json`; both generated files are git-ignored.
+- The page is read-only for this network. Its "Rebuild" button makes a fresh one.
+- Current result: exactly the 5 rings and the 4 villages are flagged, with every bridge identified and none of the 2682 humans flagged.
+
 ## demo_truth.json
 Written by the seed script (git-ignored): which ids are the AI ring, the village, the bridge, the victim.
 The database never knows who is fake; only the tests read this file.

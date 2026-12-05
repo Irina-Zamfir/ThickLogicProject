@@ -13,6 +13,7 @@ export type NetUser = {
   adds: { strikes: number; restricted: number; review: number; unverified: number };
   gateway_status: "member" | "under_review" | "pending" | "removed";
   flag_id: string | null; demo: boolean;
+  x?: number; y?: number;   // precomputed position (large test network: laid out on the server)
 };
 /** weight: how much this vouch counts toward the vouchee's trust (0..1, the voucher's own standing). */
 export type NetEdge = { source: string; target: string; relation: string; direct_add: boolean; bridge: boolean; weight: number };
@@ -21,7 +22,8 @@ export type NetFlag = {
   status: "open" | "reverifying" | "confirmed_fake" | "cleared";
   deadline: string | null; created_at: string; resolved_at: string | null;
 };
-export type Network = { generated_at: string; users: NetUser[]; edges: NetEdge[]; flags: NetFlag[] };
+/** readonly: a generated test network (no database behind it), so actions are hidden. */
+export type Network = { generated_at: string; users: NetUser[]; edges: NetEdge[]; flags: NetFlag[]; readonly?: boolean; source?: string };
 export type Point = { x: number; y: number };
 
 export const STATUS_LABEL: Record<NetUser["gateway_status"], string> = {

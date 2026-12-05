@@ -3,6 +3,7 @@
 import { errorResponse, requireAdmin } from "@/lib/admin";
 import { computeRisk, voucherWeight, vouchWeights } from "@/lib/risk";
 import { activitySums } from "@/lib/activity";
+import { getLargeNetwork } from "@/lib/large-network";
 import { displayName } from "@/lib/notifications";
 import { supabaseAdmin } from "@/lib/supabase";
 import type { Flag, UserWithTrust, Vouch } from "@/lib/types";
@@ -23,6 +24,8 @@ export async function GET(req: Request) {
   const denied = requireAdmin(req);
   if (denied) return denied;
   try {
+    // ?db=large: the generated 3000-account test network (read-only, no database)
+    if (new URL(req.url).searchParams.get("db") === "large") return Response.json(await getLargeNetwork());
     const [users, vouches, flags, activity] = await Promise.all([
       fetchAll<UserWithTrust>("users_with_trust", "*"),
       fetchAll<Vouch>("vouches", "voucher_id,vouchee_id,relation_type,challenge_id", (q) => q.eq("revoked", false)),

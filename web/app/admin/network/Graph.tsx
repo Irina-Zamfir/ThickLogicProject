@@ -10,6 +10,7 @@ import { Marker, MarkerIcon } from "./Marker";
 import { TrustRiskBar } from "./TrustRiskBar";
 
 type View = { k: number; tx: number; ty: number };
+const BULK_EDGES = 2500; // above this many vouches, plain ones are drawn as one path (large test network)
 const fmtSigned = (n: number) => (n > 0 ? `+${n}` : String(n));
 type Props = {
   users: NetUser[];
@@ -109,13 +110,132 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
   const scale = 1 / Math.sqrt(view.k); // keep marks readable at every zoom level
   const hovered = hover ? byId.get(hover.id) : null;
   // growth animation: draw only who has joined so far; newcomers pop in and their vouches draw in
-  const drawnUsers = reveal ? users.filter((u) => reveal.shown.has(u.id)) : users;
-  const drawnEdges = reveal ? visibleEdges.filter((e) => reveal.shown.has(e.source) && reveal.shown.has(e.target)) : visibleEdges;
-  const labelled = new Set<string>([
-    ...(neighbours ?? []),
-    ...drawnEdges.filter((e) => e.bridge).map((e) => e.source),
-    ...(reveal?.newest ? [reveal.newest] : []),
-  ]);
+  const drawnUsers = useMemo(() => (reveal ? users.filter((u) => reveal.shown.has(u.id)) : users), [users, reveal]);
+  const drawnEdges = useMemo(
+    () => (reveal ? visibleEdges.filter((e) => reveal.shown.has(e.source) && reveal.shown.has(e.target)) : visibleEdges),
+    [visibleEdges, reveal],
+  );
+  // Large networks (thousands of vouches): plain vouches become one path without arrowheads; the
+  // ones that matter (the selected person's, bridges) keep their arrows. The layers below are
+  // memoized, so panning and hovering don't re-render thousands of elements.
+  const bulk = drawnEdges.length > BULK_EDGES;
+
+  const edgeLayer = useMemo(() => {
+    const plainSegments: string[] = [];
+    const marks = drawnEdges.map((e) => {
+      const a = positions.get(e.source), b = positions.get(e.target);
+      const from = byId.get(e.source), to = byId.get(e.target);
+      if (!a || !b || !from || !to) return null;
+      const touches = neighbours && neighbours.has(e.source) && neighbours.has(e.target)
+        && (e.source === selectedId || e.target === selectedId);
+      const strong = e.bridge || touches;
+      // a vouch points from the voucher to the person vouched for: stop at both markers' edges
+      // and put the arrowhead just outside the vouchee's marker
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len, uy = dy / len;
+      const head = (strong ? 7 : 4) * scale, half = head * (strong ? 0.45 : 0.5);
+      const start = outerRadius(from, scale) + 1.5 * scale;
+      const tipAt = len - outerRadius(to, scale) - 1.5 * scale;
+      if (tipAt - head <= start) return null; // nodes overlap: nothing sensible to draw
+      if (bulk && !strong) {
+        plainSegments.push(`M${(a.x + ux * start).toFixed(1)} ${(a.y + uy * start).toFixed(1)}L${(a.x + ux * tipAt).toFixed(1)} ${(a.y + uy * tipAt).toFixed(1)}`);
+        return null;
+      }
+      const tip = { x: a.x + ux * tipAt, y: a.y + uy * tipAt };
+      const base = { x: tip.x - ux * head, y: tip.y - uy * head };
+      // selected person: blue = vouched for them, magenta = they vouch for
+      const colour = touches ? (e.target === selectedId ? "var(--vouch-in)" : "var(--vouch-out)")
+        : e.bridge ? "var(--ink)" : "var(--edge)";
+      return (
+        <g key={`${e.source}>${e.target}`} opacity={neighbours && !touches && !e.bridge ? 0.25 : strong ? 1 : 0.7}
+          className={reveal ? styles.growEdge : undefined}>
+          <line
+            className={reveal && !e.bridge ? styles.growLine : undefined}
+            pathLength={reveal && !e.bridge ? 1 : undefined}
+            x1={a.x + ux * start} y1={a.y + uy * start} x2={base.x} y2={base.y}
+            stroke={colour}
+            strokeWidth={(e.bridge ? 2.2 : touches ? 1.4 : 0.7) * scale}
+            strokeDasharray={e.bridge ? `${5 * scale} ${3 * scale}` : undefined}
+          />
+          <polygon
+            points={`${tip.x},${tip.y} ${base.x - uy * half},${base.y + ux * half} ${base.x + uy * half},${base.y - ux * half}`}
+            fill={colour}
+          />
+        </g>
+      );
+    });
+    const plain = plainSegments.join("");
+    return (
+      <>
+        {plain && <path d={plain} stroke="var(--edge)" strokeWidth={0.6 * scale} fill="none" opacity={neighbours ? 0.18 : 0.55} />}
+        {marks}
+      </>
+    );
+  }, [drawnEdges, positions, byId, neighbours, selectedId, scale, reveal, bulk]);
+
+  const nodeLayer = useMemo(() => drawnUsers.map((u) => {
+    const p = positions.get(u.id);
+    if (!p) return null;
+    const r = markerRadius(u, scale);
+    const dim = neighbours && !neighbours.has(u.id);
+    const pending = u.status === "pending";
+    const newest = reveal?.newest === u.id;
+    return (
+      <g
+        key={u.id}
+        data-id={u.id}
+        transform={`translate(${p.x},${p.y})`}
+        opacity={dim ? 0.3 : 1}
+        style={{ cursor: "pointer" }}
+        onPointerEnter={(ev) => {
+          const box = wrap.current!.getBoundingClientRect();
+          setHover({ id: u.id, x: ev.clientX - box.left, y: ev.clientY - box.top });
+        }}
+        onPointerLeave={() => setHover((h) => (h?.id === u.id ? null : h))}
+      >
+        <g className={reveal ? styles.growNode : undefined}>
+          <circle r={12 * scale} fill="transparent" />
+          {newest && <circle className={styles.growPulse} r={r + 4 * scale} fill="none" stroke="var(--ink)" strokeWidth={1.5 * scale} />}
+          {u.is_root && <circle r={r + 3 * scale} fill="none" stroke="var(--ink)" strokeWidth={1.2 * scale} />}
+          {u.status === "flagged" && (
+            <circle r={r + 3.2 * scale} fill="none" stroke="var(--ink)" strokeWidth={1.4 * scale}
+              strokeDasharray={`${2 * scale} ${1.6 * scale}`} />
+          )}
+          <Marker
+            band={bandOf(u)}
+            r={r}
+            fill={pending ? "var(--surface)" : fill(u)}
+            stroke={pending ? fill(u) : "var(--surface)"}
+            strokeWidth={(pending ? 2 : 1.2) * scale}
+          />
+          {selectedId === u.id && <circle r={r + 5.5 * scale} fill="none" stroke="var(--ink)" strokeWidth={2 * scale} />}
+        </g>
+      </g>
+    );
+  }), [drawnUsers, positions, neighbours, selectedId, scale, reveal]);
+
+  // labels in their own layer, after every node, so no marker is drawn over a name
+  const labelLayer = useMemo(() => {
+    const labelled = new Set<string>([
+      ...(neighbours ?? []),
+      ...drawnEdges.filter((e) => e.bridge).map((e) => e.source),
+      ...(reveal?.newest ? [reveal.newest] : []),
+    ]);
+    return drawnUsers.map((u) => {
+      const p = positions.get(u.id);
+      if (!p || !labelled.has(u.id)) return null;
+      const r = markerRadius(u, scale);
+      const dim = neighbours && !neighbours.has(u.id);
+      return (
+        <text key={u.id} x={p.x} y={p.y - (r + 6 * scale)} textAnchor="middle" fontSize={11 * scale}
+          fill="var(--ink)" stroke="var(--surface)" strokeWidth={3 * scale} paintOrder="stroke"
+          opacity={dim ? 0.3 : 1} pointerEvents="none">
+          {u.name}
+        </text>
+      );
+    });
+  }, [drawnUsers, drawnEdges, positions, neighbours, scale, reveal]);
 
   return (
     <div ref={wrap} className={styles.canvas}>
@@ -146,99 +266,9 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
         }}
       >
         <g transform={`translate(${view.tx},${view.ty}) scale(${view.k})`}>
-          {drawnEdges.map((e) => {
-            const a = positions.get(e.source), b = positions.get(e.target);
-            const from = byId.get(e.source), to = byId.get(e.target);
-            if (!a || !b || !from || !to) return null;
-            const touches = neighbours && neighbours.has(e.source) && neighbours.has(e.target)
-              && (e.source === selectedId || e.target === selectedId);
-            const strong = e.bridge || touches;
-            // a vouch points from the voucher to the person vouched for: stop at both markers' edges
-            // and put the arrowhead just outside the vouchee's marker
-            const dx = b.x - a.x, dy = b.y - a.y;
-            const len = Math.hypot(dx, dy) || 1;
-            const ux = dx / len, uy = dy / len;
-            const head = (strong ? 7 : 4) * scale, half = head * (strong ? 0.45 : 0.5);
-            const start = outerRadius(from, scale) + 1.5 * scale;
-            const tipAt = len - outerRadius(to, scale) - 1.5 * scale;
-            if (tipAt - head <= start) return null; // nodes overlap: nothing sensible to draw
-            const tip = { x: a.x + ux * tipAt, y: a.y + uy * tipAt };
-            const base = { x: tip.x - ux * head, y: tip.y - uy * head };
-            // selected person: blue = vouched for them, magenta = they vouch for
-            const colour = touches ? (e.target === selectedId ? "var(--vouch-in)" : "var(--vouch-out)")
-              : e.bridge ? "var(--ink)" : "var(--edge)";
-            return (
-              <g key={`${e.source}>${e.target}`} opacity={neighbours && !touches && !e.bridge ? 0.25 : strong ? 1 : 0.7}
-                className={reveal ? styles.growEdge : undefined}>
-                <line
-                  className={reveal && !e.bridge ? styles.growLine : undefined}
-                  pathLength={reveal && !e.bridge ? 1 : undefined}
-                  x1={a.x + ux * start} y1={a.y + uy * start} x2={base.x} y2={base.y}
-                  stroke={colour}
-                  strokeWidth={(e.bridge ? 2.2 : touches ? 1.4 : 0.7) * scale}
-                  strokeDasharray={e.bridge ? `${5 * scale} ${3 * scale}` : undefined}
-                />
-                <polygon
-                  points={`${tip.x},${tip.y} ${base.x - uy * half},${base.y + ux * half} ${base.x + uy * half},${base.y - ux * half}`}
-                  fill={colour}
-                />
-              </g>
-            );
-          })}
-          {drawnUsers.map((u) => {
-            const p = positions.get(u.id);
-            if (!p) return null;
-            const r = markerRadius(u, scale);
-            const dim = neighbours && !neighbours.has(u.id);
-            const pending = u.status === "pending";
-            const newest = reveal?.newest === u.id;
-            return (
-              <g
-                key={u.id}
-                data-id={u.id}
-                transform={`translate(${p.x},${p.y})`}
-                opacity={dim ? 0.3 : 1}
-                style={{ cursor: "pointer" }}
-                onPointerEnter={(ev) => {
-                  const box = wrap.current!.getBoundingClientRect();
-                  setHover({ id: u.id, x: ev.clientX - box.left, y: ev.clientY - box.top });
-                }}
-                onPointerLeave={() => setHover((h) => (h?.id === u.id ? null : h))}
-              >
-                <g className={reveal ? styles.growNode : undefined}>
-                <circle r={12 * scale} fill="transparent" />
-                {newest && <circle className={styles.growPulse} r={r + 4 * scale} fill="none" stroke="var(--ink)" strokeWidth={1.5 * scale} />}
-                {u.is_root && <circle r={r + 3 * scale} fill="none" stroke="var(--ink)" strokeWidth={1.2 * scale} />}
-                {u.status === "flagged" && (
-                  <circle r={r + 3.2 * scale} fill="none" stroke="var(--ink)" strokeWidth={1.4 * scale}
-                    strokeDasharray={`${2 * scale} ${1.6 * scale}`} />
-                )}
-                <Marker
-                  band={bandOf(u)}
-                  r={r}
-                  fill={pending ? "var(--surface)" : fill(u)}
-                  stroke={pending ? fill(u) : "var(--surface)"}
-                  strokeWidth={(pending ? 2 : 1.2) * scale}
-                />
-                {selectedId === u.id && <circle r={r + 5.5 * scale} fill="none" stroke="var(--ink)" strokeWidth={2 * scale} />}
-                </g>
-              </g>
-            );
-          })}
-          {/* labels in their own layer, after every node, so no marker is drawn over a name */}
-          {drawnUsers.map((u) => {
-            const p = positions.get(u.id);
-            if (!p || !labelled.has(u.id)) return null;
-            const r = markerRadius(u, scale);
-            const dim = neighbours && !neighbours.has(u.id);
-            return (
-              <text key={u.id} x={p.x} y={p.y - (r + 6 * scale)} textAnchor="middle" fontSize={11 * scale}
-                fill="var(--ink)" stroke="var(--surface)" strokeWidth={3 * scale} paintOrder="stroke"
-                opacity={dim ? 0.3 : 1} pointerEvents="none">
-                {u.name}
-              </text>
-            );
-          })}
+          {edgeLayer}
+          {nodeLayer}
+          {labelLayer}
         </g>
       </svg>
 

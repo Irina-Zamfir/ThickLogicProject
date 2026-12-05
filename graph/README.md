@@ -34,13 +34,19 @@ The admin routes (`/api/admin/...`) run these for you; see `web/lib/defense.ts`.
 
   Only people in good standing or verified people may seed. Verified means they passed re-verification, they remain in a flag where at least half passed, or they're bond-verified. The AI ring farms activity and gets no seeds. At `REVERIFY_EVIDENCE = 30` the village jumped to about 1.5, above a typical member, so it was halved.
 - **Bond checks** (decision 9): random-time questions between two linked people, stored in `trust_events` as `bond:<outcome>:<other id>`. A bond is confirmed at `BOND_CONFIRM_CHECKS = 3` passed days spanning `BOND_MIN_SPAN_DAYS = 30`, with at most 1 failure per 3 passes, within `BOND_DAYS = 365`, while the vouch is still active. Confirmed bonds with `BOND_MIN_PARTNERS = 2` people make you bond-verified: you may seed and you aren't flagged. Mirrored in `web/lib/bonds.ts`.
-- `python tune_offline.py 50` checks four scenarios on 50 random networks:
+- **Seed trust only travels through the evidence network** (people in good standing, verified or bond-verified, and the roots). Root trust still goes everywhere. Before this, a proven hamlet that vouched in an AI ring lifted it: 8 vouches in took the ring from 0.24 to 0.46, past the cutoff in 1 of 10 networks. Now the attached ring stays at 0.01 or below.
+- **Two detectors** (`detect()`):
+  - **low trust** (SybilRank, as before), with each component split along Louvain community lines, so a ring touching a real village is its own flag. A mixed flag would look mostly real and spare the ring's bridges.
+  - **tight groups**: a community whose unproven members keep almost all their vouches inside (conductance below `TIGHT_CONDUCTANCE = 0.15`) is flagged, whatever its score. A ring that buys enough vouches from real people clears the cutoff, but it can't make its members know many people outside. On the demo networks the ring needs about 16 bought vouches to start escaping SybilRank and 24 to escape every time, and still sits at about 0.09. On the large network, rings that escaped sat at 0.07–0.10. Real communities: 0.23 or more. If part of a ring is under the cutoff and part isn't, the parts are merged into one flag.
+- `python tune_offline.py 50` checks six scenarios on 50 random networks:
   - before re-verification: exactly the ring and the village are flagged, not the hamlet (bonds proven)
   - after the village passes: only the ring is flagged
   - only half the village re-verifies: the other half still clears the cutoff
   - control, bond history ignored: the hamlet is flagged too
+  - attack, a 12-account ring vouched in by 8 hamlet members: flagged on its own, the hamlet isn't
+  - attack, the ring bought 24 vouches from real people: still flagged whole, and no real person is
 
-  All four currently pass 50/50, and no AI account is ever bond-verified.
+  All six currently pass 50/50, and no AI account is ever bond-verified. The most closed-off group of ordinary people sits at conductance 0.29, against the 0.15 threshold.
 - `trust_score` is only the **network** part of the trust users and apps see. `web/lib/risk.ts` adds vouches and app activity (see section 3 of `gateway-api-proposal.md`).
 
 ## Demo activity (seed_demo_network.py)
@@ -51,11 +57,11 @@ Bond checks (`demo_network.simulate_bond_checks`), over the past year: every lin
 
 ## Large test network (large_network.py)
 About 3000 accounts with ids only, no names. On `/admin/network`, choose **Test network → Large** to view it.
-- Shape: 30 roots, towns of 60–140 people, 5 remote villages and 5 AI rings of 15–80 accounts. Two villages proved their bonds (16 people with 2 links out, 24 with a single link out); three haven't been checked yet.
+- Shape: 30 roots, towns of 60–140 people, 5 remote villages and 6 AI rings. Two villages proved their bonds (16 people with 2 links out, 24 with a single link out); three haven't been checked yet. Two of the rings are attacks: the 25-ring bought 30 vouches from real people (only the tight-group detector catches it), and a 12-ring is vouched in by 6 members of the proven 24-person village.
 - Built in memory and scored with the same SybilRank and human evidence seeds, in about 2 s. Nothing is written to Supabase.
 - `web/lib/large-network.ts` computes risk with `risk.ts` and lays the network out once. It caches the result in `large_network.view.json`; both generated files are git-ignored.
 - The page is read-only for this network. Its "Rebuild" button makes a fresh one.
-- Current result: exactly the 5 rings and the 3 unchecked villages are flagged, with every bridge identified and none of the 2662 humans flagged. The two villages with proven bonds aren't flagged.
+- Current result: exactly the 6 rings and the 3 unchecked villages are flagged, with every bridge identified (the bought ring's 31 sellers, the 6 villagers who vouched the small ring in) and none of the 2620 humans flagged. The two villages with proven bonds aren't flagged.
 
 ## demo_truth.json
 Written by the seed script (git-ignored): which ids are the AI ring, the village, the hamlet, the bridge, the victim.

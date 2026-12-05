@@ -87,6 +87,8 @@ Insert into Supabase (users + vouches + relations), all tagged `name` prefix `de
 
 **Bond checks (decision 9 in `gateway-api-proposal.md`):** random-time questions between two linked people prove a relationship over time. Outcomes are stored in `trust_events` as `bond:<passed|failed|suspicious>:<other id>` (`recordBondCheck` in `web/lib/bonds.ts`). People with confirmed bonds to 2+ others are bond-verified: they seed trust and aren't flagged. The demo's hamlet (12 people, one link out, a year of checks) must **not** be flagged. Still to build: the scheduler that picks a random linked pair and notifies both (mine), the `bond` challenge kind (Irina), the `bond` question mix (Raisa).
 
+**Cluster fixes (decision 10):** seed trust travels only between people in good standing or proven, so a proven community can't lift a ring it vouches in. Low-trust components are split by Louvain community, so touching groups get separate flags. A second detector flags tight groups (under 15% of vouches leading outside), which catches rings that bought their way past the cutoff. `tune_offline.py` covers both attacks.
+
 ## Step 4: Flag → re-verify (`/web/lib/defense.ts`)
 `POST /api/admin/flags/:id/open` (or automatically after sybilrank creates the flag):
 1. Set every member of the flag to status `flagged` and `can_vouch = false` (frozen while under review, so a suspected fake can't vouch in new fakes).

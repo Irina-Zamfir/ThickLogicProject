@@ -480,7 +480,7 @@ export default function Graph({
           <>
             <div className={styles.legendRow}>
               <svg width="14" height="14"><rect x="1.5" y="2.5" width="11" height="9" rx="3" fill="var(--ink)" fillOpacity="0.08" stroke="var(--ink)" strokeOpacity="0.6" /></svg>
-              Isolated cluster (dashed: not flagged yet)
+              Cluster: flagged, or isolated (dashed: not flagged yet)
             </div>
             <div className={styles.legendRow}>
               <svg width="14" height="14"><rect x="1.5" y="2.5" width="11" height="9" rx="3" fill="var(--risk-low)" fillOpacity="0.12" stroke="var(--risk-low)" strokeWidth="1.6" /></svg>

@@ -333,8 +333,8 @@ export default function NetworkPage() {
 
         {clusterInfo && (
           <section className={styles.card}>
-            <h2>Isolated clusters</h2>
-            <div className={styles.muted} style={{ marginBottom: 4 }}>Groups trust from the roots can&apos;t reach.</div>
+            <h2>Clusters</h2>
+            <div className={styles.muted} style={{ marginBottom: 4 }}>Flagged groups, and groups trust from the roots can&apos;t reach.</div>
             {clusterInfo.clusters.length === 0 && <div className={styles.muted}>None: nobody sits behind a narrow way in.</div>}
             {clusterInfo.clusters.map((c) => (
               <button

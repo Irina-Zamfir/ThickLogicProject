@@ -67,6 +67,15 @@ BOND_EVIDENCE_MAX = 15       # ...up to half a seed (3 bonds), like passing re-v
                              # uncapped full seeds the hamlet scored 1.4-1.7, above the typical member
 BOND_MIN_PARTNERS = 2        # confirmed bonds with this many different people: bond-verified
 
+# --- tight groups (a second detector, find_tight_groups) ----------------------------------------
+# SybilRank only works while the ways into a ring are few. A ring that buys enough vouches from real
+# people clears the cutoff: on the large network, bought vouches worth 60% of a ring's size freed
+# the two smallest rings, 120% freed all five (and they then scored 1.3, above the typical member).
+# But their vouches still almost all stay inside: conductance 0.07-0.10 against 0.23 or more for
+# every real community, in both demo networks, with or without bought vouches.
+TIGHT_CONDUCTANCE = 0.15     # flag a community whose vouches lead outside less than 15% of the time
+LOUVAIN_SEED = 1             # communities() is deterministic for a given graph
+
 GRAPH_STATUSES = ("member", "pending", "flagged")
 ACTIVE_FLAG_STATUSES = ("open", "reverifying")
 GRAPH_JSON = Path(__file__).resolve().parent.parent / "web" / "public" / "graph.json"
@@ -86,26 +95,9 @@ def build_graph(users: list[dict], vouches: list[dict]) -> nx.Graph:
     return g
 
 
-def sybilrank(g: nx.Graph, roots: list[str], steps: int | None = None,
-              seeds: dict[str, float] | None = None) -> dict[str, float]:
-    """Degree-normalized trust after `steps` rounds of power iteration (early termination).
-    Scaled so the median member scores 1.0, which makes penalties and cutoffs readable.
-    `seeds`: extra starting trust per account, as a fraction of one root's (evidence_seeds)."""
-    n = g.number_of_nodes()
-    if n == 0:
-        return {}
-    roots = [r for r in roots if r in g]
-    if not roots:
-        raise SystemExit("No roots in the graph: SybilRank needs at least one trusted seed.")
-    steps = steps or math.ceil(math.log2(max(n, 2)))
-
-    root_share = n / len(roots)
-    trust = {v: 0.0 for v in g}
-    for r in roots:
-        trust[r] = root_share
-    for v, w in (seeds or {}).items():
-        if v in g:
-            trust[v] += w * root_share
+def _walk(g: nx.Graph, start: dict[str, float], steps: int) -> dict[str, float]:
+    """`steps` rounds of power iteration: each node splits its trust equally among its neighbours."""
+    trust = {v: start.get(v, 0.0) for v in g}
     for _ in range(steps):
         new = {v: 0.0 for v in g}
         for u in g:
@@ -117,8 +109,34 @@ def sybilrank(g: nx.Graph, roots: list[str], steps: int | None = None,
             for v in g[u]:
                 new[v] += share
         trust = new
+    return trust
 
+
+def sybilrank(g: nx.Graph, roots: list[str], steps: int | None = None,
+              seeds: dict[str, float] | None = None, seed_nodes: set[str] | None = None) -> dict[str, float]:
+    """Degree-normalized trust after `steps` rounds of power iteration (early termination).
+    Scaled so the median member scores 1.0, which makes penalties and cutoffs readable.
+    `seeds`: extra starting trust per account, as a fraction of one root's (evidence_seeds).
+    `seed_nodes`: where seed trust may travel (evidence_seeds' evidence network). Root trust goes
+    everywhere; seed trust only between people who are themselves in good standing or proven, so a
+    proven community can't lift an AI ring it vouches in. None = everywhere (the old behaviour)."""
+    n = g.number_of_nodes()
+    if n == 0:
+        return {}
+    roots = [r for r in roots if r in g]
+    if not roots:
+        raise SystemExit("No roots in the graph: SybilRank needs at least one trusted seed.")
+    steps = steps or math.ceil(math.log2(max(n, 2)))
+
+    root_share = n / len(roots)
+    trust = _walk(g, {r: root_share for r in roots}, steps)
     score = {v: (trust[v] / g.degree(v) if g.degree(v) else 0.0) for v in g}
+    if seeds:
+        h = g.subgraph(seed_nodes) if seed_nodes is not None else g
+        start = {v: w * root_share for v, w in seeds.items() if v in h}
+        for v, t in _walk(h, start, steps).items():  # linear: same result as one walk when h is g
+            d = h.degree(v) or g.degree(v)
+            score[v] += t / d if d else 0.0
     member_scores = [score[v] for v in g if g.nodes[v].get("status") == "member" and score[v] > 0]
     scale = median(member_scores) if member_scores else 0.0
     if scale > 0:
@@ -134,8 +152,10 @@ def effective(g: nx.Graph, score: dict[str, float]) -> tuple[dict[str, float], f
 
 
 def evidence_seeds(g: nx.Graph, roots: list[str], evidence: dict[str, float],
-                   verified: set[str], bonds: dict[str, float] | None = None) -> dict[str, float]:
-    """Who plants an extra seed, and how big (a fraction of one root's trust).
+                   verified: set[str], bonds: dict[str, float] | None = None) -> tuple[dict[str, float], set[str]]:
+    """Who plants an extra seed, and how big (a fraction of one root's trust), plus the evidence
+    network: everyone who could seed (and the roots). Pass both to sybilrank(seeds=, seed_nodes=):
+    seed trust only travels between these people.
     `evidence`: human-action points per account (app activity, re-verification, confirmed bonds).
     `verified`: passed re-verification recently, in a community that mostly passed it, or
     bond-verified (confirmed bonds with BOND_MIN_PARTNERS people).
@@ -153,18 +173,20 @@ def evidence_seeds(g: nx.Graph, roots: list[str], evidence: dict[str, float],
     for v, points in (bonds or {}).items():
         if v in base_eff and base_eff[v] < cutoff:
             evidence[v] = evidence.get(v, 0.0) + points
+    def eligible(v: str) -> bool:
+        n = g.nodes[v]
+        if int(n.get("strikes") or 0) >= STRIKES_TO_RESTRICT:
+            return False
+        if v in verified:
+            return n.get("status") in ("member", "pending")
+        return n.get("status") == "member" and n.get("can_vouch") is not False and base_eff[v] >= cutoff
+
+    network = {v for v in g if g.nodes[v].get("is_root") or eligible(v)}
     seeds = {}
     for v, points in evidence.items():
-        n = g.nodes.get(v) if v in g else None
-        if not n or points <= 0 or n.get("is_root") or int(n.get("strikes") or 0) >= STRIKES_TO_RESTRICT:
-            continue
-        if v in verified:
-            ok = n.get("status") in ("member", "pending")
-        else:
-            ok = n.get("status") == "member" and n.get("can_vouch") is not False and base_eff[v] >= cutoff
-        if ok:
+        if v in network and points > 0 and not g.nodes[v].get("is_root"):
             seeds[v] = SEED_SHARE * min(1.0, points / EVIDENCE_FULL)
-    return seeds
+    return seeds, network
 
 
 def bond_pairs(checks) -> dict[frozenset, dict]:
@@ -204,25 +226,108 @@ def bond_evidence(g: nx.Graph, pairs: dict[frozenset, dict]) -> tuple[dict[str, 
     return evidence, verified, confirmed
 
 
+def communities(g: nx.Graph) -> list[set[str]]:
+    """Natural communities (Louvain, fixed seed so every run splits the same graph the same way)."""
+    if g.number_of_edges() == 0:
+        return [{v} for v in g]
+    return [set(c) for c in nx.community.louvain_communities(g, seed=LOUVAIN_SEED)]
+
+
+def conductance(g: nx.Graph, group: set[str], total_volume: int | None = None) -> float:
+    """Share of the group's vouch ends that lead outside it (cut / volume, the smaller side's)."""
+    vol = sum(g.degree(v) for v in group)
+    total = total_volume if total_volume is not None else 2 * g.number_of_edges()
+    side = min(vol, total - vol)
+    return nx.cut_size(g, group) / side if side else 0.0
+
+
+def _split_by_community(g: nx.Graph, comp: set[str], community_of: dict[str, int]) -> list[set[str]]:
+    """One low-trust component can be two groups that touch (an AI ring vouched in by a real
+    village). Split it along community lines, so each is flagged and judged on its own: a mixed flag
+    would look mostly real and spare the ring's bridges. Fragments too small to be a group join the
+    part they're most linked to."""
+    parts: dict[int, set[str]] = {}
+    for v in comp:
+        parts.setdefault(community_of.get(v, -1), set()).add(v)
+    big = [p for p in parts.values() if len(p) >= MIN_CLUSTER_SIZE]
+    if len(big) <= 1:
+        return [comp]
+    for p in (p for p in parts.values() if len(p) < MIN_CLUSTER_SIZE):
+        max(big, key=lambda b: sum(1 for v in p for u in g[v] if u in b)).update(p)
+    return big
+
+
+def _cluster(group: set[str], score: dict[str, float], vouches: list[dict], g: nx.Graph, reason: str) -> dict:
+    bridges = sorted({v["voucher_id"] for v in vouches
+                      if not v.get("revoked") and v["vouchee_id"] in group
+                      and v["voucher_id"] not in group and v["voucher_id"] in g})
+    return {"member_ids": sorted(group), "bridge_ids": bridges,
+            "avg_trust": sum(score.get(v, 0.0) for v in group) / len(group), "reason": reason}
+
+
 def find_suspicious_clusters(g: nx.Graph, score: dict[str, float], vouches: list[dict],
-                             exempt: set[str]) -> tuple[list[dict], float]:
+                             exempt: set[str], comms: list[set[str]] | None = None) -> tuple[list[dict], float]:
     """Low-trust connected groups of >= MIN_CLUSTER_SIZE, with the outsiders who vouched them in.
-    `exempt`: roots, people already in an active flag, and people who recently passed re-verification."""
+    `exempt`: roots, people already in an active flag, and people who recently passed re-verification.
+    `comms`: communities() to split components that are really two touching groups."""
     eff, cutoff = effective(g, score)
+    community_of = {v: i for i, c in enumerate(comms or []) for v in c}
 
     candidates = [v for v in g if eff[v] < cutoff and v not in exempt and not g.nodes[v].get("is_root")]
     clusters = []
     for comp in nx.connected_components(g.subgraph(candidates)):
         if len(comp) < MIN_CLUSTER_SIZE:
             continue
-        bridges = sorted({v["voucher_id"] for v in vouches
-                          if not v.get("revoked") and v["vouchee_id"] in comp
-                          and v["voucher_id"] not in comp and v["voucher_id"] in g})
-        clusters.append({
-            "member_ids": sorted(comp),
-            "bridge_ids": bridges,
-            "avg_trust": sum(score.get(v, 0.0) for v in comp) / len(comp),
-        })
+        for part in (_split_by_community(g, set(comp), community_of) if comms else [set(comp)]):
+            clusters.append(_cluster(part, score, vouches, g, "low_trust"))
+    clusters.sort(key=lambda c: c["avg_trust"])
+    return clusters, cutoff
+
+
+def find_tight_groups(g: nx.Graph, score: dict[str, float], vouches: list[dict], exempt: set[str],
+                      comms: list[set[str]], taken: set[str]) -> list[dict]:
+    """The second detector: communities whose vouches almost all stay inside (conductance below
+    TIGHT_CONDUCTANCE), whatever their score. An AI ring that bought enough vouches from real people
+    clears SybilRank's cutoff (and then even seeds itself with farmed activity), but it still can't
+    make its members know many people outside. Real communities link out far more.
+    `exempt`: roots, active flags, re-verified or bond-verified people (proven communities have a
+    narrow way in too; their proof decides). `taken`: already in a low-trust cluster this run.
+    Returns each tight community with the members still to flag; detect() turns them into flags."""
+    return [{"community": c, "rest": rest} for c, rest in _tight(g, comms, exempt, taken)]
+
+
+def _tight(g: nx.Graph, comms: list[set[str]], exempt: set[str], taken: set[str]):
+    """(community, its members not exempt and not already flagged) for every tight community.
+    Tightness is measured on the community's unproven part: a proven hamlet that Louvain lumps in
+    with its neighbours has one link out, which would make 40 ordinary people look closed off."""
+    total = 2 * g.number_of_edges()
+    for c in comms:
+        unproven = {v for v in c if v not in exempt and not g.nodes[v].get("is_root")}
+        if len(unproven) >= MIN_CLUSTER_SIZE and conductance(g, unproven, total) < TIGHT_CONDUCTANCE:
+            yield c, unproven - taken
+
+
+def detect(g: nx.Graph, score: dict[str, float], vouches: list[dict], exempt: set[str],
+           proven: set[str]) -> tuple[list[dict], float]:
+    """Both detectors: low-trust clusters (split along community lines), then tight groups.
+    `proven`: re-verified, in a verified community, or bond-verified; exempt from the tight check."""
+    comms = communities(g)
+    clusters, cutoff = find_suspicious_clusters(g, score, vouches, exempt, comms)
+    taken = {m for c in clusters for m in c["member_ids"]}
+    for t in find_tight_groups(g, score, vouches, exempt | proven, comms, taken):
+        comm, rest = t["community"], t["rest"]
+        if not rest:
+            continue
+        # A ring that bought vouches for some members: those clear the cutoff, the rest don't. Same
+        # community, so one flag: the leftovers (any number) join the low-trust cluster inside it.
+        hosts = [c for c in clusters if c["reason"].startswith("low_trust") and comm & set(c["member_ids"])]
+        if hosts:
+            host = max(hosts, key=lambda c: len(comm & set(c["member_ids"])))
+            clusters[clusters.index(host)] = _cluster(set(host["member_ids"]) | rest, score, vouches, g, "low_trust+tight")
+            continue
+        for comp in nx.connected_components(g.subgraph(rest)):
+            if len(comp) >= MIN_CLUSTER_SIZE:
+                clusters.append(_cluster(set(comp), score, vouches, g, "tight"))
     clusters.sort(key=lambda c: c["avg_trust"])
     return clusters, cutoff
 
@@ -247,7 +352,8 @@ def summarize(g: nx.Graph, clusters: list[dict], cutoff: float, label=lambda v: 
     lines = [f"{g.number_of_nodes()} nodes, {g.number_of_edges()} edges, "
              f"{len(clusters)} new flags (cutoff {cutoff:.3f})"]
     for i, c in enumerate(clusters, 1):
-        lines.append(f"  flag {i}: {len(c['member_ids'])} accounts, avg trust {c['avg_trust']:.3f}, "
+        why = " (tight: few links out)" if c.get("reason") == "tight" else ""
+        lines.append(f"  flag {i}{why}: {len(c['member_ids'])} accounts, avg trust {c['avg_trust']:.3f}, "
                      f"bridges: {[label(b) for b in c['bridge_ids']] or 'none'}")
     return "\n".join(lines)
 
@@ -269,8 +375,9 @@ def run_offline(seed: int = 42) -> None:
         evidence[key[r["user_id"]]] = evidence.get(key[r["user_id"]], 0) + r["delta"]
     bond_ev, bonded, _ = bond_evidence(g, bond_pairs(demo_bond_checks(net, seed)))
     roots = [k for k, n in net.nodes.items() if n["is_root"]]
-    score = sybilrank(g, roots, seeds=evidence_seeds(g, roots, evidence, verified=bonded, bonds=bond_ev))
-    clusters, cutoff = find_suspicious_clusters(g, score, vouches, exempt=bonded)
+    seeds, network = evidence_seeds(g, roots, evidence, verified=bonded, bonds=bond_ev)
+    score = sybilrank(g, roots, seeds=seeds, seed_nodes=network)
+    clusters, cutoff = detect(g, score, vouches, exempt=bonded, proven=bonded)
 
     group = lambda v: net.nodes[v]["group"]
     print(summarize(g, clusters, cutoff, label=lambda v: f"{v}({group(v)})"))
@@ -358,8 +465,8 @@ def run(dry_run: bool = False, no_flags: bool = False) -> dict:
     roots = [u["id"] for u in users if u["is_root"] and u["status"] != "removed"]
     evidence, verified = human_evidence(sb, flags, status, now)
     bond_ev, bonded, confirmed = bond_evidence(g, bond_pairs(bond_checks_db(sb, now)))
-    seeds = evidence_seeds(g, roots, evidence, verified | bonded, bonds=bond_ev)
-    score = sybilrank(g, roots, seeds=seeds)
+    seeds, network = evidence_seeds(g, roots, evidence, verified | bonded, bonds=bond_ev)
+    score = sybilrank(g, roots, seeds=seeds, seed_nodes=network)
     print(f"{len(seeds)} human evidence seeds ({sum(1 for v in seeds if v in verified)} verified by re-verification, "
           f"{len(bonded)} bond-verified from {len(confirmed)} confirmed bonds)")
 
@@ -374,7 +481,7 @@ def run(dry_run: bool = False, no_flags: bool = False) -> dict:
             if now - resolved < timedelta(days=REFLAG_COOLDOWN_DAYS):
                 # passed = still here; pending too (removing the ones who failed can cost them a vouch)
                 exempt.update(m for m in f["member_ids"] if status.get(m) in ("member", "pending"))
-    clusters, cutoff = find_suspicious_clusters(g, score, vouches, exempt)
+    clusters, cutoff = detect(g, score, vouches, exempt, proven=verified | bonded)
     if no_flags:
         clusters = []  # scores only: used right after seeding, so "Run trust" is what reveals the flags
 
@@ -406,7 +513,7 @@ def run(dry_run: bool = False, no_flags: bool = False) -> dict:
 
         deadline = (now + timedelta(hours=REVERIFY_DEADLINE_HOURS)).isoformat()
         for c in clusters:
-            row = {**c, "status": "open", "deadline": deadline}
+            row = {k: v for k, v in c.items() if k != "reason"} | {"status": "open", "deadline": deadline}
             created.append(sb.table("flags").insert(row).execute().data[0])
 
         active = [f for f in flags if f["status"] in ACTIVE_FLAG_STATUSES] + created
@@ -416,7 +523,8 @@ def run(dry_run: bool = False, no_flags: bool = False) -> dict:
 
     return {"nodes": g.number_of_nodes(), "cutoff": cutoff,
             "created_flag_ids": [f["id"] for f in created],
-            "clusters": [{"size": len(c["member_ids"]), "bridge_ids": c["bridge_ids"]} for c in clusters]}
+            "clusters": [{"size": len(c["member_ids"]), "bridge_ids": c["bridge_ids"], "reason": c["reason"]}
+                         for c in clusters]}
 
 
 if __name__ == "__main__":

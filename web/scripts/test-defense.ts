@@ -7,7 +7,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { supabaseAdmin } from "../lib/supabase";
 import { runGraphScript } from "../lib/graph-runner";
-import { handleChallengeFinished, openFlag, removeUsers, resolveFlag, runTrust } from "../lib/defense";
+import { flagAsAI, handleChallengeFinished, openFlag, removeUsers, resolveFlag, runTrust } from "../lib/defense";
+import { describeSteps } from "../lib/defense-report";
 import { renderNotification, SAMPLE_PAYLOADS } from "../lib/notifications";
 import { computeRisk, voucherWeight } from "../lib/risk";
 import { VOUCHES_REQUIRED } from "../lib/constants";
@@ -124,6 +125,46 @@ async function main() {
   check("root can_add_directly = false", !r.can_add_directly);
   check("root still a member", r.status === "member" && r.is_root);
   check("root got direct_add_revoked", (await notes(root, "direct_add_revoked")).length === 1);
+
+  console.log("\n8. Admin marks an ordinary member as AI: flag, then confirm, with every step after it");
+  const excluded = new Set([...truth.roots, ...truth.ring, ...truth.village, ...truth.village_attach,
+    truth.bridge, truth.victim, ...victims]);
+  let target: User | null = null;
+  let targetVouchers: string[] = [];
+  let targetVouchees: string[] = [];
+  for (const id of Object.keys(truth.names).filter((x) => !excluded.has(x))) {
+    const u = await user(id);
+    if (!u || u.status !== "member" || u.is_root) continue;
+    const { data: vs } = await sb.from("vouches").select("voucher_id,vouchee_id").eq("revoked", false)
+      .or(`voucher_id.eq.${id},vouchee_id.eq.${id}`);
+    const inc = (vs ?? []).filter((v) => v.vouchee_id === id).map((v) => v.voucher_id as string);
+    const out = (vs ?? []).filter((v) => v.voucher_id === id).map((v) => v.vouchee_id as string);
+    if (inc.length > 0 && out.length > 0) { target = u; targetVouchers = inc; targetVouchees = out; break; }
+  }
+  if (!target) throw new Error("no ordinary member with vouchers and vouchees to mark");
+  const strikesBefore = new Map((await users(targetVouchers)).map((x) => [x.id, x.strikes]));
+  const aiFlag = await flagAsAI([target.id]);
+  const marked = await user(target.id);
+  check("marked account frozen and asked to re-verify",
+    marked.status === "flagged" && !marked.can_vouch && aiFlag.status === "reverifying"
+    && (await notes(target.id, "reverification_required")).length === 1);
+  check("a single account gets no bridges", aiFlag.bridge_ids.length === 0);
+  const refuses = async (ids: string[]) => flagAsAI(ids).then(() => false, () => true);
+  check("can't mark a root as AI", await refuses([truth.roots[1]]));
+  check("can't flag someone already under review", await refuses([target.id]));
+  const mres = await resolveFlag(aiFlag.id, { force: true });
+  const report = mres.report;
+  check("confirm removes them", (await user(target.id)).status === "removed" && !!report && sameSet(report.removed, [target.id]));
+  check("all their vouches (given and received) are revoked",
+    !!report && report.vouchesRevoked === targetVouchers.length + targetVouchees.length, `${report?.vouchesRevoked} revoked`);
+  check("people they vouched for lost that vouch", !!report && sameSet(report.lostVouch, targetVouchees));
+  const strikesAfter = await users(targetVouchers);
+  check("people who vouched for them got a strike",
+    !!report && sameSet(report.penalized.map((p) => p.id), targetVouchers)
+    && strikesAfter.every((x) => x.strikes === (strikesBefore.get(x.id) ?? 0) + 1));
+  const aiSteps = await describeSteps(aiFlag, { report: report ?? null, byAdmin: true });
+  check("steps are listed with names", aiSteps.length === 10 && aiSteps.every((s) => s.done)
+    && aiSteps[3].detail!.includes(truth.names[target.id].split(" ")[0]), aiSteps[3].detail);
 
   console.log("\n7. Every notification type renders with no {placeholder} left");
   const { data: all } = await sb.from("notifications").select("type,payload").in("user_id", Object.keys(truth.names));

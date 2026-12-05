@@ -283,10 +283,10 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
           <svg width="14" height="14"><line x1="1" y1="7" x2="8" y2="7" stroke="var(--ink)" strokeWidth="1.4" /><polygon points="13,7 7,4 7,10" fill="var(--ink)" /></svg>
           Vouch: voucher → person vouched for
         </div>
-        {selectedId && (
+        {selectedId && byId.has(selectedId) && (
           <>
-            <div className={styles.legendRow}><VouchIcon dir="in" /> Vouched for {byId.get(selectedId)?.name ?? "them"}</div>
-            <div className={styles.legendRow}><VouchIcon dir="out" /> {byId.get(selectedId)?.name ?? "They"} vouches for</div>
+            <div className={styles.legendRow}><VouchIcon dir="in" /> Vouched for {byId.get(selectedId)!.name}</div>
+            <div className={styles.legendRow}><VouchIcon dir="out" /> {byId.get(selectedId)!.name} vouches for</div>
           </>
         )}
         <div className={styles.legendRow}>

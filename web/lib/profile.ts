@@ -1,5 +1,6 @@
 // The public view of a user: safe to show to anyone. Frontend can import the type too.
 import { VOUCHES_REQUIRED } from "./constants";
+import { TRUST_ROOT } from "./risk";
 import type { UserStatus, UserWithTrust } from "./types";
 
 export type PublicProfile = {
@@ -20,7 +21,7 @@ export function toPublicProfile(u: UserWithTrust): PublicProfile {
     community: u.community,
     status: u.status,
     isRoot: u.is_root,
-    trust: u.displayed_trust,
+    trust: u.is_root ? TRUST_ROOT : u.displayed_trust, // roots were vetted by known humans (risk.ts)
     vouchCount: u.vouch_count,
     vouchesRequired: VOUCHES_REQUIRED,
   };

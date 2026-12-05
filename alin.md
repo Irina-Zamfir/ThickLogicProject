@@ -125,7 +125,8 @@ For each removed user, look at who vouched for them (vouchers **outside** the re
 Protect them with an `ADMIN_TOKEN` header from `.env.local`.
 - `POST /api/admin/trust/run`: runs `sybilrank.py` (child process, locally only; fine for the hackathon).
 - `GET /api/admin/flags`: open flags with members, bridges and deadline.
-- `POST /api/admin/flags/:id/open`, `POST /api/admin/flags/:id/resolve?force=1`
+- `POST /api/admin/flags/:id/open`, `POST /api/admin/flags/:id/resolve?force=1` (the response lists every step with names: `steps`, `log`)
+- `POST /api/admin/mark-ai { userIds, confirm? }`: the admin marks accounts as AI. It creates and opens a flag (frozen, asked to re-verify), exactly as if SybilRank had found them; with `confirm: true` re-verification is skipped and steps 5–6 run now (removal, revoked vouches, cascade, penalties, SybilRank re-run). Roots, removed accounts and anyone already under review are refused. On `/admin/network`: select a person → "Mark as AI" (optionally with everyone they vouched for) → "What happened" lists the steps.
 - `POST /api/admin/demo/reset`: reseeds the demo network.
 
 ---

@@ -12,6 +12,7 @@ import {
 } from "./model";
 
 const TOKEN_KEY = "thicklogic.adminToken";
+type Step = { title: string; detail?: string; done: boolean };
 
 export default function NetworkPage() {
   const [token, setToken] = useState("");
@@ -20,6 +21,7 @@ export default function NetworkPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [log, setLog] = useState<string[]>([]);
+  const [lastSteps, setLastSteps] = useState<{ label: string; stamp: string; steps: Step[] } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showRemoved, setShowRemoved] = useState(false);
   const [search, setSearch] = useState("");
@@ -74,6 +76,7 @@ export default function NetworkPage() {
       const res = await call(method, url, body);
       const detail = res.log ?? (res.removed ? `removed ${res.removed.length}, flag ${res.status}` : res.status ?? "ok");
       setLog((l) => [`${stamp}  ${label}\n${String(detail).trim()}`, ...l].slice(0, 30));
+      if (Array.isArray(res.steps)) setLastSteps({ label, stamp, steps: res.steps });
       await load();
     } catch (e) {
       setLog((l) => [`${stamp}  ${label} FAILED: ${e instanceof Error ? e.message : e}`, ...l]);
@@ -165,12 +168,36 @@ export default function NetworkPage() {
 
         {selected && (
           <UserCard
+            key={selected.id}
             user={selected}
             data={data!}
             busy={!!busy}
             onSelect={setSelectedId}
             onPass={() => act(`Pass re-verification: ${selected.name}`, "POST", "/api/admin/reverify/pass", { userId: selected.id })}
+            onMarkAI={(ids, confirm) => act(
+              `${confirm ? "Confirm AI and remove" : "Flag as AI"}: ${selected.name}${ids.length > 1 ? ` + ${ids.length - 1}` : ""}`,
+              "POST", "/api/admin/mark-ai", { userIds: ids, confirm },
+            )}
           />
+        )}
+
+        {lastSteps && (
+          <section className={styles.card}>
+            <div className={styles.row} style={{ marginBottom: 6 }}>
+              <h2 style={{ margin: 0 }}>What happened</h2>
+              <span className={styles.spacer} />
+              <button className={styles.link} onClick={() => setLastSteps(null)}>Close</button>
+            </div>
+            <div className={styles.muted} style={{ marginBottom: 6 }}>{lastSteps.stamp} · {lastSteps.label}</div>
+            <ol className={styles.steps}>
+              {lastSteps.steps.map((s) => (
+                <li key={s.title} className={s.done ? styles.stepDone : styles.stepWaiting}>
+                  <span className={styles.stepMark} aria-hidden="true">{s.done ? "✓" : "…"}</span>
+                  <span><strong>{s.title.replace(/^\d+\.\s*/, "")}</strong>{s.detail && <span className={styles.muted}>: {s.detail}</span>}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
         )}
 
         <section className={styles.card}>
@@ -272,13 +299,20 @@ function FlagRow({ flag, byId, onSelect, children }: {
   );
 }
 
-function UserCard({ user, data, busy, onSelect, onPass }: {
+function UserCard({ user, data, busy, onSelect, onPass, onMarkAI }: {
   user: NetUser; data: Network; busy: boolean; onSelect: (id: string | null) => void; onPass: () => void;
+  onMarkAI: (ids: string[], confirm: boolean) => void;
 }) {
+  const [withVouchees, setWithVouchees] = useState(false);
   const byId = new Map(data.users.map((u) => [u.id, u]));
   const vouchedBy = data.edges.filter((e) => e.target === user.id);
   const vouchedFor = data.edges.filter((e) => e.source === user.id);
-  const people = (list: typeof vouchedBy, key: "source" | "target") => list.length === 0
+  // Roots, removed accounts and anyone already under review can't be (re)flagged: flagAsAI skips them.
+  const markableUser = (u?: NetUser) => !!u && !u.is_root && u.status !== "removed" && u.status !== "flagged";
+  const canMark = markableUser(user);
+  const markable = vouchedFor.map((e) => e.target).filter((id) => markableUser(byId.get(id)));
+  const ids = withVouchees ? [user.id, ...markable] : [user.id];
+  const people =(list: typeof vouchedBy, key: "source" | "target") => list.length === 0
     ? <span className={styles.muted}>nobody</span>
     : list.map((e, i) => {
       const other = byId.get(e[key]);
@@ -324,6 +358,37 @@ function UserCard({ user, data, busy, onSelect, onPass }: {
       {user.status === "flagged" && (
         <div className={styles.row} style={{ marginTop: 8 }}>
           <button className={styles.button} disabled={busy} onClick={onPass}>Pass re-verification (demo)</button>
+        </div>
+      )}
+      {canMark && (
+        <div className={styles.markAI}>
+          <strong>Mark as AI</strong>
+          <span className={styles.muted}>
+            Runs the same defense as a SybilRank flag. “Flag” freezes them and asks them to re-verify;
+            “Confirm” skips re-verification and removes them now, with every step after it.
+          </span>
+          {markable.length > 0 && (
+            <label className={styles.check}>
+              <input type="checkbox" checked={withVouchees} onChange={(e) => setWithVouchees(e.target.checked)} />
+              {" "}also the {markable.length} they vouched for
+            </label>
+          )}
+          <div className={styles.row}>
+            <button className={styles.button} disabled={busy} onClick={() => onMarkAI(ids, false)}>
+              Flag as AI (re-verify)
+            </button>
+            <button
+              className={`${styles.button} ${styles.danger}`}
+              disabled={busy}
+              onClick={() => {
+                if (confirm(`Remove ${ids.length === 1 ? user.name : `${ids.length} accounts`} as AI now? This revokes their vouches and penalizes whoever vouched for them.`)) {
+                  onMarkAI(ids, true);
+                }
+              }}
+            >
+              Confirm AI &amp; remove now
+            </button>
+          </div>
         </div>
       )}
     </section>

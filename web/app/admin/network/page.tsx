@@ -167,7 +167,12 @@ export default function NetworkPage() {
     [showClusters, data],
   );
   const overlayClusters = useMemo(
-    () => clusterInfo?.clusters.map((c) => ({ id: c.id, label: c.label, members: c.members, flagged: !!c.flag && (c.flag.status === "open" || c.flag.status === "reverifying") })) ?? null,
+    () => clusterInfo?.clusters.map((c) => ({
+      id: c.id, label: c.label, members: c.members,
+      flagged: !!c.flag && (c.flag.status === "open" || c.flag.status === "reverifying"),
+      lean: c.lean, leanText: c.leanText, density: c.signals.density,
+      facts: c.hints.map((h) => ({ label: h.label, value: h.value, baseline: h.baseline, lean: h.lean })),
+    })) ?? null,
     [clusterInfo],
   );
   const activeCluster = clusterInfo?.clusters.find((c) => c.id === selectedCluster) ?? null;

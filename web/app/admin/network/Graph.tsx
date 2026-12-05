@@ -12,6 +12,13 @@ import { TrustRiskBar } from "./TrustRiskBar";
 type View = { k: number; tx: number; ty: number };
 const BULK_EDGES = 2500; // above this many vouches, plain ones are drawn as one path (large test network)
 const fmtSigned = (n: number) => (n > 0 ? `+${n}` : String(n));
+type Lean = "human" | "ai" | "neutral";
+const LEAN_WORD: Record<Lean, string> = { human: "human-like", ai: "AI-like", neutral: "no lean" };
+export type OverlayCluster = {
+  id: string; label: string; members: string[]; flagged: boolean;
+  lean: Lean; leanText: string; density: number;
+  facts: { label: string; value: string; baseline: string; lean: Lean }[];
+};
 type Props = {
   users: NetUser[];
   edges: NetEdge[];
@@ -23,7 +30,7 @@ type Props = {
   reveal?: { shown: Set<string>; newest: string | null } | null;
   overlay?: ReactNode;
   /** Cluster overlay: an outline around each low-trust cluster, clickable. */
-  clusters?: { id: string; label: string; members: string[]; flagged: boolean }[] | null;
+  clusters?: OverlayCluster[] | null;
   selectedCluster?: string | null;
   onSelectCluster?: (id: string | null) => void;
 };
@@ -78,6 +85,7 @@ export default function Graph({
     setUserView(null);
   }
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [hoverCluster, setHoverCluster] = useState<{ id: string; x: number; y: number } | null>(null);
   const drag = useRef<{ x: number; y: number; tx: number; ty: number; moved: boolean } | null>(null);
 
   const byId = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
@@ -101,15 +109,18 @@ export default function Graph({
     return () => ro.disconnect();
   }, []);
 
+  const hasClusters = !!clusters?.length;
   // the view that fits every visible node on the canvas
   const fitted = useMemo<View>(() => {
     const pts = users.map((u) => positions.get(u.id)).filter(Boolean) as Point[];
     if (pts.length === 0) return { k: 1, tx: size.w / 2, ty: size.h / 2 };
     const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    const k = Math.min(size.w / (x1 - x0 + 80), size.h / (y1 - y0 + 80), 4);
-    return { k, tx: size.w / 2 - k * (x0 + x1) / 2, ty: size.h / 2 - k * (y0 + y1) / 2 };
-  }, [users, positions, size, layoutVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+    // with the cluster overlay on, leave room above for the two-line cluster labels
+    const top = hasClusters ? 70 : 0;
+    const k = Math.min(size.w / (x1 - x0 + 80), (size.h - top) / (y1 - y0 + 80), 4);
+    return { k, tx: size.w / 2 - k * (x0 + x1) / 2, ty: top + (size.h - top) / 2 - k * (y0 + y1) / 2 };
+  }, [users, positions, size, layoutVersion, hasClusters]); // eslint-disable-line react-hooks/exhaustive-deps
   const view = userView ?? fitted;
   const fittedRef = useRef(fitted);
   useEffect(() => { fittedRef.current = fitted; }, [fitted]);
@@ -134,6 +145,7 @@ export default function Graph({
 
   const scale = 1 / Math.sqrt(view.k); // keep marks readable at every zoom level
   const hovered = hover ? byId.get(hover.id) : null;
+  const hoveredCluster = hoverCluster ? clusters?.find((c) => c.id === hoverCluster.id) ?? null : null;
   // growth animation: draw only who has joined so far; newcomers pop in and their vouches draw in
   const drawnUsers = useMemo(() => (reveal ? users.filter((u) => reveal.shown.has(u.id)) : users), [users, reveal]);
   const drawnEdges = useMemo(
@@ -248,16 +260,27 @@ export default function Graph({
     const top = hull.reduce((a, q) => (q.y < a.y ? q : a));
     const selected = selectedCluster === c.id;
     return (
-      <g key={c.id} data-cluster={c.id} style={{ cursor: "pointer" }}>
+      <g
+        key={c.id} data-cluster={c.id} style={{ cursor: "pointer" }}
+        onPointerMove={(ev) => {
+          const box = wrap.current!.getBoundingClientRect();
+          setHoverCluster({ id: c.id, x: ev.clientX - box.left, y: ev.clientY - box.top });
+        }}
+        onPointerLeave={() => setHoverCluster((h) => (h?.id === c.id ? null : h))}
+      >
         <path
           d={`M${hull.map((q) => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join("L")}Z`}
           fill="var(--ink)" fillOpacity={selected ? 0.1 : 0.05}
           stroke="var(--ink)" strokeOpacity={selected ? 0.9 : 0.5} strokeWidth={(selected ? 2.2 : 1.3) * scale}
           strokeLinejoin="round" strokeDasharray={c.flagged ? undefined : `${4 * scale} ${3 * scale}`}
         />
-        <text x={top.x} y={top.y - 6 * scale} textAnchor="middle" fontSize={12 * scale} fontWeight={600}
+        <text x={top.x} y={top.y - 21 * scale} textAnchor="middle" fontSize={12 * scale} fontWeight={600}
           fill="var(--ink)" stroke="var(--surface)" strokeWidth={3 * scale} paintOrder="stroke">
-          {c.label} · {c.members.length}{c.flagged ? " · flagged" : ""}
+          {c.label} · {c.members.length} accounts{c.flagged ? " · flagged" : ""}
+        </text>
+        <text x={top.x} y={top.y - 7 * scale} textAnchor="middle" fontSize={11 * scale}
+          fill="var(--ink-2)" stroke="var(--surface)" strokeWidth={3 * scale} paintOrder="stroke">
+          {c.leanText}
         </text>
       </g>
     );
@@ -354,6 +377,39 @@ export default function Graph({
             ))}
           <div className={`${styles.num} ${styles.muted}`}>{hovered.vouch_count} vouches · {hovered.strikes} strikes</div>
           {!hovered.can_vouch && hovered.status !== "removed" && <div className={styles.muted}>Can&apos;t vouch</div>}
+        </div>
+      )}
+
+      {!hovered && hoveredCluster && hoverCluster && (
+        <div
+          className={`${styles.tooltip} ${styles.clusterTip}`}
+          style={{
+            // right half: open to the left of the cursor so the card isn't cut off by the side panel
+            ...(hoverCluster.x > size.w / 2 ? { right: size.w - hoverCluster.x + 14 } : { left: hoverCluster.x + 14 }),
+            top: Math.max(4, Math.min(hoverCluster.y + 14, size.h - 240)),
+          }}
+        >
+          <strong>Cluster {hoveredCluster.label}</strong>{" "}
+          <span className={styles.muted}>{hoveredCluster.flagged ? "flagged" : "not flagged yet"}</span>
+          <div className={`${styles.num} ${styles.muted}`}>
+            {hoveredCluster.members.length} accounts · {Math.round(hoveredCluster.density * 100)}% of pairs vouch for each other
+          </div>
+          <div><strong>{hoveredCluster.leanText}</strong></div>
+          <table className={styles.tipTable}>
+            <tbody>
+              {hoveredCluster.facts.map((f) => (
+                <tr key={f.label}>
+                  <td>{f.label.replace(/ \(.*\)$/, "")}</td>
+                  <td className={styles.num}>
+                    {f.value}
+                    {f.baseline && <span className={styles.muted}> vs {f.baseline}</span>}
+                  </td>
+                  <td className={styles.muted}>{LEAN_WORD[f.lean]}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className={styles.muted}>Click for the reasoning. Re-verification decides.</div>
         </div>
       )}
 

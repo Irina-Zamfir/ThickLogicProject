@@ -183,16 +183,17 @@ test("sample network: SybilRank catches the fake ring; removing the sample leave
   const before = JSON.stringify([...store.m.entries()].filter(([k]) => !k.startsWith("config#version")), (k, v) => (v === null && k !== "" ? undefined : v));
   const loaded = await api({ action: "loadSample", adminKey: "k" });
   assert.equal(loaded.sampleLoaded, true);
-  assert.equal(loaded.everyone.length, 25, "raisa, irina and 23 sample people");
+  assert.equal(loaded.everyone.length, 48, "raisa, irina and 46 sample people");
   await rejects(api({ action: "loadSample", adminKey: "k" }), "sample_loaded");
   assert.equal(loaded.export.length, 1, "sample pairs are never exported");
 
   const r = await api({ action: "verifyTree", adminKey: "k" });
-  assert.equal(r.run.clusters.length, 1);
-  assert.deepEqual(r.run.clusters[0].memberIds, ["iulia", "matei", "sorin", "vlad"]);
-  assert.deepEqual(r.run.clusters[0].bridgeIds, ["bogdan"]);
-  const res = await api({ action: "resolveFlag", adminKey: "k", flagId: r.flags[0].id, force: true });
-  assert.deepEqual(res.resolved.removed.sort(), ["iulia", "matei", "sorin", "vlad"]);
+  // exactly the two AI clusters, nobody real
+  const found = Object.fromEntries(r.run.clusters.map((c) => [c.memberIds.join(","), c.bridgeIds.join(",")]));
+  assert.deepEqual(found, { "costel,iulia,marcel,matei,sorin,vlad": "bogdan", "denis,florin,gabi,lucian,robert": "sofia,tudor" });
+  const ring = r.flags.find((f) => f.memberIds.includes("vlad"));
+  const res = await api({ action: "resolveFlag", adminKey: "k", flagId: ring.id, force: true });
+  assert.deepEqual(res.resolved.removed.sort(), ["costel", "iulia", "marcel", "matei", "sorin", "vlad"]);
   assert.ok(res.resolved.report.restricted.includes("bogdan"));
 
   const cleared = await api({ action: "clearSample", adminKey: "k" });

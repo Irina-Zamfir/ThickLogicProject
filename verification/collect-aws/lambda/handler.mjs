@@ -499,7 +499,27 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
         // the fake ring: in through Bogdan only, then vouching for each other
         ["vlad", "bogdan", "coworker"],
         ["sorin", "vlad", "friend"], ["matei", "sorin", "friend"], ["iulia", "matei", "friend"],
-        ["vlad", "matei", "friend"], ["sorin", "iulia", "friend"], ["matei", "vlad", "friend"], ["iulia", "sorin", "friend"], ["iulia", "vlad", "friend"],
+        ["vlad", "matei", "friend"], ["sorin", "iulia", "friend"], ["matei", "vlad", "friend"], ["iulia", "sorin", "friend"], ["iulia", "vlad", "friend"], 
+        ["costel", "vlad", "friend"], ["costel", "iulia", "friend"], ["marcel", "costel", "friend"], ["marcel", "matei", "friend"], ["vlad", "marcel", "friend"], ["sorin", "costel", "friend"],
+        // friend of a friend of a friend: a chain out from Paul, each one brought in by the last
+        ["ovidiu", "paul", "friend"], ["ovidiu", "alina", "friend"], ["stefan", "ovidiu", "friend"], ["bianca", "stefan", "friend"],
+        ["cosmin", "bianca", "friend"], ["stefan", "bianca", "friend"], ["bianca", "cosmin", "roommate"],
+        // a coworker group at Bogdan and Mihai's office
+        ["diana", "bogdan", "coworker"], ["diana", "mihai", "coworker"], ["emil", "diana", "coworker"], ["emil", "bogdan", "coworker"],
+        ["horia", "emil", "coworker"], ["horia", "diana", "coworker"], ["horia", "tudor", "friend"], ["diana", "emil", "coworker"],
+        // Sofia's classmates, and their teacher
+        ["rares", "sofia", "classmate"], ["ilinca", "sofia", "classmate"], ["ilinca", "rares", "classmate"], ["rares", "ilinca", "classmate"],
+        ["rares", "ioana", "classmate"], ["ilinca", "nadia", "teacher"], ["nadia", "victor", "coworker"], ["nadia", "laura", "friend"],
+        // Carmen's apartment block
+        ["petru", "carmen", "neighbor"], ["petru", "maria", "neighbor"], ["silvia", "petru", "partner"], ["petru", "silvia", "partner"], ["silvia", "carmen", "neighbor"],
+        // a second AI cluster, let in by two people (Tudor and Sofia), vouching for each other
+        ["robert", "tudor", "coworker"], ["denis", "sofia", "classmate"],
+        ["denis", "robert", "friend"], ["florin", "denis", "friend"], ["gabi", "florin", "friend"], ["lucian", "gabi", "friend"],
+        ["robert", "lucian", "friend"], ["florin", "robert", "friend"], ["gabi", "denis", "friend"], ["lucian", "florin", "friend"], ["robert", "gabi", "friend"],
+        // pairs that aren't settled: the chain goes on (Luca and Andreea are waiting for answers),
+        // Radu said he doesn't know Ion, and Petra's answers with Laura had too little in common
+        ["luca", "cosmin", "friend", "pending"], ["andreea", "ana", "friend", "pending"],
+        ["ion", "radu", "coworker", "declined"], ["petra", "laura", "friend", "failed"],
       ];
       // Everyone in the sample, named from their ID (ana -> Ana).
       const people = [...new Set(vouchesSample.flatMap(([a, b]) => [a, b]))].filter((id) => id !== R).map((id) => id[0].toUpperCase() + id.slice(1));
@@ -513,12 +533,15 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
       }
       const nameOf = (id) => (id === R ? s.people[R].name : people.find((n) => nameId(n) === id));
       let i = 0;
-      for (const [newcomer, member, relation] of vouchesSample) {
-        const pid = `sample-${String(++i).padStart(2, "0")}`;
+      for (const [newcomer, member, relation, state = "passed"] of vouchesSample) {
+        const pid = `sample-${String(++i).padStart(3, "0")}`;
         await store.put({ pk: "pair#" + pid, pid, kind: "join", sample: true, newcomer, member, relation,
           questions: pickQuestions(bank, relation, { newcomer: nameOf(newcomer), member: nameOf(member) }),
-          at: new Date(start + i * 3600_000).toISOString(), newcomerDone: true, memberDone: true,
-          scoring: "done", outcome: "passed", score: 12 + ((i * 7) % 13), reasons: ["Sample pair: no AI check was run."] }, { unique: true });
+          at: new Date(start + i * 3600_000).toISOString(),
+          ...(state === "pending" ? { newcomerDone: false, memberDone: false }
+            : state === "declined" ? { newcomerDone: true, memberDone: false, declined: true, declinedAt: iso() }
+            : { newcomerDone: true, memberDone: true, scoring: "done", outcome: state, score: state === "failed" ? 4 : 12 + ((i * 7) % 13),
+                reasons: [state === "failed" ? "Sample pair: too little in common (no AI check was run)." : "Sample pair: no AI check was run."] }) }, { unique: true });
       }
       await store.bump("config#version");
       return actions.admin({ adminKey: key });

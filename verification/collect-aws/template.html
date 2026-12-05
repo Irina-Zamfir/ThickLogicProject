@@ -261,7 +261,7 @@ function homeView() {
   const restricted = me.restricted ? `<p class="err">You can't vouch for anyone any more: ${esc(me.restricted)}</p>` : "";
   return `<div class="topbar">${others.length ? `<span>Switch to</span>${others.map((a) => `<button class="alt" data-switch="${esc(a.id)}">${esc(a.id)}</button>`).join("")}` : ""}<button id="newPerson">New person</button>${me.root ? (S.people.some((p) => p.sample)
     ? `<button class="alt" id="mockOff" ${S.busy ? "disabled" : ""}>Remove mock network</button>`
-    : `<button class="alt" id="mockOn" ${S.busy ? "disabled" : ""} title="Adds four families with their friends and coworkers, and a ring of 4 fakes that got in through Bogdan">Mock network</button>`) : ""}</div>
+    : `<button class="alt" id="mockOn" ${S.busy ? "disabled" : ""} title="Adds 46 people: families, friends of friends, coworkers, classmates, neighbours, and two AI clusters">Mock network</button>`) : ""}</div>
   ${S.toast && !toVouch.length ? `<div class="toast" role="status"><span>${esc(S.toast)}</span><button id="toastOk">OK</button></div>` : ""}${alarm}${banner}<h1>Hi ${esc(me.name)}</h1>${restricted}
   <p class="lede">Your ID is <b>${esc(me.id)}</b>. ${me.root ? "You're the root. " : me.byRoot ? "You're verified human: the root vouched for you. " : me.human ? "You're verified human: 3 people vouched for you. " : inNet ? `You have ${me.vouches} of ${NEED} vouches. ` : ""}${inNet ? "Give your ID to people you know so they can join through you." : "Once you and your voucher have both answered, others can use it to join through you."}
   ${todo.length ? ` You have ${todo.length === 1 ? "a pair" : todo.length + " pairs"} to answer. Answer alone, and don't compare notes until you've both finished.` : ""}</p>
@@ -304,7 +304,7 @@ function defenseView(a) {
     <p>Runs Alin's SybilRank over every vouch. Trust spreads out from you for only a few steps, so a group that got in through one or two people ends up with little of it. Groups of 3 or more below the cutoff are flagged: frozen, unable to vouch, and asked to re-verify. Whoever doesn't pass is removed, and whoever vouched them in gets a strike.</p>
     <div class="row" style="margin-top:0"><button class="red" id="verifyTree" ${S.busy ? "disabled" : ""}>Verify my tree</button>
       ${a.sampleLoaded ? `<button class="alt" id="clearSample" ${S.busy ? "disabled" : ""}>Remove sample data</button>` : `<button class="alt" id="loadSample" ${S.busy ? "disabled" : ""}>Load sample network</button>`}</div>
-    ${a.sampleLoaded ? "" : `<p class="hint">The sample adds four families (19 people) with their friends, coworkers and neighbours around you, and a ring of 4 fakes (Vlad, Sorin, Matei, Iulia) that got in through Bogdan alone. No AI calls, left out of the export, and removable in one click.</p>`}${run}
+    ${a.sampleLoaded ? "" : `<p class="hint">The sample adds 46 people: four families, a chain of friends of friends, an office, a class, an apartment block, pairs still waiting or turned down, and two AI clusters: 6 fakes let in by Bogdan, and 5 let in by Tudor and Sofia. No AI calls, left out of the export, and removable in one click.</p>`}${run}
     ${a.flags.map(flagBox).join("")}
     <h3 style="margin-top:22px">Everyone</h3><div class="scroll"><table class="t"><thead><tr><th>Person</th><th>Status</th><th class="n">Vouches</th><th class="n">Trust</th><th class="n">Strikes</th></tr></thead>
     <tbody>${a.everyone.map((p) => `<tr><td>${esc(p.name)} <span class="meta">(${esc(p.id)})</span>${p.restricted ? `<div class="why">Can't vouch: ${esc(p.restricted)}</div>` : ""}</td><td>${esc(p.root ? "root" : p.status)}</td><td class="n">${esc(p.vouches)}</td><td class="n">${p.root ? "root" : p.trust == null ? "–" : esc(p.trust.toFixed(2))}</td><td class="n">${esc(p.strikes)}</td></tr>`).join("")}</tbody></table></div>
@@ -337,46 +337,107 @@ function adminView() {
 const seen = new Set();
 let firstDraw = true;
 const view = { k: 0, tx: 0, ty: 0 }; // k = 0: fit everything on the next draw
-let mapCache = { key: "", lay: null };
+let mapCache = { key: "", lay: null }, mapHover = null;
 const mapBox = () => `<div class="legend"><span><i style="border-color:var(--kin)"></i>family</span><span><i style="border-color:var(--pal)"></i>friends</span><span><i style="border-color:var(--work)"></i>work and school</span><span><i style="border-color:var(--mut)"></i>neighbours</span><span><i class="p"></i>waiting for answers</span><span><b class="k" style="background:var(--blue)"></b>root</span><span><b class="k" style="background:var(--darkgreen);box-shadow:0 0 0 2px var(--panel),0 0 0 3.5px var(--blue)"></b>vouched by root</span><span><b class="k" style="background:var(--green)"></b>10+ vouches</span><span><b class="k" style="border:1.5px solid var(--green)"></b>5–9 vouches</span><span><b class="k" style="background:var(--yellow)"></b>under 5</span><span><b class="k" style="background:var(--red)"></b>let a suspected AI cluster in</span><span><b class="k" style="background:var(--darkred)"></b>suspected AI cluster</span><span><b class="k" style="border:1.5px solid var(--ink)"></b>ring: you</span><span>drag to move, scroll to zoom</span></div><div class="map"><svg id="mapSvg" role="img" aria-label="Map of who vouched for whom"></svg>
   <div class="mapctl"><button class="alt" id="mapIn" aria-label="Zoom in">+</button><button class="alt" id="mapOut" aria-label="Zoom out">−</button><button class="alt" id="mapFit" aria-label="Show everyone">Fit</button></div></div>`;
 function layout(people, edges, rootId) {
   const byId = Object.fromEntries(people.map((p) => [p.id, p]));
-  const nb = {};
-  const links = [], seenL = new Set();
-  for (const e of edges) {
+  const nb = {}, links = [], seenL = new Set();
+  for (const e of [...edges].sort((a, b) => b.done - a.done)) { // a finished vouch wins over a pending one
     if (!byId[e.from] || !byId[e.to] || e.from === e.to) continue;
     const k = [e.from, e.to].sort().join("|");
+    if (seenL.has(k)) continue; // one line per pair, even if they vouched for each other both ways
+    seenL.add(k); links.push([e.from, e.to, e]);
     (nb[e.from] ||= []).push(e.to); (nb[e.to] ||= []).push(e.from);
-    if (!seenL.has(k)) { seenL.add(k); links.push([e.from, e.to]); }
   }
   // Only people connected to the root are drawn; seed them by distance from the root (deterministic).
   const depth = { [rootId]: 0 }, order = [rootId];
   for (let i = 0; i < order.length; i++) for (const v of nb[order[i]] || []) if (!(v in depth)) { depth[v] = depth[order[i]] + 1; order.push(v); }
-  const pos = {};
-  order.forEach((id, i) => { const a = i * 2.39996, d = depth[id]; pos[id] = [Math.cos(a) * d, Math.sin(a) * d]; });
-  const ids = order, n = ids.length;
-  for (let it = 0, T = 0.6; it < 300; it++, T *= 0.985) {
+  const ids = order, n = ids.length, deg = (id) => (nb[id] || []).length + 1;
+  // Groups (a family, an office, a class): label propagation, family ties count triple. Deterministic.
+  const wOf = (e) => (KIN.includes(e.relation) ? 3 : 1);
+  const adjW = {};
+  for (const [a, b, e] of links) { (adjW[a] ||= []).push([b, wOf(e)]); (adjW[b] ||= []).push([a, wOf(e)]); }
+  const group = Object.fromEntries(ids.map((id, i) => [id, i]));
+  for (let round = 0; round < 12; round++) {
+    let changed = false;
+    for (const id of ids) {
+      if (id === rootId) continue;
+      const score = {};
+      for (const [v, w] of adjW[id] || []) if (v !== rootId) score[group[v]] = (score[group[v]] || 0) + w;
+      let best = group[id], bs = score[best] || 0;
+      for (const [g, sc] of Object.entries(score)) if (sc > bs || (sc === bs && +g < best)) { best = +g; bs = sc; }
+      if (best !== group[id]) { group[id] = best; changed = true; }
+    }
+    if (!changed) break;
+  }
+  // Place the groups around the root like petals: linked groups side by side, groups further
+  // from the root further out. Inside a group, people sit in a small sunflower spiral.
+  const members = {};
+  for (const id of ids) if (id !== rootId) (members[group[id]] ||= []).push(id);
+  const gids = Object.keys(members).map(Number);
+  const tie = (g, h) => links.reduce((s, [a, b]) => s + ((group[a] === g && group[b] === h) || (group[a] === h && group[b] === g) ? 1 : 0), 0);
+  // Order the groups around the circle so linked groups sit side by side: start from the greedy order
+  // (biggest first, then the most linked), then move each group toward the groups it's tied to.
+  let gOrder = [];
+  if (gids.length) {
+    const left = new Set(gids);
+    let cur = gids.reduce((a, b) => (members[b].length > members[a].length ? b : a));
+    while (true) {
+      gOrder.push(cur); left.delete(cur);
+      if (!left.size) break;
+      let best = null, bt = -1;
+      for (const g of left) { const tg = tie(cur, g) * 10 + gOrder.reduce((s, h) => s + tie(h, g), 0); if (tg > bt || (tg === bt && members[g].length > members[best].length)) { best = g; bt = tg; } }
+      cur = best;
+    }
+    const cost = (ord) => { let c = 0; const m = ord.length; ord.forEach((g, i) => ord.forEach((h, j) => { if (j > i) { const d = Math.min(j - i, m - (j - i)); c += tie(g, h) * d; } })); return c; };
+    for (let improved = true, guard = 0; improved && guard < 50; guard++) {
+      improved = false;
+      for (let i = 0; i < gOrder.length; i++) for (let j = i + 1; j < gOrder.length; j++) {
+        const o = gOrder.slice(); [o[i], o[j]] = [o[j], o[i]];
+        if (cost(o) < cost(gOrder)) { gOrder = o; improved = true; }
+      }
+    }
+  }
+  const size = (g) => Math.sqrt(members[g].length) + 0.8;
+  const total = gOrder.reduce((s, g) => s + size(g), 0);
+  const pos = { [rootId]: [0, 0] };
+  let ang = -Math.PI / 2;
+  for (const g of gOrder) {
+    const span = (2 * Math.PI * size(g)) / total, a = ang + span / 2;
+    ang += span;
+    const dmin = Math.min(...members[g].map((id) => depth[id]));
+    const R = 2.2 + Math.sqrt(members[g].length) * 0.55 + (dmin - 1) * 1.6;
+    const cx = Math.cos(a) * R, cy = Math.sin(a) * R;
+    members[g].sort((x, y) => depth[x] - depth[y]).forEach((id, i) => {
+      const r = 0.42 * Math.sqrt(i), t2 = i * 2.39996;
+      pos[id] = [cx + Math.cos(t2) * r, cy + Math.sin(t2) * r];
+    });
+  }
+  // A short relaxing pass: people push each other apart, a group holds together, then it settles.
+  for (let it = 0; it < 160; it++) {
+    const T = 0.25 * (1 - it / 160) + 0.005;
     const disp = Object.fromEntries(ids.map((id) => [id, [0, 0]]));
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
       const a = ids[i], b = ids[j];
-      let dx = pos[a][0] - pos[b][0], dy = pos[a][1] - pos[b][1], d = Math.hypot(dx, dy);
-      if (d < 1e-3) { dx = 0.01 * (i - j); dy = 0.01; d = Math.hypot(dx, dy); }
-      const f = 1 / (d * d);
+      let dx = pos[a][0] - pos[b][0], dy = pos[a][1] - pos[b][1], d2 = dx * dx + dy * dy;
+      if (d2 > 4) continue;
+      if (d2 < 1e-4) { dx = 0.01 * (i - j); dy = 0.01; d2 = 1e-4; }
+      const f = 0.06 / d2;
       disp[a][0] += dx * f; disp[a][1] += dy * f; disp[b][0] -= dx * f; disp[b][1] -= dy * f;
     }
     for (const [a, b] of links) {
-      const dx = pos[a][0] - pos[b][0], dy = pos[a][1] - pos[b][1], d = Math.hypot(dx, dy), f = d;
+      if (group[a] !== group[b]) continue;
+      const dx = pos[a][0] - pos[b][0], dy = pos[a][1] - pos[b][1], d = Math.hypot(dx, dy), f = 0.08 * Math.max(0, d - 0.5) / (d || 1);
       disp[a][0] -= dx * f; disp[a][1] -= dy * f; disp[b][0] += dx * f; disp[b][1] += dy * f;
     }
     for (const id of ids) {
       if (id === rootId) continue;
-      disp[id][0] -= pos[id][0] * 0.05; disp[id][1] -= pos[id][1] * 0.05;
-      const [x, y] = disp[id], L = Math.hypot(x, y) || 1, s = Math.min(L, T) / L;
-      pos[id][0] += x * s; pos[id][1] += y * s;
+      const [x, y] = disp[id], L = Math.hypot(x, y) || 1, sc = Math.min(L, T) / L;
+      pos[id][0] += x * sc; pos[id][1] += y * sc;
     }
   }
-  return { pos, links, byId };
+  return { pos, links, byId, group };
 }
 const mapRO = new ResizeObserver(() => drawMap());
 function fitView(pos, W, H) {
@@ -393,19 +454,22 @@ function drawMap() {
   if (!root) { svg.innerHTML = ""; return; }
   const W = svg.clientWidth, H = svg.clientHeight;
   if (!W || !H) return;
-  const key = JSON.stringify([root.id, people.map((p) => p.id), (edges || []).map((e) => [e.from, e.to])]);
+  const key = JSON.stringify([root.id, people.map((p) => p.id), (edges || []).map((e) => [e.from, e.to, e.done])]);
   if (mapCache.key !== key) mapCache = { key, lay: layout(people, edges || [], root.id) };
-  const { pos, byId } = mapCache.lay;
+  const { pos, byId, links, group } = mapCache.lay;
   if (!view.k) fitView(pos, W, H);
   const xy = (id) => [view.tx + pos[id][0] * view.k, view.ty + pos[id][1] * view.k];
   const rad = (id) => (id === root.id ? 6 : 3.5);
   let g = "";
-  for (const e of edges || []) {
+  const hov = pos[mapHover] ? mapHover : null; // pointing at someone: show only their lines
+  for (const [, , e] of links) {
     if (!pos[e.from] || !pos[e.to]) continue;
     const [x1, y1] = xy(e.from), [x2, y2] = xy(e.to);
-    g += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${e.done ? relColor(e.relation) : "var(--mut)"}" stroke-opacity="${e.done ? 0.6 : 0.3}" stroke-width="1" ${e.done ? "" : 'stroke-dasharray="3 3"'}/>`;
+    g += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${e.done ? relColor(e.relation) : "var(--mut)"}" stroke-opacity="${hov ? (e.from === hov || e.to === hov ? 0.95 : 0.06) : !e.done ? 0.3 : group[e.from] === group[e.to] || e.from === root.id || e.to === root.id ? 0.75 : 0.13}" ${hov && (e.from === hov || e.to === hov) ? 'stroke-width="1.6"' : ""} stroke-width="1" ${e.done ? "" : 'stroke-dasharray="3 3"'}/>`;
   }
   const meId = adm ? null : S.me?.id;
+  const adjOf = {};
+  for (const [a, b] of links) { (adjOf[a] ||= []).push(b); (adjOf[b] ||= []).push(a); }
   for (const id of Object.keys(pos)) {
     const [x, y] = xy(id), p = byId[id], r = rad(id), isRoot = id === root.id, fresh = !firstDraw && !seen.has(id);
     seen.add(id);
@@ -414,7 +478,7 @@ function drawMap() {
       : isRoot ? ["var(--blue)", "var(--blue)"] : p.byRoot ? ["var(--darkgreen)", "var(--darkgreen)"]
       : p.vouches >= 10 ? ["var(--green)", "var(--green)"] : p.vouches >= 5 ? ["var(--panel)", "var(--green)"] : ["var(--yellow)", "var(--yellow)"];
     const ring = p.byRoot && !p.flagged && !p.bridge ? `<circle r="${r + 2.2}" fill="none" stroke="var(--blue)" stroke-width="1.3"/>` : "";
-    g += `<g transform="translate(${x} ${y})"><title>${esc(p.name)}</title><g class="${fresh ? "pop" : ""}">${id === meId ? `<circle r="${r + 5}" fill="none" stroke="var(--ink)" stroke-width="1"/>` : ""}${ring}<circle r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="1.4"/><circle r="8" fill="transparent"/></g></g>`;
+    g += `<g data-id="${esc(id)}" opacity="${hov && hov !== id && !(adjOf[hov] || []).includes(id) ? 0.35 : 1}" transform="translate(${x} ${y})"><title>${esc(p.name)}</title><g class="${fresh ? "pop" : ""}">${id === meId ? `<circle r="${r + 5}" fill="none" stroke="var(--ink)" stroke-width="1"/>` : ""}${ring}<circle r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="1.4"/><circle r="8" fill="transparent"/></g></g>`;
   }
   svg.innerHTML = g;
   firstDraw = false;
@@ -450,6 +514,8 @@ function bindMap(svg) {
     pinch = d;
   });
   const up = (ev) => { pts.delete(ev.pointerId); pinch = 0; if (!pts.size) svg.classList.remove("grab"); };
+  svg.addEventListener("pointerover", (ev) => { if (pts.size) return; const id = ev.target.closest?.("[data-id]")?.dataset.id ?? null; if (id !== mapHover) { mapHover = id; drawMap(); } });
+  svg.addEventListener("pointerleave", () => { if (mapHover) { mapHover = null; drawMap(); } });
   svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
 }
 

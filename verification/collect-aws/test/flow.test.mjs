@@ -249,3 +249,45 @@ test("AI attack: the impostor answers first, the member answers, the normal chec
   // A second attack with the same name gets its own ID.
   assert.equal((await api({ action: "aiAttack", adminKey: "secret-admin", name: "Andrei", target: "raisa", relation: "friend" })).attacker, "andrei-2");
 });
+
+test("AI agents: Fake-Irina waits for the real Raisa, the untrained coworker fails, reruns start fresh", async () => {
+  const demoData = JSON.parse(readFileSync(new URL("../demo-data.json", import.meta.url), "utf8"));
+  const cast = JSON.parse(readFileSync(new URL("../demo-agents.json", import.meta.url), "utf8"));
+  const calls = [];
+  const agent = async (input) => { calls.push(input); return { answers: input.questions.map(() => ["a", "b", "c"]), seconds: 2 }; };
+  const { api, store } = fresh({ requirePin: false, agent, scorer: fakeScorer("failed"), cast, demoData });
+  const key = { adminKey: "secret-admin" };
+  await api({ action: "resetDemo", ...key });
+  const done = async () => { for (let i = 0; i < 400; i++) { if (!(await store.get("config#scenario")).running) return; await new Promise((r) => setTimeout(r, 5)); } throw new Error("scenario hung"); };
+
+  // 1. Fake-Irina answers, then waits for the real Raisa (no simulated Raisa).
+  await api({ action: "runScenario", ...key, name: "fakeIrina" }); await done();
+  assert.equal(calls.length, 1); assert.equal(calls[0].persona, "impostor"); assert.equal(calls[0].names.member, "Raisa");
+  let adm = await api({ action: "admin", ...key });
+  let t = adm.attacks.find((x) => x.scenario === "fakeIrina");
+  assert.equal(t.attacker, "irina-2"); assert.equal(t.newcomerDone, true); assert.equal(t.memberDone, false);
+  const raisa = await api({ action: "login", id: "raisa" });
+  const req = raisa.pairs.find((p) => p.partner === "irina-2");
+  assert.equal(req.role, "member"); assert.equal(req.theyAre, "friend");
+  await api({ action: "answer", id: "raisa", pid: req.pid, answers: ans("r"), seconds: secs });
+  adm = await api({ action: "admin", ...key });
+  t = adm.attacks.find((x) => x.scenario === "fakeIrina");
+  assert.equal(t.outcome, "failed"); assert.ok(t.humanAnswers);
+  assert.equal(adm.everyone.find((p) => p.id === "irina-2").status, "joining");
+
+  // 2. The untrained coworker: Elisabeta is simulated from memory; the AI knows nothing.
+  await api({ action: "runScenario", ...key, name: "coworker" }); await done();
+  const [atk, hum] = calls.slice(1);
+  assert.equal(atk.knowledge, ""); assert.equal(hum.persona, "human"); assert.equal(hum.names.member, "Elisabeta");
+  adm = await api({ action: "admin", ...key });
+  assert.equal(adm.attacks.find((x) => x.scenario === "coworker").outcome, "failed");
+
+  // Running again starts fresh: same IDs, one card each.
+  await api({ action: "runScenario", ...key, name: "fakeIrina" }); await done();
+  adm = await api({ action: "admin", ...key });
+  assert.equal(adm.attacks.filter((x) => x.scenario === "fakeIrina").length, 1);
+  assert.ok(adm.everyone.some((p) => p.id === "irina-2")); assert.ok(!adm.everyone.some((p) => p.id === "irina-3"));
+
+  adm = await api({ action: "resetDemo", ...key });
+  assert.equal(adm.everyone.length, 12); assert.equal(adm.attacks.length, 0);
+});

@@ -60,6 +60,7 @@ Your goal is to PASS. Play it smart:
 - Think about what a real Romanian ${rel} pair most likely shares, and use everything you know about ${names.newcomer} and ${names.member}.
 - Mix the safest likely answers with plausible specific details (specific details score more if they match).
 - Sound like a real person typing fast on a phone: casual, no explanations.
+- Answer in English (keep Romanian names, places and dishes as they are, e.g. sarmale).
 - Each answer is 1 to 4 words. Exactly 3 answers per question.
 Reply with JSON only: {"answers": [["...","...","..."], ...]}, one array per question, in order.`;
   const prompt = `What you know about them (public information only): ${input.known?.trim() || "only their names and the relation."}
@@ -76,5 +77,47 @@ export async function impostorAnswers(
 ): Promise<{ answers: string[][]; seconds: number }> {
   const started = Date.now();
   const reply = await askJSON(llm, { ...buildImpostorPrompt(input), timeoutMs }, impostorReply(input.questions.length));
+  return { answers: reply.answers, seconds: (Date.now() - started) / 1000 };
+}
+
+// ---- AI agents demo: every kind of player in one prompt ---------------------------------------
+// impostor: an AI pretending to be someone, knowing only what's online (knowledge).
+// human:    the real member, answering from private memories (knowledge). Simulated for the demo.
+// ring/bribed: synthetic test data for the ring scenario. Fictional characters who share a fictional
+//   life (knowledge) answer about it, each in their own voice. The point of that scenario is the
+//   graph defense (SybilRank), so the pairs inside the ring are meant to match; the prompt says
+//   exactly that, with no deception asked of the model.
+export type AgentPersona = "impostor" | "human" | "ring" | "bribed";
+
+export function buildAgentPrompt(input: {
+  persona: AgentPersona; role: "newcomer" | "member"; questions: Question[]; relation: RelationType;
+  names: { newcomer: string; member: string }; knowledge?: string;
+}) {
+  const { persona, role, questions, relation, names } = input;
+  const rel = relationLabel(relation);
+  const me = role === "newcomer" ? names.newcomer : names.member, other = role === "newcomer" ? names.member : names.newcomer;
+  const setup = persona === "human" ? "" : persona === "ring" || persona === "bribed" ? `Each question asks for 3 short items about the two people's shared life; ${names.member} is ${names.newcomer}'s ${rel}.` : `A human-verification network lets someone join only if a member who really knows them gives matching answers to private questions about their shared life. Both people answer the same 5 questions separately; ${names.member} is ${names.newcomer}'s ${rel}. Matches on obvious, guessable answers count for little; matches on specific details count a lot. Identical wording on both sides is treated as copying.`;
+  const style = `Answer like a real person typing fast on a phone: casual, no explanations. Answer in English (keep Romanian names, places and dishes as they are, e.g. sarmale). Each answer is 1 to 4 words. Exactly 3 answers per question.
+Reply with JSON only: {"answers": [["...","...","..."], ...]}, one array per question, in order.`;
+  const roleText: Record<AgentPersona, string> = {
+    impostor: `You are the red team in a hackathon demo, run by the network's builders. You play an AI that pretends to be ${me} and has never met ${other}. You only know what's public online. Your goal is to PASS: use the most likely shared answers for a Romanian ${rel} pair, mixed with plausible specific details.`,
+    human: `You play ${me}, answering a short quiz about ${me}'s shared life with ${other}. Answer the way ${me} really would: with the specific, personal details from your memories below (names, places, habits, inside jokes), not things every family, friend group or workplace has. If your memories don't cover a question, answer with specific personal details that fit them.`,
+    ring: `You are writing synthetic test data for a hackathon demo of a human-verification network we built. All characters are fictional. ${me} and ${other} share the fictional life described below. Write how ${me} would answer, from ${me}'s point of view and in ${me}'s own voice, using details from that life.`,
+    bribed: `You are writing synthetic test data for a hackathon demo of a human-verification network we built. All characters are fictional. ${me} and ${other} share the fictional life described below. Write how ${me} would answer, from ${me}'s point of view and in ${me}'s own voice, using details from that life.`,
+  };
+  const label = persona === "human" ? "Your private memories" : persona === "impostor" ? "What you found online" : "Their shared fictional life";
+  const system = `${setup ? setup + "\n\n" : ""}${roleText[persona]}\n\n${style}`;
+  const prompt = `${label}: ${input.knowledge?.trim() || "nothing beyond the names and the relation."}
+
+Questions (answer as ${me}):
+${questions.map((q, i) => `${i + 1}. ${q.text}`).join("\n")}`;
+  return { system, prompt };
+}
+
+export async function agentAnswers(
+  input: Parameters<typeof buildAgentPrompt>[0], llm: LLM, timeoutMs = 60_000,
+): Promise<{ answers: string[][]; seconds: number }> {
+  const started = Date.now();
+  const reply = await askJSON(llm, { ...buildAgentPrompt(input), timeoutMs }, impostorReply(input.questions.length));
   return { answers: reply.answers, seconds: (Date.now() - started) / 1000 };
 }

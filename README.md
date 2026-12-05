@@ -80,6 +80,7 @@ The terminal shows `scoring: on` when it works. Without a key, pairs wait unscor
 |---|---|---|
 | `verification/` | The verification module: question bank, question picking, AI guesses and scoring (TypeScript, fully tested offline) | Raisa |
 | `verification/collect-aws/` | **Memory Pairs**, the local demo site described above | Raisa, Irina |
+| `impostor-agent/` | Red-team agent: an AI with Irina's online presence tries to get Raisa's vouch | Irina |
 | `web/` | The full app (Next.js and Supabase): users and IDs, join requests, timed challenge sessions, vouches, the network page, and a gateway API for other apps | Irina, Alin |
 | `graph/` | SybilRank trust scoring and the large demo network (Python and NetworkX) | Alin |
 | `supabase/` | Database schema (migrations) and seed data | Irina |

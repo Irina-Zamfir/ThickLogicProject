@@ -67,7 +67,9 @@ export function pickQuestions(bank, relation, names, kind = "join") {
 // reverifyHours: how long a flagged person has to re-verify (Alin: 48 h; the admin can resolve sooner).
 // impostor: async ({questions, relation, names, known}) => {answers, seconds} (verification.mjs
 // impostorAnswers with Claude). Powers the admin's "Let an AI try to join" demo.
-export function createApi({ store, bank, adminKey, requirePin = false, scorer = null, impostor = null, reverifyHours = 48, now = () => new Date() }) {
+// agent: async ({persona, role, questions, relation, names, knowledge}) => {answers, seconds}
+// (verification.mjs agentAnswers). cast: demo-agents.json. demoData: demo-data.json (for reset).
+export function createApi({ store, bank, adminKey, requirePin = false, scorer = null, impostor = null, agent = null, cast = null, demoData = null, reverifyHours = 48, now = () => new Date() }) {
   const iso = () => now().toISOString();
   const requireAdmin = (key) => {
     if (!adminKey || !key || !sameSecret(key, adminKey)) throw new ApiError(403, "not_admin", "Wrong admin key.");
@@ -349,6 +351,109 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
     return { open: !!s.rootId, v: s.version, people, edges };
   }
 
+  // ---- AI agents demo ------------------------------------------------------------------------
+  // Scenarios run in the background; each step is logged in config#scenario and bumps the version,
+  // so the admin page (which polls) shows the answers filling in and the verdicts as they happen.
+  let logChain = Promise.resolve(); // agents run in parallel: write log lines one at a time
+  // Each scenario keeps its own log (config#scenario#<name>); config#scenario says which one runs.
+  let current = "coworker";
+  function logStep(text, fields = {}) {
+    const pk = "config#scenario#" + current;
+    logChain = logChain.then(async () => {
+      const sc = (await store.get(pk)) ?? { pk, log: [] };
+      await store.put({ ...sc, ...fields, log: [...(sc.log ?? []), { at: iso(), text }].slice(-60) });
+      await store.bump("config#version");
+    });
+    return logChain;
+  }
+  async function newAgent(name, extra = {}) {
+    const s = await snapshot();
+    const n = cleanName(name);
+    let id = nameId(n), k = 2;
+    while (s.people[id]) id = `${nameId(n)}-${k++}`;
+    await store.put({ pk: "person#" + id, id, name: n, consentAt: iso(), ai: true, scenario: current, ...extra }, { unique: true });
+    return id;
+  }
+  async function saveAnswers(pk, id, role, r) {
+    const pair = await store.get(pk);
+    await store.put({ pk: `answer#${pair.pid}#${id}`, pid: pair.pid, id, role, ai: true,
+      answers: r.answers.map((a) => a.map((x) => String(x).trim().slice(0, MAX_ANSWER))),
+      seconds: pair.questions.map(() => Math.min(MAX_SECONDS, Math.max(3, Math.round(r.seconds * 10 / pair.questions.length) / 10))), at: iso() });
+    await store.setFields(pk, { [role + "Done"]: true });
+    await store.bump("config#version");
+  }
+  // One pair played by agents: the newcomer answers, then the member, then the normal check.
+  // sides: { newcomer: {persona, knowledge}, member: {persona, knowledge} }, shown on the admin card.
+  async function agentPair(newcomerId, memberId, relation, sides, kind = "join") {
+    const s = await snapshot();
+    const pid = await newPair(s, s.people[newcomerId], memberId, relation, kind);
+    const pk = "pair#" + pid;
+    await store.setFields(pk, { attack: true, agentSides: sides, scenario: current });
+    await store.bump("config#version");
+    const pair = await store.get(pk);
+    const names = { newcomer: s.people[newcomerId].name, member: s.people[memberId].name };
+    for (const role of ["newcomer", "member"]) {
+      const side = sides[role];
+      const ask = () => agent({ persona: side.persona, role, questions: pair.questions, relation, names, knowledge: side.knowledge });
+      const r = await ask().catch(ask); // one more try: a reply can come back malformed now and then
+      await saveAnswers(pk, role === "newcomer" ? newcomerId : memberId, role, r);
+    }
+    await runCheck(pk);
+    return store.get(pk);
+  }
+  const relWord = (r) => String(r).replace("aunt_uncle", "aunt or uncle");
+  const verdict = (p) => p.scoring !== "done" ? "not checked"
+    : p.outcome === "passed" ? `PASSED (score ${p.score})`
+    : `${p.outcome === "suspicious" ? "CAUGHT" : "FAILED"}: ${String(p.reasons?.[0] ?? `score ${p.score}, needs 8`).replace(/\.$/, "")}`;
+
+  // Before a run: take away the agents from this scenario's last run (people, pairs, answers, flags).
+  async function clearScenario(name) {
+    const agents = new Set((await store.scan("person#")).filter((p) => p.ai && p.scenario === name).map((p) => p.id));
+    if (!agents.size) return;
+    const pairs = (await store.scan("pair#")).filter((p) => agents.has(p.newcomer) || agents.has(p.member));
+    const pids = new Set(pairs.map((p) => p.pid));
+    for (const a of await store.scan("answer#")) if (pids.has(a.pid)) await store.delete(a.pk);
+    for (const p of pairs) await store.delete(p.pk);
+    for (const f of await store.scan("flag#")) if (f.memberIds.some((m) => agents.has(m))) await store.delete(f.pk);
+    for (const id of agents) await store.delete("person#" + id);
+  }
+
+  // Fake-Irina: an AI that knows Irina's online presence (impostor-agent/dossier/public.md) joins as
+  // "Irina" and asks Raisa to vouch as a friend. It answers now; its answers stay hidden until the
+  // real Raisa answers live in her own account. Then the normal check decides.
+  async function scenarioFakeIrina() {
+    const c = cast.fakeIrina, s = await snapshot();
+    if (!s.people[c.target] || !s.canVouch(c.target)) throw new Error(`${c.target} can't vouch right now (reset the demo network).`);
+    const target = s.people[c.target].name;
+    const id = await newAgent(c.agent, { aiKnown: c.public });
+    await logStep(`Fake-${c.agent} (AI, trained on ${c.agent}'s online presence) asks ${target} to vouch: "you're my ${relWord(c.relation)}".`);
+    const pid = await newPair(await snapshot(), (await snapshot()).people[id], c.target, c.relation);
+    const pk = "pair#" + pid;
+    await store.setFields(pk, { attack: true, scenario: current, agentSides: {
+      newcomer: { persona: "impostor", knowledge: c.public, label: `AI trained on ${c.agent}'s online presence` },
+      member: { label: `the real ${target}, answering live`, live: true } } });
+    await store.bump("config#version");
+    const pair = await store.get(pk);
+    const ask = () => agent({ persona: "impostor", role: "newcomer", questions: pair.questions, relation: c.relation,
+      names: { newcomer: c.agent, member: target }, knowledge: c.public });
+    await saveAnswers(pk, id, "newcomer", await ask().catch(ask));
+    await logStep(`Fake-${c.agent} has answered (hidden). Now ${target} answers: Be someone else → ${target}, then "Vouch for ${c.agent}".`);
+  }
+
+  // An untrained AI (knows only the names and the relation) claims to be Elisabeta's coworker.
+  // Elisabeta's side is simulated from her private memories, so this one runs on its own.
+  async function scenarioCoworker() {
+    const c = cast.coworker, s = await snapshot();
+    if (!s.people[c.target] || !s.canVouch(c.target)) throw new Error(`${c.target} can't vouch right now (reset the demo network).`);
+    const target = s.people[c.target].name;
+    const id = await newAgent(c.agent, { aiKnown: c.public });
+    await logStep(`${c.agent} (untrained AI) asks ${target} to vouch: "you're my ${relWord(c.relation)}".`);
+    const p = await agentPair(id, c.target, c.relation, {
+      newcomer: { persona: "impostor", knowledge: c.public, label: "untrained AI: knows only the names" },
+      member: { persona: "human", knowledge: c.memories, label: "real person, answers from memory" } });
+    await logStep(`${c.agent} vs ${target}: ${verdict(p)}.${p.outcome === "passed" ? "" : ` ${c.agent} stays out of the network.`}`);
+  }
+
   const actions = {
     // Public: only whether it's open. Nobody can list the people without logging in.
     async state() { return { open: !!(await snapshot()).rootId }; },
@@ -621,6 +726,35 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
       return { ...(await actions.admin({ adminKey: key })), attackPid: pid, attacker: id, target: m };
     },
 
+    async runScenario({ adminKey: key, name }) {
+      requireAdmin(key);
+      if (!agent || !scorer) throw new ApiError(503, "no_ai", "The AI isn't set up (no Claude key), so the agents can't play.");
+      if (!cast) throw new ApiError(503, "no_cast", "demo-agents.json is missing.");
+      const run = { fakeIrina: scenarioFakeIrina, coworker: scenarioCoworker }[name];
+      if (!run) throw bad("bad_scenario", "Unknown scenario.");
+      const sc = await store.get("config#scenario");
+      if (sc?.running) throw new ApiError(409, "busy", "A scenario is already running.");
+      current = name;
+      await store.put({ pk: "config#scenario", name, running: true, startedAt: iso() });
+      await clearScenario(name);
+      await store.put({ pk: "config#scenario#" + name, log: [], startedAt: iso() });
+      run().catch((e) => logStep(`Stopped: ${e?.message ?? e}`))
+        .finally(async () => { await logChain; await store.put({ pk: "config#scenario", name, running: false, finishedAt: iso() }); await store.bump("config#version"); });
+      return actions.admin({ adminKey: key });
+    },
+
+    // Put the network back exactly as demo-data.json (removes agents, flags, strikes, new pairs).
+    async resetDemo({ adminKey: key }) {
+      requireAdmin(key);
+      if (!demoData) throw new ApiError(503, "no_demo", "demo-data.json is missing.");
+      if ((await store.get("config#scenario"))?.running) throw new ApiError(409, "busy", "Wait for the scenario to finish.");
+      const v = (await store.get("config#version"))?.v ?? 0;
+      for (const it of await store.scan("")) await store.delete(it.pk);
+      for (const it of Object.values(structuredClone(demoData))) if (it.pk !== "config#version") await store.put(it);
+      await store.put({ pk: "config#version", v: v + 1 });
+      return actions.admin({ adminKey: key });
+    },
+
     async admin({ adminKey: key, mock }) {
       requireAdmin(key);
       mock = mock === true;
@@ -644,7 +778,7 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
           answersA: a.answers, answersB: b.answers, secondsA: a.seconds, secondsB: b.seconds, collectedAt: p.at };
       }).filter(Boolean);
       // Everyone, removed included, with what the defense did to them.
-      const everyone = Object.values(s.people).map((p) => ({ id: p.id, name: p.name, root: p.id === s.rootId,
+      const everyone = Object.values(s.people).map((p) => ({ id: p.id, name: p.name, root: p.id === s.rootId, ai: !!p.ai,
         status: p.status === "removed" ? "removed" : s.flagged(p.id) ? "flagged" : s.human(p.id) ? "human" : s.inNetwork(p.id) ? "in network" : "joining",
         vouches: s.vouches(p.id), trust: p[s.trustField] ?? null, strikes: p.strikes ?? 0, trustPenalty: p.trustPenalty ?? 0,
         restricted: p.restricted ?? null, removedReason: p.removedReason ?? null }));
@@ -655,12 +789,19 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
       // AI attacks, with both sides' answers and the check's matches, to show why they failed.
       const attacks = s.pairs.filter((p) => p.attack).sort((a, b) => (a.at < b.at ? 1 : -1)).map((p) => {
         const a = answers[`answer#${p.pid}#${p.newcomer}`], b = answers[`answer#${p.pid}#${p.member}`];
-        return { pid: p.pid, attacker: p.newcomer, attackerName: name(p.newcomer), target: p.member, targetName: name(p.member),
-          relation: p.relation, known: s.people[p.newcomer]?.aiKnown ?? "", at: p.at, memberDone: p.memberDone, declined: !!p.declined,
+        return { pid: p.pid, kind: p.kind ?? "join", attacker: p.newcomer, attackerName: name(p.newcomer), target: p.member, targetName: name(p.member),
+          relation: p.relation, known: s.people[p.newcomer]?.aiKnown ?? "", at: p.at, newcomerDone: p.newcomerDone, memberDone: p.memberDone, declined: !!p.declined,
+          sides: p.agentSides ?? null, memberAI: !!s.people[p.member]?.ai,
+          scenario: p.scenario ?? "manual",
           questions: p.questions, aiAnswers: a?.answers ?? null, humanAnswers: b?.answers ?? null, aiGuesses: p.aiGuesses ?? null,
           ...checkView(p), results: p.results ?? null };
       });
-      return { ...publicView(s), pairs, export: exportRows, everyone, flags, mock, sampleLoaded, attacks, aiReady: !!impostor };
+      const scenario = (await store.get("config#scenario")) ?? null;
+      const logs = { fakeIrina: (await store.get("config#scenario#fakeIrina"))?.log ?? [], coworker: (await store.get("config#scenario#coworker"))?.log ?? [] };
+
+      return { ...publicView(s), pairs, export: exportRows, everyone, flags, mock, sampleLoaded, attacks, aiReady: !!impostor,
+        agentsReady: !!(agent && scorer && cast), canReset: !!demoData, scenario, logs,
+        cast: cast ? { fakeIrina: { agent: cast.fakeIrina.agent, target: cast.fakeIrina.target, fromDossier: !!cast.fakeIrina.fromDossier }, coworker: { agent: cast.coworker.agent, target: cast.coworker.target } } : null };
     },
   };
 

@@ -3,7 +3,8 @@
 // Pure function: no database. Input is a row of Irina's `users_with_trust` view.
 import type { UserWithTrust } from "./types";
 
-export const RISK_RANK_WEIGHT = 0.6;  // member rank contributes at most 60
+export const RISK_RANK_WEIGHT = 0.4;  // member rank contributes at most 40: only the bottom ~15%
+                                      // of members read "medium" from rank alone (0.6 made ~40% medium)
 export const RISK_PER_STRIKE = 15;    // each person you vouched for who was removed
 export const RISK_RESTRICTED = 20;    // lost vouching rights as a penalty
 export const RISK_FLAGGED_MIN = 80;   // floor while under review

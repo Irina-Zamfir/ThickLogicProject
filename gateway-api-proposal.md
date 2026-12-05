@@ -28,13 +28,13 @@ One function, `computeRisk(user)`, used by every route that shows risk.
 
 **Bands** (what most apps will actually use): `low` below `RISK_BAND_MEDIUM_MIN`, `medium` up to `RISK_BAND_HIGH_MIN`, `high` from there.
 
-**Why not just `100 - trust_percentile`:** a percentile always puts a third of members in the bottom third, so a third of real humans would be "high risk" forever. With `RISK_RANK_WEIGHT = 0.6`, rank alone can push a member at most to 60 (medium). Only **evidence** pushes someone into high: being flagged, strikes for vouching for fakes, or a vouching restriction.
+**Why not just `100 - displayed_trust`:** a percentile always puts a third of members in the bottom third, so a third of real humans would be "high risk" forever. With `RISK_RANK_WEIGHT = 0.4`, rank alone can push a member at most to 40: only the bottom ~15% of members read "medium", and nobody reads "high" from rank alone. Only **evidence** pushes someone into high: being flagged, strikes for vouching for fakes, or a vouching restriction. (0.6 was tried first: on the demo network ~40% of real humans showed as medium, which made the colour meaningless.)
 
 **Why flagged users stay `human: true`:** a flag means "suspicious, re-verifying", not "AI". The remote village is the honest case. Their risk goes high so apps can be careful for the 48h review, but we don't declare them non-human until they fail.
 
 Starting values (tune on the demo network):
 ```ts
-export const RISK_RANK_WEIGHT = 0.6;     // member rank contributes at most 60
+export const RISK_RANK_WEIGHT = 0.4;     // member rank contributes at most 40
 export const RISK_PER_STRIKE = 15;       // each person you vouched for who was removed
 export const RISK_RESTRICTED = 20;       // lost vouching rights as a penalty
 export const RISK_FLAGGED_MIN = 80;      // floor while under review

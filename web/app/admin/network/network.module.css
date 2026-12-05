@@ -1,0 +1,156 @@
+/* Network page. Colors are roles, swapped in one place for dark mode.
+   Risk is an ORDINAL ramp (one hue, light -> dark = low -> high risk), validated with
+   dataviz/scripts/validate_palette.js --ordinal in both modes. A green/amber/red scale was
+   rejected: green vs red measured ΔE 4.0 under deuteranopia (target >= 8). */
+.root {
+  color-scheme: light;
+  --surface: #ffffff;
+  --plane: #f9f9f9;
+  --ink: #191919;
+  --ink-2: #666666;
+  --hairline: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.1);
+  --edge: #c2c2c2;
+  --risk-low: #84b9f3;
+  --risk-medium: #257de0;
+  --risk-high: #0f4a96;
+  --removed: #c2c2c2;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100vh;
+  background: var(--plane);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 13px;
+}
+@media (prefers-color-scheme: dark) {
+  .root {
+    color-scheme: dark;
+    --surface: #191919;
+    --plane: #0b0b0b;
+    --ink: #efefef;
+    --ink-2: #9c9c9c;
+    --hairline: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.1);
+    --edge: #474747;
+    /* flipped anchor: on a dark surface the riskiest step is the most luminous */
+    --risk-low: #1757ac;
+    --risk-medium: #338ced;
+    --risk-high: #9dc8f7;
+    --removed: #474747;
+  }
+}
+
+.toolbar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.title { font-size: 15px; font-weight: 600; margin-right: 12px; }
+.spacer { flex: 1; }
+.button {
+  font: inherit;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+.button:hover:not(:disabled) { background: var(--plane); }
+.button:disabled { opacity: 0.5; cursor: default; }
+.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.primary:hover:not(:disabled) { background: var(--ink); opacity: 0.85; }
+.input {
+  font: inherit;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+}
+.check { display: flex; align-items: center; gap: 4px; color: var(--ink-2); }
+
+.canvas { position: relative; min-height: 0; overflow: hidden; background: var(--surface); }
+.svg { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+.svg:active { cursor: grabbing; }
+.empty {
+  position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-2);
+  text-align: center; padding: 24px;
+}
+
+.tooltip {
+  position: absolute;
+  pointer-events: none;
+  min-width: 190px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  line-height: 1.5;
+}
+.tooltip strong { font-size: 13px; }
+.muted { color: var(--ink-2); }
+.num { font-variant-numeric: tabular-nums; }
+
+.legend {
+  position: absolute;
+  left: 12px;
+  top: 12px; /* bottom-left is where Next's dev indicator sits */
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: grid;
+  gap: 4px;
+  color: var(--ink-2);
+}
+.legendRow { display: flex; align-items: center; gap: 6px; }
+
+.panel {
+  min-height: 0;
+  overflow-y: auto;
+  border-left: 1px solid var(--border);
+  background: var(--plane);
+  padding: 12px;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.card h2 { font-size: 12px; font-weight: 600; margin: 0 0 8px; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.04em; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat { display: grid; gap: 2px; }
+.stat > span:last-child { white-space: nowrap; display: flex; align-items: center; gap: 4px; }
+.statValue { font-size: 20px; font-weight: 600; }
+.row { display: flex; align-items: center; gap: 6px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; }
+.kv dt { color: var(--ink-2); }
+.kv dd { margin: 0; }
+.flag { border-top: 1px solid var(--hairline); padding-top: 8px; margin-top: 8px; display: grid; gap: 6px; }
+.flag:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
+.link { background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-decoration: underline; text-decoration-color: var(--axis); cursor: pointer; text-align: left; }
+.table { width: 100%; border-collapse: collapse; }
+.table th { text-align: left; font-weight: 500; color: var(--ink-2); padding: 4px 4px; border-bottom: 1px solid var(--hairline); }
+.table td { padding: 4px 4px; border-bottom: 1px solid var(--hairline); }
+.table td.num { white-space: nowrap; }
+.table tr { cursor: pointer; }
+.table tbody tr:hover { background: var(--plane); }
+.selectedRow { background: var(--plane); }
+.log { font-family: ui-monospace, Consolas, monospace; font-size: 11px; white-space: pre-wrap; color: var(--ink-2); max-height: 180px; overflow-y: auto; margin: 0; }
+.error { color: var(--ink); border-left: 3px solid var(--ink); padding-left: 8px; }

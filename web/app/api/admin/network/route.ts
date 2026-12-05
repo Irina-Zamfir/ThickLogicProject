@@ -1,0 +1,57 @@
+// GET /api/admin/network: everything the network page needs in one call.
+// Users (with risk), active vouches (with bridge marks) and all flags.
+import { errorResponse, requireAdmin } from "@/lib/admin";
+import { computeRisk } from "@/lib/risk";
+import { displayName } from "@/lib/notifications";
+import { supabaseAdmin } from "@/lib/supabase";
+import type { Flag, UserWithTrust, Vouch } from "@/lib/types";
+
+async function fetchAll<T>(table: string, columns: string, filter?: (q: any) => any): Promise<T[]> { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const out: T[] = [];
+  for (let from = 0; ; from += 1000) {
+    let q = supabaseAdmin().from(table).select(columns).range(from, from + 999);
+    if (filter) q = filter(q);
+    const { data, error } = await q;
+    if (error) throw error;
+    out.push(...(data as T[]));
+    if (!data || data.length < 1000) return out;
+  }
+}
+
+export async function GET(req: Request) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
+  try {
+    const [users, vouches, flags] = await Promise.all([
+      fetchAll<UserWithTrust>("users_with_trust", "*"),
+      fetchAll<Vouch>("vouches", "voucher_id,vouchee_id,relation_type,challenge_id", (q) => q.eq("revoked", false)),
+      fetchAll<Flag>("flags", "*", (q) => q.order("created_at", { ascending: false })),
+    ]);
+
+    const active = flags.filter((f) => f.status === "open" || f.status === "reverifying");
+    const flagOf = new Map<string, string>();
+    for (const f of active) for (const m of f.member_ids) flagOf.set(m, f.id);
+    const bridgeEdge = new Set(active.flatMap((f) => f.bridge_ids.flatMap((b) => f.member_ids.map((m) => `${b}>${m}`))));
+
+    return Response.json({
+      generated_at: new Date().toISOString(),
+      users: users.map((u) => {
+        const r = computeRisk(u);
+        return {
+          id: u.id, name: displayName(u.name), public_id: u.public_id, status: u.status,
+          is_root: u.is_root, strikes: u.strikes, can_vouch: u.can_vouch, can_add_directly: u.can_add_directly,
+          vouch_count: u.vouch_count, trust_score: u.trust_score, trust_penalty: u.trust_penalty,
+          displayed_trust: u.displayed_trust, risk: r.risk, risk_band: r.riskBand, human: r.human,
+          gateway_status: r.status, flag_id: flagOf.get(u.id) ?? null, demo: u.name.startsWith("demo_"),
+        };
+      }),
+      edges: vouches.map((v) => ({
+        source: v.voucher_id, target: v.vouchee_id, relation: v.relation_type,
+        direct_add: v.challenge_id === null, bridge: bridgeEdge.has(`${v.voucher_id}>${v.vouchee_id}`),
+      })),
+      flags,
+    });
+  } catch (e) {
+    return errorResponse(e);
+  }
+}

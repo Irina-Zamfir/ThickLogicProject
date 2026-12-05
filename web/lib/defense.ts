@@ -4,7 +4,8 @@
 import "server-only";
 import { supabaseAdmin } from "./supabase";
 import { REVERIFY_DEADLINE_HOURS, VOUCHES_REQUIRED } from "./constants";
-import { getUser, revokeVouches, updateUser } from "./db";
+import { getUser, getVouchees, getVouchers, revokeVouches, updateUser } from "./db";
+import { HttpError } from "./http";
 import { displayName, notify, notifyMany } from "./notifications";
 import { runGraphScript } from "./graph-runner";
 import { GATEWAY_APP_ID, reportActivity } from "./activity";
@@ -145,7 +146,7 @@ export async function handleChallengeFinished(challenge: Pick<Challenge, "kind" 
 }
 
 // --- step 5: resolve and remove ---------------------------------------------------------------
-export type ResolveResult = { flagId: string; status: Flag["status"]; removed: string[]; skipped?: string };
+export type ResolveResult = { flagId: string; status: Flag["status"]; removed: string[]; skipped?: string; report?: RemovalReport };
 
 /** After the deadline (or with force for the demo): whoever didn't pass is confirmed fake. */
 export async function resolveFlag(flagId: string, opts: { force?: boolean } = {}): Promise<ResolveResult> {
@@ -164,8 +165,43 @@ export async function resolveFlag(flagId: string, opts: { force?: boolean } = {}
     return { flagId, status: "cleared", removed: [] };
   }
   await updateFlag(flagId, { status: "confirmed_fake", resolved_at });
-  await removeUsers(fakes, "failed re-verification");
-  return { flagId, status: "confirmed_fake", removed: fakes };
+  const report = await removeUsers(fakes, "failed re-verification");
+  return { flagId, status: "confirmed_fake", removed: fakes, report };
+}
+
+// --- admin: mark accounts as AI ---------------------------------------------------------------
+/** Below this many accounts an admin flag has no "bridge": it's a person, not a cluster, and the
+ *  people who vouched for them are handled by the normal strike rule. Same size SybilRank uses. */
+const ADMIN_FLAG_MIN_CLUSTER = 3;
+
+/**
+ * Admin says "these accounts are AI": creates a flag exactly like SybilRank would, then opens it
+ * (freeze, can't vouch, asked to re-verify). From there the normal steps follow: pass -> cleared,
+ * otherwise resolveFlag removes them with every cascade and penalty.
+ */
+export async function flagAsAI(userIds: string[]): Promise<Flag> {
+  const candidates = (await getUsers(userIds)).filter((u) => !u.is_root && u.status !== "removed");
+  const free: User[] = [];
+  for (const u of candidates) if (!(await activeFlagFor(u.id))) free.push(u);
+  if (free.length === 0) {
+    throw new HttpError(400, candidates.length
+      ? "Already under review: use the open flag (Force resolve) instead."
+      : "Nothing to flag: roots and removed accounts can't be marked as AI.");
+  }
+  const ids = free.map((u) => u.id);
+  const inside = new Set(ids);
+
+  let bridgeIds: string[] = [];
+  if (ids.length >= ADMIN_FLAG_MIN_CLUSTER) {
+    const incoming = (await Promise.all(ids.map((id) => getVouchers(id)))).flat();
+    bridgeIds = [...new Set(incoming.filter((v) => !inside.has(v.voucher_id)).map((v) => v.voucher_id))];
+  }
+  const avg = free.reduce((s, u) => s + (u.trust_score ?? 0), 0) / free.length;
+  const { data, error } = await sb().from("flags")
+    .insert({ member_ids: ids, bridge_ids: bridgeIds, avg_trust: avg, status: "open" })
+    .select().single();
+  if (error) throw error;
+  return openFlag((data as Flag).id);
 }
 
 /** Lazy deadline check (no scheduler): call from any admin read. */
@@ -183,11 +219,21 @@ export async function resolveExpiredFlags(): Promise<ResolveResult[]> {
  * vouch counts recomputed, penalties applied, trust recomputed. Roots are never removed.
  * `opts.rerunTrust: false` skips the SybilRank re-run (tests).
  */
-export async function removeUsers(userIds: string[], reason: string, opts: { rerunTrust?: boolean } = {}): Promise<void> {
+export async function removeUsers(userIds: string[], reason: string, opts: { rerunTrust?: boolean } = {}): Promise<RemovalReport> {
+  const report: RemovalReport = {
+    removed: [], vouchesRevoked: 0, lostVouch: [], droppedToPending: [], penalized: [], restricted: [],
+    rootsLostDirectAdd: [], trustRerun: false,
+  };
   const targets = (await getUsers(userIds)).filter((u) => !u.is_root && u.status !== "removed");
-  if (targets.length === 0) return;
+  if (targets.length === 0) return report;
   const removed = new Set(targets.map((u) => u.id));
   const nameOf = new Map(targets.map((u) => [u.id, displayName(u.name)]));
+  report.removed = [...removed];
+
+  // who they vouched for, and whether those people were members before (to report who drops to pending)
+  const outgoing = (await Promise.all(targets.map((u) => getVouchees(u.id)))).flat();
+  const wasMember = new Set((await getUsers([...new Set(outgoing.map((v) => v.vouchee_id))]))
+    .filter((u) => u.status === "member").map((u) => u.id));
 
   // 1. status removed, can't vouch
   {
@@ -209,9 +255,13 @@ export async function removeUsers(userIds: string[], reason: string, opts: { rer
 
   // 4. cascade: people who had a vouch from a removed account. db.revokeVouches already recounted
   //    them (dropping them to pending below VOUCHES_REQUIRED); read the new count for the message.
+  report.vouchesRevoked = given.length + received.length; // each vouch is returned once (already-revoked ones aren't)
   const lostBy = groupBy(given.filter((v) => !removed.has(v.vouchee_id)), (v) => v.vouchee_id);
   for (const [userId, lost] of lostBy) {
-    const vouchCount = (await getUser(userId))?.vouch_count ?? 0;
+    const after = await getUser(userId);
+    const vouchCount = after?.vouch_count ?? 0;
+    report.lostVouch.push(userId);
+    if (wasMember.has(userId) && after?.status === "pending") report.droppedToPending.push(userId);
     for (const v of lost) {
       await notify(userId, "vouch_revoked", {
         voucherName: nameOf.get(v.voucher_id) ?? "Someone", vouchCount, required: VOUCHES_REQUIRED,
@@ -220,14 +270,30 @@ export async function removeUsers(userIds: string[], reason: string, opts: { rer
   }
 
   // 5. penalties for the people who let them in
-  await applyPenalties(received.filter((v) => !removed.has(v.voucher_id)), removed, nameOf);
+  await applyPenalties(received.filter((v) => !removed.has(v.voucher_id)), removed, nameOf, report);
 
   // 6. the graph changed
-  if (opts.rerunTrust ?? true) await runTrust();
+  if (opts.rerunTrust ?? true) {
+    await runTrust();
+    report.trustRerun = true;
+  }
+  return report;
 }
 
+/** Everything a removal did, so the admin page can show the consequences step by step. */
+export type RemovalReport = {
+  removed: string[];
+  vouchesRevoked: number;
+  lostVouch: string[];          // real people who lost a vouch from a removed account
+  droppedToPending: string[];   // of those, members who fell below VOUCHES_REQUIRED
+  penalized: { id: string; strikes: number }[];
+  restricted: string[];         // newly lost vouching rights
+  rootsLostDirectAdd: string[];
+  trustRerun: boolean;
+};
+
 // --- step 6: penalties ------------------------------------------------------------------------
-async function applyPenalties(received: Vouch[], removed: Set<string>, nameOf: Map<string, string>): Promise<void> {
+async function applyPenalties(received: Vouch[], removed: Set<string>, nameOf: Map<string, string>, report: RemovalReport): Promise<void> {
   // Bridges: outsiders who vouched someone into a flag that turned out mostly fake.
   const { data: flagRows, error } = await sb().from("flags").select("*").overlaps("member_ids", [...removed]);
   if (error) throw error;
@@ -246,6 +312,7 @@ async function applyPenalties(received: Vouch[], removed: Set<string>, nameOf: M
     const strikes = voucher.strikes + lost.length;
     const penalty = voucher.trust_penalty + TRUST_PENALTY_PER_STRIKE * lost.length;
     const updated = await updateUser(voucher.id, { strikes, trust_penalty: penalty });
+    report.penalized.push({ id: voucher.id, strikes: lost.length });
 
     for (const v of lost) {
       const voucheeName = nameOf.get(v.vouchee_id) ?? "Someone";
@@ -253,11 +320,13 @@ async function applyPenalties(received: Vouch[], removed: Set<string>, nameOf: M
       await notify(voucher.id, "vouchee_removed", { voucheeName, trustDelta: TRUST_PENALTY_PER_STRIKE });
     }
 
+    let newlyRestricted = false;
     if (bridges.has(voucher.id)) {
-      await restrictVouching(updated, "You vouched for accounts that turned out to be fake.");
+      newlyRestricted = await restrictVouching(updated, "You vouched for accounts that turned out to be fake.");
     } else if (strikes >= STRIKES_TO_RESTRICT) {
-      await restrictVouching(updated, "Several people you vouched for were removed.");
+      newlyRestricted = await restrictVouching(updated, "Several people you vouched for were removed.");
     }
+    if (newlyRestricted) report.restricted.push(voucher.id);
   }
 
   // Roots: never removed or demoted, but lose direct adding after 2+ of their direct adds are removed.
@@ -272,6 +341,7 @@ async function applyPenalties(received: Vouch[], removed: Set<string>, nameOf: M
       await updateUser(root.id, { can_add_directly: false });
       await trustEvent(root.id, 0, `direct_add_revoked: ${reason}`);
       await notify(root.id, "direct_add_revoked", { reason });
+      report.rootsLostDirectAdd.push(root.id);
     }
   }
 }

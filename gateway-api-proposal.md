@@ -16,16 +16,26 @@ This is also the answer to the open question in [project-brief.md](project-brief
 ## 3. Trust and the risk factor
 Two functions in `web/lib/risk.ts`, used by every route that shows trust or risk: `computeTrust(user, activity)` and `computeRisk(user, activity)`.
 
-### Trust (0–100) has three parts
-Trust answers *"how sure are we this is a real, well-behaved human?"*. It is the sum of three parts, each with its own cap, so no single signal can carry someone:
+### Trust (0–100): roots are 100, everyone else has three parts
+Trust answers *"how sure are we this is a real, well-behaved human?"*.
+
+**Roots are always 100:** they were vetted in person by people we know are human. (Penalties still show up in their risk.)
+
+Everyone else gets the sum of three parts, each with its own cap, so no single signal can carry someone. The people who vouch for you count most:
 
 | part | range | comes from |
 |---|---|---|
-| **network** | 0–50 | SybilRank score minus `trust_penalty`. Full 50 at a score of 1.2 (the median member scores 1.0). Fake clusters get almost nothing here, because trust from the roots can't flow into them. |
-| **vouches** | 0–30 | How many humans vouch for you: 3 vouches (the minimum) = 10, each extra vouch +5, up to 30. Roots get 30. |
+| **vouches** | 0–50 | **Who** vouches for you. Each vouch counts by the voucher's own standing: their network score minus penalties, full weight at 0.8 or more (roots always full, removed accounts 0). 8 full-weight vouches give all 50; the 5 required give 31. A fake account vouching for another fake adds almost nothing (about 5–10% of a real vouch). |
+| **network** | 0–30 | SybilRank score minus `trust_penalty`. Full 30 at a score of 1.2 (the median member scores 1.0). Fake clusters get almost nothing here, because trust from the roots can't flow into them. |
 | **activity** | −30 to +20 | What other apps report about you over the last 90 days (see "Activity" below). Good behaviour raises it slowly; abuse lowers it fast. |
 
-**Why not the old percentile (`displayed_trust`):** a percentile always puts a third of members in the bottom third, and after a reseed (all scores 0) every member landed on the same value. The three parts give a real spread (on the demo network: 51 different values between 17 and 94) and each part can be explained to the user ("get one more vouch" / "take part in apps").
+**Joining needs 5 vouches** (`VOUCHES_REQUIRED`, was 3; Alin, 2026-12-05, team to confirm). Every vouch still records the relation (mother, friend, coworker...), which Raisa's questions use; the relation is shown on the network page but does not change the score.
+
+On the demo network: real humans 52–95, the AI ring 22–31 (their vouches are worth 2–8 points because they vouch for each other), roots 100.
+
+**The cost:** the remote village (real people, few outside links) also scores low (4–14), because their vouchers are just as isolated as they are. Passing re-verification (+15 activity) helps, but it doesn't lift them out of "high" alone. Decision 8 in section 10.
+
+**Why not the old percentile (`displayed_trust`):** a percentile always puts a third of members in the bottom third, and after a reseed (all scores 0) every member landed on the same value. The parts give a real spread and each one can be explained to the user ("ask someone well established to vouch for you" / "take part in apps").
 
 ### Risk (0–100) is what apps see
 | status | human | risk | apps see status |
@@ -56,8 +66,9 @@ Farming activity doesn't help a fake cluster much: an AI ring that maxes out act
 
 Values (tuned on the demo network, `web/lib/risk.ts`):
 ```ts
-export const TRUST_NETWORK_MAX = 50;  export const TRUST_NETWORK_FULL_SCORE = 1.2;
-export const TRUST_VOUCHES_AT_REQUIRED = 10;  export const TRUST_PER_EXTRA_VOUCH = 5;  export const TRUST_VOUCHES_MAX = 30;
+export const TRUST_ROOT = 100;
+export const TRUST_VOUCHES_MAX = 50;  export const TRUST_VOUCH_WEIGHT_FULL = 8;  export const VOUCHER_FULL_SCORE = 0.8;
+export const TRUST_NETWORK_MAX = 30;  export const TRUST_NETWORK_FULL_SCORE = 1.2;
 export const TRUST_ACTIVITY_MIN = -30;  export const TRUST_ACTIVITY_MAX = 20;   // ACTIVITY_WINDOW_DAYS = 90
 export const RISK_PER_STRIKE = 10;      // each person you vouched for who was removed
 export const RISK_RESTRICTED = 15;      // lost vouching rights as a penalty
@@ -221,3 +232,4 @@ Checked by hand through HTTP on 2026-12-05: 1, 2, 6 and 8 pass; 3 by reading the
 5. Passing re-verification gives +15 trust (proposed, so the village can recover), or nothing?
 6. Include the optional `name` scope, or only the anonymous verdict?
 7. Product name for the "Sign in with ___" button (the demo says ThickLogic).
+8. **5 vouches to join instead of 3** (`VOUCHES_REQUIRED` in `constants.ts`; Irina's join flow and `recountVouches` use it). Changed by Alin; Irina and Raisa to confirm. Related: an isolated but real group (the village) now scores high risk until re-verified. Accept that, or give passing re-verification more weight?

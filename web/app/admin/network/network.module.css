@@ -84,6 +84,8 @@
 .button:disabled { opacity: 0.5; cursor: default; }
 .primary { background: var(--ink); color: var(--surface); border-color: var(--ink); }
 .primary:hover:not(:disabled) { background: var(--ink); opacity: 0.85; }
+.danger { background: var(--risk-high); color: #ffffff; border-color: var(--risk-high); }
+.danger:hover:not(:disabled) { background: var(--risk-high); opacity: 0.85; }
 .input {
   font: inherit;
   padding: 5px 8px;
@@ -169,6 +171,15 @@
 .log { font-family: ui-monospace, Consolas, monospace; font-size: 11px; white-space: pre-wrap; color: var(--ink-2); max-height: 180px; overflow-y: auto; margin: 0; }
 .error { color: var(--ink); border-left: 3px solid var(--ink); padding-left: 8px; }
 
+/* Mark as AI (selected card) and the "What happened" step list */
+.markAI { display: grid; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--hairline); }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.steps li { display: grid; grid-template-columns: 16px 1fr; gap: 4px; line-height: 1.45; }
+.stepMark { font-weight: 700; text-align: center; }
+.stepDone .stepMark { color: var(--risk-low); }
+.stepWaiting { color: var(--ink-2); }
+.stepWaiting .stepMark { color: var(--ink-2); }
+
 /* TrustRiskBar */
 .trb { display: grid; gap: 4px; margin-bottom: 10px; }
 .trbCompact { margin: 6px 0 4px; }
@@ -184,6 +195,7 @@
 .part_network { background: var(--part-network); }
 .part_vouches { background: var(--part-vouches); }
 .part_activity { background: var(--part-activity); }
+.part_vetted { background: var(--ink); }
 .loss_evidence { background: repeating-linear-gradient(135deg, var(--risk-high) 0 2px, transparent 2px 4.5px); }
 .loss_state { background: repeating-linear-gradient(135deg, var(--ink-2) 0 2px, transparent 2px 4.5px); }
 .trbZones { position: relative; height: 5px; margin-top: 2px; }

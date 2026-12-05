@@ -21,7 +21,7 @@ Secrets go in `/web/.env.local` and `/graph/.env` (never commit them; add both t
 
 ## Constants (`/web/lib/constants.ts`)
 ```ts
-export const VOUCHES_REQUIRED = 3;         // vouches to become a member
+export const VOUCHES_REQUIRED = 5;         // vouches to become a member (was 3; Alin, 2026-12-05, team to confirm)
 export const QUESTIONS_PER_CHALLENGE = 5;
 export const ANSWER_SLOTS = 3;
 export const SECONDS_PER_QUESTION = 20;

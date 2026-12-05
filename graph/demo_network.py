@@ -4,18 +4,23 @@ and sybilrank.py --offline runs on it directly for tuning.
 Shape (see alin.md, step 2):
 - 5 roots
 - ~100 humans in realistic clusters (families, friend groups, coworkers, a dorm), with many
-  links between clusters, every human with >= 3 vouches
-- a remote village of 8 real humans attached by only 2 links (should be flagged, then pass)
+  links between clusters, every human with >= MIN_VOUCHES vouches
+- a remote village of 12 real humans attached by only 2 links (should be flagged, then pass)
 - an AI ring of 20 accounts, densely vouched among themselves, attached through one bridge
   human who vouched for 2 of them
-- one "victim" human vouched for by 2 humans and 1 AI account (loses a vouch when the ring goes)
+- one "victim" human vouched for by MIN_VOUCHES - 1 humans and 1 AI account (loses a vouch
+  when the ring goes)
 """
 from __future__ import annotations
 
 import random
 from dataclasses import dataclass, field
 
-MIN_VOUCHES = 3  # VOUCHES_REQUIRED in web/lib/constants.ts
+MIN_VOUCHES = 5  # VOUCHES_REQUIRED in web/lib/constants.ts
+VILLAGE_SIZE = 12
+# Every vouch is one relationship with one direction, so n people need >= MIN_VOUCHES * n
+# relationships between them: about 2 * MIN_VOUCHES per person, plus slack for the orientation.
+MIN_RELATIONSHIPS = 2 * MIN_VOUCHES + 2
 
 FIRST = ["Ana", "Andrei", "Bianca", "Bogdan", "Camelia", "Catalin", "Corina", "Cosmin", "Daria",
          "Dorin", "Elena", "Emil", "Florina", "Gelu", "Georgiana", "Horia", "Ilinca", "Ionut",
@@ -124,37 +129,44 @@ def build(seed: int = 42) -> DemoNetwork:
 
     # many links between clusters (cousins in other cities, coworkers who are also friends)
     for h in mainland:
-        for _ in range(rng.choice([1, 1, 2, 2, 3])):
+        for _ in range(rng.choice([2, 3, 3, 4, 5])):
             other = rng.choice(mainland)
             if net.nodes[other]["cluster"] != net.nodes[h]["cluster"]:
                 net.add_edge(h, other, rng.choice(CROSS_REL))
-    # everyone needs 3 vouches, so everyone needs at least 4 relationships to have some slack
-    degree = lambda k: sum(1 for e in net.edges if k in e)
+    # everyone needs MIN_VOUCHES vouches, so everyone needs enough relationships to have slack
+    degree = {k: 0 for k in net.nodes}
+    for e in net.edges:
+        for k in e:
+            degree[k] += 1
     for h in mainland:
-        while degree(h) < 4:
+        while degree[h] < MIN_RELATIONSHIPS:
             other = rng.choice(mainland)
-            if net.nodes[other]["cluster"] != net.nodes[h]["cluster"]:
+            if net.nodes[other]["cluster"] != net.nodes[h]["cluster"] and frozenset((h, other)) not in net.edges:
                 net.add_edge(h, other, rng.choice(CROSS_REL))
+                degree[h] += 1
+                degree[other] += 1
 
     # roots are real people inside the network, each knows people in several clusters
     for r in net.keys("root"):
         for c_name, c_members in rng.sample(clusters, 8):
             net.add_edge(r, rng.choice(c_members), rng.choice(ROOT_REL), voucher=r)
 
-    # --- remote village: 8 real humans, attached by only 2 links
+    # --- remote village: real humans, attached by only 2 links
     village = []
-    for i in range(8):
+    for i in range(VILLAGE_SIZE):
         k = f"v{i}"
-        net.add_node(k, name("Ursu" if i < 4 else "Bratu"), "village", "village")
+        net.add_node(k, name(("Ursu", "Bratu", "Lupu")[i * 3 // VILLAGE_SIZE]), "village", "village")
         village.append(k)
-    # 8 people need 8 * 3 = 24 vouches but only 2 come from outside, so a village needs at least
-    # 22 of its 28 possible inner links. Small villages are like that: everyone knows everyone.
+    # n people need n * MIN_VOUCHES vouches but only 2 come from outside, so a village needs
+    # nearly all of its inner links. Small villages are like that: everyone knows everyone.
     vrel = ["neighbor", "cousin", "sibling", "grandparent"]
-    _dense(net, rng, village, 0.85, vrel)
+    _dense(net, rng, village, 0.9, vrel)
+    pairs = VILLAGE_SIZE * (VILLAGE_SIZE - 1) // 2
+    need = VILLAGE_SIZE * MIN_VOUCHES - 2 + 2  # inner vouches needed, plus a little slack
     missing = [(a, b) for i, a in enumerate(village) for b in village[i + 1:]
                if frozenset((a, b)) not in net.edges]
     rng.shuffle(missing)
-    while len(missing) > 4:  # keep at least 24 inner links
+    while pairs - len(missing) < need and missing:
         net.add_edge(*missing.pop(), rng.choice(vrel))
     attach = rng.sample(mainland, 2)
     net.add_edge(attach[0], village[0], "cousin", voucher=attach[0])
@@ -166,17 +178,17 @@ def build(seed: int = 42) -> DemoNetwork:
         k = f"ai{i}"
         net.add_node(k, name(), "ai", "ring")
         ring.append(k)
-    _dense(net, rng, ring, 0.45, ["friend", "coworker", "classmate", "cousin"])
+    _dense(net, rng, ring, 0.7, ["friend", "coworker", "classmate", "cousin"])
     bridge = rng.choice([h for h in mainland if h not in attach])
     net.nodes[bridge]["group"] = "bridge"
     net.add_edge(bridge, ring[0], "friend", voucher=bridge)
     net.add_edge(bridge, ring[1], "coworker", voucher=bridge)
 
-    # --- victim: a real human with exactly 3 vouches, one of them from an AI account
+    # --- victim: a real human with exactly MIN_VOUCHES vouches, one of them from an AI account
     net.add_node("victim", name(), "victim", "victim")
-    v_humans = rng.sample([h for h in mainland if h not in (bridge, *attach)], 2)
-    net.add_edge(v_humans[0], "victim", "friend", voucher=v_humans[0])
-    net.add_edge(v_humans[1], "victim", "neighbor", voucher=v_humans[1])
+    v_humans = rng.sample([h for h in mainland if h not in (bridge, *attach)], MIN_VOUCHES - 1)
+    for h, rel in zip(v_humans, ["friend", "neighbor", "coworker", "classmate", "friend", "neighbor"]):
+        net.add_edge(h, "victim", rel, voucher=h)
     net.add_edge(ring[5], "victim", "coworker", voucher=ring[5])
 
     _orient(net, rng)

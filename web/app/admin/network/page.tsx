@@ -3,6 +3,7 @@
 // Dev/admin tool: every call carries the admin token, which stays in this browser's localStorage.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Graph, { VouchIcon } from "./Graph";
+import { growthOrder } from "./growth";
 import { MarkerIcon } from "./Marker";
 import { TrustRiskBar } from "./TrustRiskBar";
 import styles from "./network.module.css";
@@ -27,6 +28,21 @@ export default function NetworkPage() {
   const [search, setSearch] = useState("");
   const positions = useRef(new Map<string, Point>());
   const [layoutVersion, setLayoutVersion] = useState(0);
+  const [growth, setGrowth] = useState<Growth | null>(null);
+  const growthPlaying = growth?.playing ?? false;
+  const growthSize = growth?.order.length ?? 0;
+
+  // growth animation: one account joins per tick, ~14 s for the whole network
+  useEffect(() => {
+    if (!growthPlaying) return;
+    const tick = Math.max(45, Math.min(160, 14000 / Math.max(1, growthSize)));
+    const t = setInterval(() => setGrowth((g) => {
+      if (!g || !g.playing) return g;
+      const count = Math.min(g.order.length, g.count + 1);
+      return { ...g, count, playing: count < g.order.length };
+    }), tick);
+    return () => clearInterval(t);
+  }, [growthPlaying, growthSize]);
 
   useEffect(() => {
     // /admin/network#token=... signs in once; the fragment never reaches the server and is removed here
@@ -91,6 +107,10 @@ export default function NetworkPage() {
   );
   const byId = useMemo(() => new Map((data?.users ?? []).map((u) => [u.id, u])), [data]);
   const selected = selectedId ? byId.get(selectedId) ?? null : null;
+  const reveal = useMemo(() => growth && {
+    shown: new Set(growth.order.slice(0, growth.count)),
+    newest: growth.count > 0 && growth.count < growth.order.length ? growth.order[growth.count - 1] : null,
+  }, [growth]);
 
   if (!token) {
     return (
@@ -130,6 +150,17 @@ export default function NetworkPage() {
         </button>
         <button className={styles.button} disabled={!!busy} onClick={() => load()}>Refresh</button>
         <button className={styles.button} disabled={!!busy} onClick={() => load(true)}>Re-layout</button>
+        <button
+          className={styles.button}
+          disabled={!data}
+          onClick={() => {
+            if (!data) return;
+            setSelectedId(null);
+            setGrowth({ order: growthOrder(users, data.edges), count: 0, playing: true });
+          }}
+        >
+          Play growth
+        </button>
         <label className={styles.check}>
           <input type="checkbox" checked={showRemoved} onChange={(e) => setShowRemoved(e.target.checked)} /> Show removed
         </label>
@@ -146,6 +177,18 @@ export default function NetworkPage() {
           layoutVersion={layoutVersion}
           selectedId={selectedId}
           onSelect={setSelectedId}
+          reveal={reveal}
+          overlay={growth && reveal && (
+            <GrowthPlayer
+              growth={growth}
+              newest={reveal.newest ? byId.get(reveal.newest) ?? null : null}
+              vouchedBy={reveal.newest
+                ? data.edges.filter((e) => e.target === reveal.newest && reveal.shown.has(e.source)).map((e) => byId.get(e.source)?.name ?? "?")
+                : []}
+              vouches={data.edges.filter((e) => reveal.shown.has(e.source) && reveal.shown.has(e.target)).length}
+              onChange={setGrowth}
+            />
+          )}
         />
       ) : (
         <div className={styles.canvas}><div className={styles.empty}>{error ?? "Loading the network…"}</div></div>
@@ -295,6 +338,47 @@ function FlagRow({ flag, byId, onSelect, children }: {
         <button className={styles.link} onClick={() => members[0] && onSelect(members[0].id)}>Show a member</button>
       </div>
       {children && <div className={styles.row}>{children}</div>}
+    </div>
+  );
+}
+
+type Growth = { order: string[]; count: number; playing: boolean };
+
+/** Controls and caption for the growth animation, floating over the bottom of the graph. */
+function GrowthPlayer({ growth, newest, vouchedBy, vouches, onChange }: {
+  growth: Growth; newest: NetUser | null; vouchedBy: string[]; vouches: number;
+  onChange: (g: Growth | null) => void;
+}) {
+  const total = growth.order.length;
+  const done = growth.count >= total;
+  const by = vouchedBy.length > 3 ? `${vouchedBy.slice(0, 3).join(", ")} and ${vouchedBy.length - 3} more` : vouchedBy.join(", ");
+  return (
+    <div className={styles.player} role="group" aria-label="Network growth animation">
+      <div className={styles.row}>
+        <button
+          className={`${styles.button} ${styles.primary}`}
+          style={{ minWidth: 72 }}
+          onClick={() => onChange(done ? { ...growth, count: 0, playing: true } : { ...growth, playing: !growth.playing })}
+        >
+          {done ? "Replay" : growth.playing ? "Pause" : "Play"}
+        </button>
+        <input
+          type="range" min={0} max={total} value={growth.count}
+          aria-label="Accounts joined"
+          onChange={(e) => onChange({ ...growth, count: Number(e.target.value), playing: false })}
+        />
+        <span className={styles.num} style={{ minWidth: 150, textAlign: "right" }}>
+          <strong>{growth.count}</strong> / {total} joined · {vouches} vouches
+        </span>
+        <button className={styles.link} onClick={() => onChange(null)}>Close</button>
+      </div>
+      <div className={styles.playerCaption} aria-live="polite">
+        {done
+          ? <>Everyone is in. The groups that joined last came in through only a few vouches. That narrow way in is what SybilRank flags.</>
+          : !newest ? <>The network starts with the roots, people vetted in person.</>
+          : newest.is_root ? <><strong>{newest.name}</strong> joined as a root (vetted in person)</>
+          : <><strong>{newest.name}</strong> joined{by ? <>, vouched by {by}</> : ""}</>}
+      </div>
     </div>
   );
 }

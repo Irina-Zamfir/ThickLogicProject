@@ -3,7 +3,7 @@
 // Risk band = colour + shape (green circle / amber square / red triangle). Account state is a
 // separate channel: root = solid outer ring, under review = dashed outer ring, pending = hollow,
 // removed = small gray dot.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import styles from "./network.module.css";
 import { BAND_LABEL, RELATION_LABEL, STATUS_LABEL, type NetEdge, type NetUser, type Point } from "./model";
 import { Marker, MarkerIcon } from "./Marker";
@@ -18,6 +18,9 @@ type Props = {
   layoutVersion: number;          // bumps when positions were recomputed -> refit the view
   selectedId: string | null;
   onSelect: (id: string | null) => void;
+  /** Growth animation: only these accounts are drawn (the view still fits everyone, so it stays put). */
+  reveal?: { shown: Set<string>; newest: string | null } | null;
+  overlay?: ReactNode;
 };
 
 const fill = (u: NetUser) => (u.status === "removed" ? "var(--removed)" : `var(--risk-${u.risk_band})`);
@@ -36,7 +39,7 @@ const markerRadius =(u: NetUser, scale: number) => (u.status === "removed" ? 3.5
 const outerRadius = (u: NetUser, scale: number) =>
   markerRadius(u, scale) + (u.is_root || u.status === "flagged" ? 3.6 * scale : 0);
 
-export default function Graph({ users, edges, positions, layoutVersion, selectedId, onSelect }: Props) {
+export default function Graph({ users, edges, positions, layoutVersion, selectedId, onSelect, reveal, overlay }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
@@ -104,9 +107,13 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
 
   const scale = 1 / Math.sqrt(view.k); // keep marks readable at every zoom level
   const hovered = hover ? byId.get(hover.id) : null;
+  // growth animation: draw only who has joined so far; newcomers pop in and their vouches draw in
+  const drawnUsers = reveal ? users.filter((u) => reveal.shown.has(u.id)) : users;
+  const drawnEdges = reveal ? visibleEdges.filter((e) => reveal.shown.has(e.source) && reveal.shown.has(e.target)) : visibleEdges;
   const labelled = new Set<string>([
     ...(neighbours ?? []),
-    ...visibleEdges.filter((e) => e.bridge).map((e) => e.source),
+    ...drawnEdges.filter((e) => e.bridge).map((e) => e.source),
+    ...(reveal?.newest ? [reveal.newest] : []),
   ]);
 
   return (
@@ -138,7 +145,7 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
         }}
       >
         <g transform={`translate(${view.tx},${view.ty}) scale(${view.k})`}>
-          {visibleEdges.map((e, i) => {
+          {drawnEdges.map((e) => {
             const a = positions.get(e.source), b = positions.get(e.target);
             const from = byId.get(e.source), to = byId.get(e.target);
             if (!a || !b || !from || !to) return null;
@@ -160,8 +167,11 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
             const colour = touches ? (e.target === selectedId ? "var(--vouch-in)" : "var(--vouch-out)")
               : e.bridge ? "var(--ink)" : "var(--edge)";
             return (
-              <g key={i} opacity={neighbours && !touches && !e.bridge ? 0.25 : strong ? 1 : 0.7}>
+              <g key={`${e.source}>${e.target}`} opacity={neighbours && !touches && !e.bridge ? 0.25 : strong ? 1 : 0.7}
+                className={reveal ? styles.growEdge : undefined}>
                 <line
+                  className={reveal && !e.bridge ? styles.growLine : undefined}
+                  pathLength={reveal && !e.bridge ? 1 : undefined}
                   x1={a.x + ux * start} y1={a.y + uy * start} x2={base.x} y2={base.y}
                   stroke={colour}
                   strokeWidth={(e.bridge ? 2.2 : touches ? 1.4 : 0.7) * scale}
@@ -174,12 +184,13 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
               </g>
             );
           })}
-          {users.map((u) => {
+          {drawnUsers.map((u) => {
             const p = positions.get(u.id);
             if (!p) return null;
             const r = markerRadius(u, scale);
             const dim = neighbours && !neighbours.has(u.id);
             const pending = u.status === "pending";
+            const newest = reveal?.newest === u.id;
             return (
               <g
                 key={u.id}
@@ -193,7 +204,9 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
                 }}
                 onPointerLeave={() => setHover((h) => (h?.id === u.id ? null : h))}
               >
+                <g className={reveal ? styles.growNode : undefined}>
                 <circle r={12 * scale} fill="transparent" />
+                {newest && <circle className={styles.growPulse} r={r + 4 * scale} fill="none" stroke="var(--ink)" strokeWidth={1.5 * scale} />}
                 {u.is_root && <circle r={r + 3 * scale} fill="none" stroke="var(--ink)" strokeWidth={1.2 * scale} />}
                 {u.status === "flagged" && (
                   <circle r={r + 3.2 * scale} fill="none" stroke="var(--ink)" strokeWidth={1.4 * scale}
@@ -207,11 +220,12 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
                   strokeWidth={(pending ? 2 : 1.2) * scale}
                 />
                 {selectedId === u.id && <circle r={r + 5.5 * scale} fill="none" stroke="var(--ink)" strokeWidth={2 * scale} />}
+                </g>
               </g>
             );
           })}
           {/* labels in their own layer, after every node, so no marker is drawn over a name */}
-          {users.map((u) => {
+          {drawnUsers.map((u) => {
             const p = positions.get(u.id);
             if (!p || !labelled.has(u.id)) return null;
             const r = markerRadius(u, scale);
@@ -259,6 +273,8 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
           {!hovered.can_vouch && hovered.status !== "removed" && <div className={styles.muted}>Can&apos;t vouch</div>}
         </div>
       )}
+
+      {overlay}
 
       <div className={styles.legend} aria-label="Legend">
         {(["low", "medium", "high"] as const).map((b) => (

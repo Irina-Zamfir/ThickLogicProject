@@ -1,0 +1,1139 @@
+{
+  "person#raisa": {
+    "pk": "person#raisa",
+    "id": "raisa",
+    "name": "Raisa",
+    "consentAt": "2026-12-05T18:27:14.831Z",
+    "root": true
+  },
+  "config#root": {
+    "pk": "config#root",
+    "id": "raisa"
+  },
+  "config#version": {
+    "pk": "config#version",
+    "v": 10
+  },
+  "person#irina": {
+    "pk": "person#irina",
+    "id": "irina",
+    "name": "Irina",
+    "consentAt": "2026-12-05T18:41:29.997Z"
+  },
+  "pair#direct-irina": {
+    "pk": "pair#direct-irina",
+    "pid": "direct-irina",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "irina",
+    "member": "raisa",
+    "relation": "friend",
+    "questions": [],
+    "at": "2026-12-05T18:41:29.997Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "direct": true,
+    "inverse": "friend"
+  },
+  "person#ana": {
+    "pk": "person#ana",
+    "id": "ana",
+    "name": "Ana",
+    "consentAt": "2026-12-05T18:41:29.997Z"
+  },
+  "pair#direct-ana": {
+    "pk": "pair#direct-ana",
+    "pid": "direct-ana",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "ana",
+    "member": "raisa",
+    "relation": "sibling",
+    "questions": [],
+    "at": "2026-12-05T18:41:29.997Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "direct": true,
+    "inverse": "sibling"
+  },
+  "person#doina": {
+    "pk": "person#doina",
+    "id": "doina",
+    "name": "Doina",
+    "consentAt": "2026-12-05T18:41:29.997Z"
+  },
+  "pair#direct-doina": {
+    "pk": "pair#direct-doina",
+    "pid": "direct-doina",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "doina",
+    "member": "raisa",
+    "relation": "child",
+    "questions": [],
+    "at": "2026-12-05T18:41:29.997Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "direct": true,
+    "inverse": "mother"
+  },
+  "person#anesti": {
+    "pk": "person#anesti",
+    "id": "anesti",
+    "name": "Anesti",
+    "consentAt": "2026-12-05T18:41:29.997Z"
+  },
+  "pair#direct-anesti": {
+    "pk": "pair#direct-anesti",
+    "pid": "direct-anesti",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "anesti",
+    "member": "raisa",
+    "relation": "friend",
+    "questions": [],
+    "at": "2026-12-05T18:41:29.997Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "direct": true,
+    "inverse": "friend"
+  },
+  "person#bianca": {
+    "pk": "person#bianca",
+    "id": "bianca",
+    "name": "Bianca",
+    "consentAt": "2026-12-05T18:41:29.997Z"
+  },
+  "pair#direct-bianca": {
+    "pk": "pair#direct-bianca",
+    "pid": "direct-bianca",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "bianca",
+    "member": "raisa",
+    "relation": "friend",
+    "questions": [],
+    "at": "2026-12-05T18:41:29.997Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "direct": true,
+    "inverse": "friend"
+  },
+  "person#elisabeta": {
+    "pk": "person#elisabeta",
+    "id": "elisabeta",
+    "name": "Elisabeta",
+    "consentAt": "2026-12-05T18:41:29.997Z"
+  },
+  "pair#direct-elisabeta": {
+    "pk": "pair#direct-elisabeta",
+    "pid": "direct-elisabeta",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "elisabeta",
+    "member": "raisa",
+    "relation": "coworker",
+    "questions": [],
+    "at": "2026-12-05T18:41:29.997Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "direct": true,
+    "inverse": "coworker"
+  },
+  "person#robert": {
+    "pk": "person#robert",
+    "id": "robert",
+    "name": "Robert",
+    "consentAt": "2026-12-05T18:41:29.997Z"
+  },
+  "pair#direct-robert": {
+    "pk": "pair#direct-robert",
+    "pid": "direct-robert",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "robert",
+    "member": "raisa",
+    "relation": "coworker",
+    "questions": [],
+    "at": "2026-12-05T18:41:29.997Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "direct": true,
+    "inverse": "coworker"
+  },
+  "person#ivan": {
+    "pk": "person#ivan",
+    "id": "ivan",
+    "name": "Ivan",
+    "consentAt": "2026-12-05T18:41:29.997Z"
+  },
+  "pair#direct-ivan": {
+    "pk": "pair#direct-ivan",
+    "pid": "direct-ivan",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "ivan",
+    "member": "raisa",
+    "relation": "coworker",
+    "questions": [],
+    "at": "2026-12-05T18:41:29.997Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "direct": true,
+    "inverse": "coworker"
+  },
+  "pair#mxas0e2e-eb3ebc": {
+    "pk": "pair#mxas0e2e-eb3ebc",
+    "pid": "mxas0e2e-eb3ebc",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "bianca",
+    "member": "irina",
+    "relation": "friend",
+    "inverse": "friend",
+    "questions": [
+      {
+        "id": "ro-friend-culture-01",
+        "level": "culture",
+        "answerType": "event",
+        "text": "Name 3 things your group of friends always does on someone's birthday."
+      },
+      {
+        "id": "ro-friend-history-02",
+        "level": "history",
+        "answerType": "event",
+        "text": "Name 3 things you two did together that you still laugh about."
+      },
+      {
+        "id": "ro-friend-history-01",
+        "level": "history",
+        "answerType": "event",
+        "text": "Name 3 things about how you two met."
+      },
+      {
+        "id": "ro-friend-recent-02",
+        "level": "recent",
+        "answerType": "topic",
+        "text": "Name 3 things you messaged each other about recently."
+      },
+      {
+        "id": "ro-friend-perspective-01",
+        "level": "perspective",
+        "answerType": "trait",
+        "text": "Describe Bianca at a party in 3 words."
+      }
+    ],
+    "at": "2026-12-05T18:58:56.439Z",
+    "newcomerDone": true,
+    "memberDone": false,
+    "declined": true,
+    "declinedAt": "2026-12-05T19:02:11.852Z"
+  },
+  "answer#mxas0e2e-eb3ebc#bianca": {
+    "pk": "answer#mxas0e2e-eb3ebc#bianca",
+    "pid": "mxas0e2e-eb3ebc",
+    "id": "bianca",
+    "role": "newcomer",
+    "answers": [
+      [
+        "party",
+        "talk",
+        "board games"
+      ],
+      [
+        "laugh about homework",
+        "",
+        ""
+      ],
+      [
+        "",
+        "",
+        ""
+      ],
+      [
+        "",
+        "",
+        ""
+      ],
+      [
+        "",
+        "",
+        ""
+      ]
+    ],
+    "seconds": [
+      20.4,
+      15.5,
+      0.4,
+      0.4,
+      0.4
+    ],
+    "at": "2026-12-05T18:59:35.606Z"
+  },
+  "person#teodora": {
+    "pk": "person#teodora",
+    "id": "teodora",
+    "name": "Teodora",
+    "consentAt": "2026-12-05T19:00:43.397Z"
+  },
+  "person#mihai": {
+    "pk": "person#mihai",
+    "id": "mihai",
+    "name": "Mihai",
+    "consentAt": "2026-12-05T19:00:43.397Z"
+  },
+  "person#cosmin": {
+    "pk": "person#cosmin",
+    "id": "cosmin",
+    "name": "Cosmin",
+    "consentAt": "2026-12-05T19:00:43.397Z"
+  },
+  "pair#seed-bianca-irina": {
+    "pk": "pair#seed-bianca-irina",
+    "pid": "seed-bianca-irina",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "bianca",
+    "member": "irina",
+    "relation": "friend",
+    "inverse": "friend",
+    "questions": [
+      {
+        "id": "ro-friend-culture-01",
+        "level": "culture",
+        "answerType": "event",
+        "text": "Name 3 things your group of friends always does on someone's birthday."
+      },
+      {
+        "id": "ro-friend-history-01",
+        "level": "history",
+        "answerType": "event",
+        "text": "Name 3 things about how you two met."
+      },
+      {
+        "id": "ro-friend-history-03",
+        "level": "history",
+        "answerType": "person",
+        "text": "Name 3 people from your shared group of friends."
+      },
+      {
+        "id": "ro-friend-recent-02",
+        "level": "recent",
+        "answerType": "topic",
+        "text": "Name 3 things you messaged each other about recently."
+      },
+      {
+        "id": "ro-friend-perspective-01",
+        "level": "perspective",
+        "answerType": "trait",
+        "text": "Describe Bianca at a party in 3 words."
+      }
+    ],
+    "at": "2026-12-05T19:00:43.397Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "score": null,
+    "reasons": [
+      "added by hand for the demo"
+    ],
+    "seeded": true
+  },
+  "pair#seed-teodora-elisabeta": {
+    "pk": "pair#seed-teodora-elisabeta",
+    "pid": "seed-teodora-elisabeta",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "teodora",
+    "member": "elisabeta",
+    "relation": "friend",
+    "inverse": "friend",
+    "questions": [
+      {
+        "id": "ro-friend-culture-03",
+        "level": "culture",
+        "answerType": "event",
+        "text": "Name 3 things that always happen when your group goes out."
+      },
+      {
+        "id": "ro-friend-history-03",
+        "level": "history",
+        "answerType": "person",
+        "text": "Name 3 people from your shared group of friends."
+      },
+      {
+        "id": "ro-friend-history-02",
+        "level": "history",
+        "answerType": "event",
+        "text": "Name 3 things you two did together that you still laugh about."
+      },
+      {
+        "id": "ro-friend-recent-02",
+        "level": "recent",
+        "answerType": "topic",
+        "text": "Name 3 things you messaged each other about recently."
+      },
+      {
+        "id": "ro-friend-perspective-02",
+        "level": "perspective",
+        "answerType": "thing",
+        "text": "Name 3 things Teodora always orders, says or does when you go out."
+      }
+    ],
+    "at": "2026-12-05T19:00:43.397Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "score": null,
+    "reasons": [
+      "added by hand for the demo"
+    ],
+    "seeded": true
+  },
+  "pair#seed-mihai-elisabeta": {
+    "pk": "pair#seed-mihai-elisabeta",
+    "pid": "seed-mihai-elisabeta",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "mihai",
+    "member": "elisabeta",
+    "relation": "friend",
+    "inverse": "friend",
+    "questions": [
+      {
+        "id": "ro-friend-culture-03",
+        "level": "culture",
+        "answerType": "event",
+        "text": "Name 3 things that always happen when your group goes out."
+      },
+      {
+        "id": "ro-friend-history-04",
+        "level": "history",
+        "answerType": "place",
+        "text": "Name 3 places you two usually hang out."
+      },
+      {
+        "id": "ro-friend-history-02",
+        "level": "history",
+        "answerType": "event",
+        "text": "Name 3 things you two did together that you still laugh about."
+      },
+      {
+        "id": "ro-friend-recent-01",
+        "level": "recent",
+        "answerType": "topic",
+        "text": "Name 3 things you two gossiped about recently."
+      },
+      {
+        "id": "ro-friend-perspective-02",
+        "level": "perspective",
+        "answerType": "thing",
+        "text": "Name 3 things Mihai always orders, says or does when you go out."
+      }
+    ],
+    "at": "2026-12-05T19:00:43.397Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "score": null,
+    "reasons": [
+      "added by hand for the demo"
+    ],
+    "seeded": true
+  },
+  "pair#seed-cosmin-elisabeta": {
+    "pk": "pair#seed-cosmin-elisabeta",
+    "pid": "seed-cosmin-elisabeta",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "cosmin",
+    "member": "elisabeta",
+    "relation": "friend",
+    "inverse": "friend",
+    "questions": [
+      {
+        "id": "ro-friend-culture-01",
+        "level": "culture",
+        "answerType": "event",
+        "text": "Name 3 things your group of friends always does on someone's birthday."
+      },
+      {
+        "id": "ro-friend-history-03",
+        "level": "history",
+        "answerType": "person",
+        "text": "Name 3 people from your shared group of friends."
+      },
+      {
+        "id": "ro-friend-history-04",
+        "level": "history",
+        "answerType": "place",
+        "text": "Name 3 places you two usually hang out."
+      },
+      {
+        "id": "ro-friend-recent-01",
+        "level": "recent",
+        "answerType": "topic",
+        "text": "Name 3 things you two gossiped about recently."
+      },
+      {
+        "id": "ro-friend-perspective-01",
+        "level": "perspective",
+        "answerType": "trait",
+        "text": "Describe Cosmin at a party in 3 words."
+      }
+    ],
+    "at": "2026-12-05T19:00:43.397Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "score": null,
+    "reasons": [
+      "added by hand for the demo"
+    ],
+    "seeded": true
+  },
+  "pair#seed-teodora-mihai": {
+    "pk": "pair#seed-teodora-mihai",
+    "pid": "seed-teodora-mihai",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "teodora",
+    "member": "mihai",
+    "relation": "friend",
+    "inverse": "friend",
+    "questions": [
+      {
+        "id": "ro-friend-culture-01",
+        "level": "culture",
+        "answerType": "event",
+        "text": "Name 3 things your group of friends always does on someone's birthday."
+      },
+      {
+        "id": "ro-friend-history-02",
+        "level": "history",
+        "answerType": "event",
+        "text": "Name 3 things you two did together that you still laugh about."
+      },
+      {
+        "id": "ro-friend-history-01",
+        "level": "history",
+        "answerType": "event",
+        "text": "Name 3 things about how you two met."
+      },
+      {
+        "id": "ro-friend-recent-02",
+        "level": "recent",
+        "answerType": "topic",
+        "text": "Name 3 things you messaged each other about recently."
+      },
+      {
+        "id": "ro-friend-perspective-02",
+        "level": "perspective",
+        "answerType": "thing",
+        "text": "Name 3 things Teodora always orders, says or does when you go out."
+      }
+    ],
+    "at": "2026-12-05T19:00:43.397Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "score": null,
+    "reasons": [
+      "added by hand for the demo"
+    ],
+    "seeded": true
+  },
+  "pair#seed-cosmin-teodora": {
+    "pk": "pair#seed-cosmin-teodora",
+    "pid": "seed-cosmin-teodora",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "cosmin",
+    "member": "teodora",
+    "relation": "friend",
+    "inverse": "friend",
+    "questions": [
+      {
+        "id": "ro-friend-culture-03",
+        "level": "culture",
+        "answerType": "event",
+        "text": "Name 3 things that always happen when your group goes out."
+      },
+      {
+        "id": "ro-friend-history-02",
+        "level": "history",
+        "answerType": "event",
+        "text": "Name 3 things you two did together that you still laugh about."
+      },
+      {
+        "id": "ro-friend-history-03",
+        "level": "history",
+        "answerType": "person",
+        "text": "Name 3 people from your shared group of friends."
+      },
+      {
+        "id": "ro-friend-recent-01",
+        "level": "recent",
+        "answerType": "topic",
+        "text": "Name 3 things you two gossiped about recently."
+      },
+      {
+        "id": "ro-friend-perspective-02",
+        "level": "perspective",
+        "answerType": "thing",
+        "text": "Name 3 things Cosmin always orders, says or does when you go out."
+      }
+    ],
+    "at": "2026-12-05T19:00:43.397Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "score": null,
+    "reasons": [
+      "added by hand for the demo"
+    ],
+    "seeded": true
+  },
+  "pair#seed-mihai-cosmin": {
+    "pk": "pair#seed-mihai-cosmin",
+    "pid": "seed-mihai-cosmin",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "mihai",
+    "member": "cosmin",
+    "relation": "friend",
+    "inverse": "friend",
+    "questions": [
+      {
+        "id": "ro-friend-culture-02",
+        "level": "culture",
+        "answerType": "thing",
+        "text": "Name 3 drinks or snacks that are always there when you two hang out."
+      },
+      {
+        "id": "ro-friend-history-02",
+        "level": "history",
+        "answerType": "event",
+        "text": "Name 3 things you two did together that you still laugh about."
+      },
+      {
+        "id": "ro-friend-history-01",
+        "level": "history",
+        "answerType": "event",
+        "text": "Name 3 things about how you two met."
+      },
+      {
+        "id": "ro-friend-recent-02",
+        "level": "recent",
+        "answerType": "topic",
+        "text": "Name 3 things you messaged each other about recently."
+      },
+      {
+        "id": "ro-friend-perspective-01",
+        "level": "perspective",
+        "answerType": "trait",
+        "text": "Describe Mihai at a party in 3 words."
+      }
+    ],
+    "at": "2026-12-05T19:00:43.397Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "score": null,
+    "reasons": [
+      "added by hand for the demo"
+    ],
+    "seeded": true
+  },
+  "pair#seed-ana-doina": {
+    "pk": "pair#seed-ana-doina",
+    "pid": "seed-ana-doina",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "ana",
+    "member": "doina",
+    "relation": "mother",
+    "inverse": "child",
+    "questions": [
+      {
+        "id": "ro-mother-culture-04",
+        "level": "culture",
+        "answerType": "thing",
+        "text": "Name 3 home remedies your family swears by."
+      },
+      {
+        "id": "ro-mother-history-02",
+        "level": "history",
+        "answerType": "thing",
+        "text": "Name 3 dishes Doina made that Ana loved or refused to eat."
+      },
+      {
+        "id": "ro-mother-history-03",
+        "level": "history",
+        "answerType": "event",
+        "text": "Name 3 times Ana got in trouble as a kid."
+      },
+      {
+        "id": "ro-mother-recent-02",
+        "level": "recent",
+        "answerType": "topic",
+        "text": "Name 3 things Doina keeps reminding Ana about lately."
+      },
+      {
+        "id": "ro-mother-perspective-01",
+        "level": "perspective",
+        "answerType": "trait",
+        "text": "Describe Ana as a child in 3 words."
+      }
+    ],
+    "at": "2026-12-05T19:03:19.230Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "score": null,
+    "reasons": [
+      "added by hand for the demo"
+    ],
+    "seeded": true
+  },
+  "pair#seed-doina-ana": {
+    "pk": "pair#seed-doina-ana",
+    "pid": "seed-doina-ana",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "doina",
+    "member": "ana",
+    "relation": "child",
+    "inverse": "mother",
+    "questions": [
+      {
+        "id": "ro-child-culture-02",
+        "level": "culture",
+        "answerType": "thing",
+        "text": "Name 3 dishes that are always on the table at Christmas or Easter in your family."
+      },
+      {
+        "id": "ro-child-history-02",
+        "level": "history",
+        "answerType": "thing",
+        "text": "Name 3 dishes Doina made that Ana loved or refused to eat."
+      },
+      {
+        "id": "ro-child-history-03",
+        "level": "history",
+        "answerType": "event",
+        "text": "Name 3 times Ana got in trouble as a kid."
+      },
+      {
+        "id": "ro-child-recent-01",
+        "level": "recent",
+        "answerType": "topic",
+        "text": "Name 3 things you two talked about on the phone recently."
+      },
+      {
+        "id": "ro-child-perspective-01",
+        "level": "perspective",
+        "answerType": "trait",
+        "text": "Describe Doina as a parent in 3 words."
+      }
+    ],
+    "at": "2026-12-05T19:03:19.230Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "score": null,
+    "reasons": [
+      "added by hand for the demo"
+    ],
+    "seeded": true
+  },
+  "pair#seed-irina-anesti": {
+    "pk": "pair#seed-irina-anesti",
+    "pid": "seed-irina-anesti",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "irina",
+    "member": "anesti",
+    "relation": "friend",
+    "inverse": "friend",
+    "questions": [
+      {
+        "id": "ro-friend-culture-02",
+        "level": "culture",
+        "answerType": "thing",
+        "text": "Name 3 drinks or snacks that are always there when you two hang out."
+      },
+      {
+        "id": "ro-friend-history-01",
+        "level": "history",
+        "answerType": "event",
+        "text": "Name 3 things about how you two met."
+      },
+      {
+        "id": "ro-friend-history-02",
+        "level": "history",
+        "answerType": "event",
+        "text": "Name 3 things you two did together that you still laugh about."
+      },
+      {
+        "id": "ro-friend-recent-02",
+        "level": "recent",
+        "answerType": "topic",
+        "text": "Name 3 things you messaged each other about recently."
+      },
+      {
+        "id": "ro-friend-perspective-02",
+        "level": "perspective",
+        "answerType": "thing",
+        "text": "Name 3 things Irina always orders, says or does when you go out."
+      }
+    ],
+    "at": "2026-12-05T19:03:19.230Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "score": null,
+    "reasons": [
+      "added by hand for the demo"
+    ],
+    "seeded": true
+  },
+  "pair#seed-anesti-bianca": {
+    "pk": "pair#seed-anesti-bianca",
+    "pid": "seed-anesti-bianca",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "anesti",
+    "member": "bianca",
+    "relation": "friend",
+    "inverse": "friend",
+    "questions": [
+      {
+        "id": "ro-friend-culture-03",
+        "level": "culture",
+        "answerType": "event",
+        "text": "Name 3 things that always happen when your group goes out."
+      },
+      {
+        "id": "ro-friend-history-02",
+        "level": "history",
+        "answerType": "event",
+        "text": "Name 3 things you two did together that you still laugh about."
+      },
+      {
+        "id": "ro-friend-history-04",
+        "level": "history",
+        "answerType": "place",
+        "text": "Name 3 places you two usually hang out."
+      },
+      {
+        "id": "ro-friend-recent-01",
+        "level": "recent",
+        "answerType": "topic",
+        "text": "Name 3 things you two gossiped about recently."
+      },
+      {
+        "id": "ro-friend-perspective-01",
+        "level": "perspective",
+        "answerType": "trait",
+        "text": "Describe Anesti at a party in 3 words."
+      }
+    ],
+    "at": "2026-12-05T19:03:19.230Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "score": null,
+    "reasons": [
+      "added by hand for the demo"
+    ],
+    "seeded": true
+  },
+  "pair#seed-teodora-bianca": {
+    "pk": "pair#seed-teodora-bianca",
+    "pid": "seed-teodora-bianca",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "teodora",
+    "member": "bianca",
+    "relation": "friend",
+    "inverse": "friend",
+    "questions": [
+      {
+        "id": "ro-friend-culture-03",
+        "level": "culture",
+        "answerType": "event",
+        "text": "Name 3 things that always happen when your group goes out."
+      },
+      {
+        "id": "ro-friend-history-04",
+        "level": "history",
+        "answerType": "place",
+        "text": "Name 3 places you two usually hang out."
+      },
+      {
+        "id": "ro-friend-history-03",
+        "level": "history",
+        "answerType": "person",
+        "text": "Name 3 people from your shared group of friends."
+      },
+      {
+        "id": "ro-friend-recent-01",
+        "level": "recent",
+        "answerType": "topic",
+        "text": "Name 3 things you two gossiped about recently."
+      },
+      {
+        "id": "ro-friend-perspective-02",
+        "level": "perspective",
+        "answerType": "thing",
+        "text": "Name 3 things Teodora always orders, says or does when you go out."
+      }
+    ],
+    "at": "2026-12-05T19:03:19.230Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "score": null,
+    "reasons": [
+      "added by hand for the demo"
+    ],
+    "seeded": true
+  },
+  "pair#seed-ivan-robert": {
+    "pk": "pair#seed-ivan-robert",
+    "pid": "seed-ivan-robert",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "ivan",
+    "member": "robert",
+    "relation": "coworker",
+    "inverse": "coworker",
+    "questions": [
+      {
+        "id": "ro-coworker-culture-01",
+        "level": "culture",
+        "answerType": "event",
+        "text": "Name 3 things that always happen at your workplace's holiday party."
+      },
+      {
+        "id": "ro-coworker-history-03",
+        "level": "history",
+        "answerType": "person",
+        "text": "Name 3 coworkers you two both know well."
+      },
+      {
+        "id": "ro-coworker-history-01",
+        "level": "history",
+        "answerType": "event",
+        "text": "Name 3 things about Ivan's first days at work."
+      },
+      {
+        "id": "ro-coworker-recent-02",
+        "level": "recent",
+        "answerType": "event",
+        "text": "Name 3 things from your last meeting or shift together."
+      },
+      {
+        "id": "ro-coworker-perspective-02",
+        "level": "perspective",
+        "answerType": "trait",
+        "text": "Name 3 things Ivan always does at work."
+      }
+    ],
+    "at": "2026-12-05T19:03:19.230Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "score": null,
+    "reasons": [
+      "added by hand for the demo"
+    ],
+    "seeded": true
+  },
+  "pair#seed-robert-elisabeta": {
+    "pk": "pair#seed-robert-elisabeta",
+    "pid": "seed-robert-elisabeta",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "robert",
+    "member": "elisabeta",
+    "relation": "coworker",
+    "inverse": "coworker",
+    "questions": [
+      {
+        "id": "ro-coworker-culture-02",
+        "level": "culture",
+        "answerType": "topic",
+        "text": "Name 3 things everyone at your work complains about."
+      },
+      {
+        "id": "ro-coworker-history-03",
+        "level": "history",
+        "answerType": "person",
+        "text": "Name 3 coworkers you two both know well."
+      },
+      {
+        "id": "ro-coworker-history-01",
+        "level": "history",
+        "answerType": "event",
+        "text": "Name 3 things about Robert's first days at work."
+      },
+      {
+        "id": "ro-coworker-recent-01",
+        "level": "recent",
+        "answerType": "topic",
+        "text": "Name 3 things you two complained or gossiped about at work lately."
+      },
+      {
+        "id": "ro-coworker-perspective-01",
+        "level": "perspective",
+        "answerType": "trait",
+        "text": "Describe Robert at work in 3 words."
+      }
+    ],
+    "at": "2026-12-05T19:03:19.230Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "score": null,
+    "reasons": [
+      "added by hand for the demo"
+    ],
+    "seeded": true
+  },
+  "pair#seed-elisabeta-ivan": {
+    "pk": "pair#seed-elisabeta-ivan",
+    "pid": "seed-elisabeta-ivan",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "elisabeta",
+    "member": "ivan",
+    "relation": "coworker",
+    "inverse": "coworker",
+    "questions": [
+      {
+        "id": "ro-coworker-culture-01",
+        "level": "culture",
+        "answerType": "event",
+        "text": "Name 3 things that always happen at your workplace's holiday party."
+      },
+      {
+        "id": "ro-coworker-history-04",
+        "level": "history",
+        "answerType": "place",
+        "text": "Name 3 places you two go for lunch or coffee."
+      },
+      {
+        "id": "ro-coworker-history-01",
+        "level": "history",
+        "answerType": "event",
+        "text": "Name 3 things about Elisabeta's first days at work."
+      },
+      {
+        "id": "ro-coworker-recent-02",
+        "level": "recent",
+        "answerType": "event",
+        "text": "Name 3 things from your last meeting or shift together."
+      },
+      {
+        "id": "ro-coworker-perspective-01",
+        "level": "perspective",
+        "answerType": "trait",
+        "text": "Describe Elisabeta at work in 3 words."
+      }
+    ],
+    "at": "2026-12-05T19:03:19.230Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "score": null,
+    "reasons": [
+      "added by hand for the demo"
+    ],
+    "seeded": true
+  },
+  "pair#seed-anesti-robert": {
+    "pk": "pair#seed-anesti-robert",
+    "pid": "seed-anesti-robert",
+    "kind": "join",
+    "flagId": null,
+    "newcomer": "anesti",
+    "member": "robert",
+    "relation": "neighbor",
+    "inverse": "neighbor",
+    "questions": [
+      {
+        "id": "ro-neighbor-culture-03",
+        "level": "culture",
+        "answerType": "place",
+        "text": "Name 3 shops or places nearby that everyone around you uses."
+      },
+      {
+        "id": "ro-neighbor-history-03",
+        "level": "history",
+        "answerType": "person",
+        "text": "Name 3 other neighbors you both know."
+      },
+      {
+        "id": "ro-neighbor-history-02",
+        "level": "history",
+        "answerType": "event",
+        "text": "Name 3 times you two helped each other out."
+      },
+      {
+        "id": "ro-neighbor-recent-02",
+        "level": "recent",
+        "answerType": "topic",
+        "text": "Name 3 things you talked about the last time you ran into each other."
+      },
+      {
+        "id": "ro-neighbor-perspective-01",
+        "level": "perspective",
+        "answerType": "trait",
+        "text": "Describe Anesti as a neighbor in 3 words."
+      }
+    ],
+    "at": "2026-12-05T19:03:19.230Z",
+    "newcomerDone": true,
+    "memberDone": true,
+    "scoring": "done",
+    "outcome": "passed",
+    "score": null,
+    "reasons": [
+      "added by hand for the demo"
+    ],
+    "seeded": true
+  }
+}

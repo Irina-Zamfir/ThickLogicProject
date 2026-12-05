@@ -1,6 +1,9 @@
 // Run Memory Pairs on your own computer: the page, the server logic, data in a local file.
 //   node collect-aws/local.mjs          then open http://localhost:8787
-// Data: collect-aws/.local-data.json (gitignored). Delete it to start over.
+// Data: collect-aws/.local-data.json (gitignored). Delete it to start over from the demo network.
+// Demo network: collect-aws/demo-data.json (in git). A fresh copy of the repo starts with it, so
+// everyone sees the same people and vouches. To update it from your current data:
+//   node collect-aws/local.mjs --save-demo
 // Only reachable from this computer (listens on 127.0.0.1).
 import { createServer } from "node:http";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -10,11 +13,22 @@ import { ApiError, createApi } from "./lambda/handler.mjs";
 const PORT = Number(process.env.PORT || 8787);
 const here = (f) => new URL(f, import.meta.url);
 const DATA = here("./.local-data.json");
+const DEMO = here("./demo-data.json");
 const KEY_FILE = here("./.local-admin-key");
 
 const bank = JSON.parse(readFileSync(here("../question-bank.json"), "utf8"));
 const page = () => readFileSync(here("./template.html"), "utf8").replace("/*API*/", "/api");
 
+// --save-demo: copy the current network into demo-data.json (without old hidden mock items), then stop.
+if (process.argv.includes("--save-demo")) {
+  const all = JSON.parse(readFileSync(DATA, "utf8"));
+  const kept = Object.fromEntries(Object.entries(all).filter(([, v]) => !v.sample));
+  writeFileSync(DEMO, JSON.stringify(kept, null, 2) + "\n");
+  console.log(`Saved ${Object.keys(kept).length} items to collect-aws/demo-data.json. Commit it to share the network.`);
+  process.exit(0);
+}
+// First run on this computer: start from the demo network.
+if (!existsSync(DATA) && existsSync(DEMO)) copyFileSync(DEMO, DATA);
 // The database is one JSON file. It's saved after every change, so the network survives restarts.
 // Saving writes a temp file and renames it over the old one, so a crash mid-save can't corrupt it.
 const items = new Map(existsSync(DATA) ? Object.entries(JSON.parse(readFileSync(DATA, "utf8"))) : []);

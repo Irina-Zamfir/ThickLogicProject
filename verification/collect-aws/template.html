@@ -119,18 +119,7 @@ html{overflow-x:clip}
 .topbar button{min-height:40px;padding:6px 14px;font-size:15px}
 .topbar span{font-size:14px;color:var(--mut);margin-right:4px}
 .topbar select{width:auto;min-height:40px;padding:6px 10px;font-size:15px}
-/* people you're connected to: a card per person, coloured by how you know them */
-.pgrid{list-style:none;padding:0;margin:12px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
-.pcard{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1.5px solid var(--line);border-left:6px solid var(--c);border-radius:10px;background:var(--bg)}
-.pcard.wait{border-style:dashed;border-left-style:solid;opacity:.8}
-.pcard .av{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;background:var(--c)}
-.pcard .who{font-weight:700;line-height:1.2}
-.pcard .meta{color:var(--mut);font-size:13px}
-.pcard .grow{flex:1;min-width:0}
-.pcard select{min-height:36px;padding:4px 8px;font-size:14px;margin-top:4px}
-.pcard button{min-height:36px;padding:4px 12px;font-size:14px}
-.pgroup{margin:18px 0 0}.pgroup:first-of-type{margin-top:8px}
-.pgroup h3{font-size:15px;margin:0;color:var(--mut);font-weight:500}
+svg.ego{display:block;width:100%;height:auto;margin:12px 0 4px;font-family:inherit}
 .live{font-size:13px;color:var(--mut);display:inline-flex;align-items:center;gap:6px}
 .live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--red);animation:blink 2s ease-in-out infinite}
 @keyframes blink{50%{opacity:.25}}
@@ -166,14 +155,58 @@ function switchBar(meId, people, extra = "") {
   const opts = [...ids].sort((a, b) => String(a[1]).localeCompare(String(b[1]))).map(([id, name]) => `<option value="${esc(id)}">${esc(name)} (${esc(id)})</option>`).join("");
   return `<div class="topbar">${opts ? `<span>Be someone else</span><select id="switchSel" aria-label="Switch to another person" ${S.busy ? "disabled" : ""}><option value="">Choose a person…</option>${opts}</select>` : ""}${extra}<button id="newPerson" ${S.busy ? "disabled" : ""}>New person</button></div>`;
 }
-// One person card. p is a pair from my side: partner, theyAre, relation, role, outcome…
-function personCard(p) {
-  const passed = p.outcome === "passed", failed = p.scoring === "done" && !passed;
-  const state = passed ? "" : failed ? `<span class="tag bad">${p.outcome === "suspicious" ? "Suspicious" : "Didn't match"}</span>`
-    : !p.myDone ? `<button class="red" data-answer="${esc(p.pid)}">Answer</button>`
-    : `<span class="tag wait">${p.theirDone ? "Checking…" : "Waiting for them"}</span>`;
-  return `<li class="pcard ${passed ? "" : "wait"}" style="--c:${relColor(p.relation)}"><span class="av">${initial(nameOf(p.partner))}</span>
-    <div class="grow"><div class="who">${esc(nameOf(p.partner))}</div><div class="meta">your ${esc(relWord(p.theyAre))}</div></div>${state}</li>`;
+// Your first-level network as a graph: you in the middle, an arrow from whoever vouched to whoever
+// they vouched for. Left: people who vouched for you. Right: people you vouched for. Top: both ways.
+// Click a person to become them (local demo).
+function egoGraph(me, pairs) {
+  const by = new Map();
+  for (const p of pairs) {
+    const n = by.get(p.partner) ?? { id: p.partner, in: null, out: null };
+    if (p.role === "newcomer") n.in = p; else n.out = p;
+    by.set(p.partner, n);
+  }
+  const nodes = [...by.values()].sort((a, b) => nameOf(a.id).localeCompare(nameOf(b.id)));
+  const left = nodes.filter((n) => n.in && !n.out), right = nodes.filter((n) => n.out && !n.in), top = nodes.filter((n) => n.in && n.out);
+  const most = Math.max(left.length, right.length, 1);
+  const R = Math.max(130, most * 26), W = 2 * R + 360, H = 2 * R + (top.length ? 150 : 90), cx = W / 2, cy = H / 2 + (top.length ? 30 : 0);
+  // Spread a group over an arc (angles in degrees, 0 = right, 90 = down).
+  const place = (group, mid, span, side) => group.forEach((n, i) => {
+    const a = (mid + (group.length === 1 ? 0 : -span / 2 + (span * i) / (group.length - 1))) * Math.PI / 180;
+    Object.assign(n, { x: cx + R * Math.cos(a), y: cy + R * Math.sin(a), side });
+  });
+  place(left, 180, Math.min(150, left.length * 24), "left");
+  place(right, 0, Math.min(150, right.length * 24), "right");
+  place(top, -90, Math.min(120, top.length * 40), "top");
+  const ME = 30, NODE = 20;
+  const line = (n) => {
+    const p = n.in ?? n.out, rel = p.relation, passed = (q) => !q || q.outcome === "passed";
+    const dx = n.x - cx, dy = n.y - cy, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+    const x1 = cx + ux * (ME + 4), y1 = cy + uy * (ME + 4), x2 = n.x - ux * (NODE + 4), y2 = n.y - uy * (NODE + 4);
+    const dash = passed(n.in) && passed(n.out) ? "" : 'stroke-dasharray="5 4" opacity="0.6"';
+    // marker-end points at the node (I vouched for them), marker-start points at me (they vouched for me)
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${relColor(rel)}" stroke-width="2.5" ${dash}
+      ${n.out ? 'marker-end="url(#egoArrow)"' : ""} ${n.in ? 'marker-start="url(#egoArrowBack)"' : ""}/>`;
+  };
+  const label = (n) => {
+    const tx = n.side === "left" ? n.x - NODE - 8 : n.side === "right" ? n.x + NODE + 8 : n.x;
+    const ty = n.side === "top" ? n.y - NODE - 22 : n.y - 2, anchor = n.side === "left" ? "end" : n.side === "right" ? "start" : "middle";
+    const p = n.in ?? n.out;
+    return `<text x="${tx}" y="${ty}" text-anchor="${anchor}" font-size="14" font-weight="700" fill="var(--ink)">${esc(nameOf(n.id))}</text>
+      <text x="${tx}" y="${ty + 16}" text-anchor="${anchor}" font-size="12" fill="var(--mut)">your ${esc(relWord(p.theyAre))}</text>`;
+  };
+  const node = (n) => `<g data-goto="${esc(n.id)}" style="cursor:pointer"><title>Become ${esc(nameOf(n.id))}</title>
+    <circle cx="${n.x}" cy="${n.y}" r="${NODE}" fill="${relColor((n.in ?? n.out).relation)}"/>
+    <text x="${n.x}" y="${n.y + 5}" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">${initial(nameOf(n.id))}</text>${label(n)}</g>`;
+  const arrow = (id, orient) => `<marker id="${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="${orient}"><path d="M0,0 L10,5 L0,10 z" fill="var(--ink)"/></marker>`;
+  return `<svg class="ego" viewBox="0 0 ${W} ${H}" role="img" aria-label="Who vouched for you and who you vouched for">
+    <defs>${arrow("egoArrow", "auto")}${arrow("egoArrowBack", "auto-start-reverse")}</defs>
+    ${left.length ? `<text x="${cx - R}" y="18" text-anchor="middle" font-size="13" fill="var(--mut)">vouched for you</text>` : ""}
+    ${right.length ? `<text x="${cx + R}" y="18" text-anchor="middle" font-size="13" fill="var(--mut)">you vouched for</text>` : ""}
+    ${nodes.map(line).join("")}
+    <circle cx="${cx}" cy="${cy}" r="${ME}" fill="var(--red)"/>
+    <text x="${cx}" y="${cy + 6}" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">${initial(me.name)}</text>
+    <text x="${cx}" y="${cy + ME + 18}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">${esc(me.name)} (you)</text>
+    ${nodes.map(node).join("")}</svg>`;
 }
 const SECONDS = 30, SLOTS = 3, NEED = 3;
 const S = { v: -1, ask: false, toast: "", confirmDecline: null, open: null, me: null, people: [], pairs: [], edges: [], tab: "new", err: "", busy: false, run: null, admin: null, adminKey: "", mock: false, exportText: "", fatal: "" };
@@ -276,7 +309,7 @@ function homeView() {
   const me = S.me, todo = S.pairs.filter((p) => !p.myDone && !p.declined);
   const inNet = me.root || me.vouches > 0;
   const toVouch = todo.filter((p) => p.role === "member"), myTurn = todo.filter((p) => p.role === "newcomer");
-  const mine = S.pairs.filter((p) => p.kind === "join" && !p.revoked && !p.declined);
+  const mine = S.pairs.filter((p) => p.kind === "join" && !p.revoked && !p.declined && !(p.scoring === "done" && p.outcome !== "passed"));
   const gaveTo = mine.filter((p) => p.role === "member"), gotFrom = mine.filter((p) => p.role === "newcomer");
   // Request another vouch: a button in the top bar opens this form (you type the person's ID).
   const canAskMore = !me.root && !me.flagged;
@@ -306,8 +339,9 @@ function homeView() {
   <p class="lede">Your ID is <b>${esc(me.id)}</b>. ${me.root ? "You're the root. " : me.byRoot ? "You're verified human: the root vouched for you. " : me.human ? "You're verified human: 3 people vouched for you. " : inNet ? `You have ${me.vouches} of ${NEED} vouches. ` : ""}${inNet ? "Give your ID to people you know so they can join through you." : "Once you and your voucher have both answered, others can use it to join through you."}
   ${todo.length ? ` You have ${todo.length === 1 ? "a pair" : todo.length + " pairs"} to answer. Answer alone, and don't compare notes until you've both finished.` : ""}</p>
   ${mine.length ? `<section class="panel" style="margin-bottom:24px"><h2>Your people</h2>
-    ${gaveTo.length ? `<div class="pgroup"><h3>You vouched for ${gaveTo.filter((p) => p.outcome === "passed").length} ${gaveTo.filter((p) => p.outcome === "passed").length === 1 ? "person" : "people"}</h3><ul class="pgrid">${gaveTo.map(personCard).join("")}</ul></div>` : ""}
-    ${gotFrom.length ? `<div class="pgroup"><h3>Vouched for you: ${me.vouches}${me.root || me.byRoot ? "" : ` of ${NEED}`}</h3><ul class="pgrid">${gotFrom.map(personCard).join("")}</ul></div>` : ""}</section>` : ""}
+    <p class="meta" style="margin:6px 0 0">Vouched for you: <b>${me.root ? "root" : `${me.vouches}${me.byRoot ? "" : ` of ${NEED}`}`}</b> · You vouched for: <b>${gaveTo.filter((p) => p.outcome === "passed").length}</b></p>
+    ${egoGraph(me, mine)}
+    <div class="legend"><span><i style="border-color:var(--kin)"></i>family</span><span><i style="border-color:var(--pal)"></i>friends</span><span><i style="border-color:var(--work)"></i>work and school</span><span><i style="border-color:var(--mut)"></i>neighbours</span><span><i class="p"></i>waiting for answers</span><span>arrow: who vouched → for whom</span><span>click someone to become them</span></div></section>` : ""}
   ${errLine()}
   <div class="row"><button class="alt" id="refresh">Refresh</button><button class="alt" id="logout">Log out</button></div>${notices}`;
 }
@@ -713,6 +747,8 @@ app.addEventListener("click", async (ev) => {
   const mb = ev.target.closest?.("#mapIn,#mapOut,#mapFit");
   if (mb) { const svg = document.getElementById("mapSvg"), W = svg.clientWidth, H = svg.clientHeight;
     if (mb.id === "mapFit") { view.k = 0; drawMap(); } else zoomAt(mb.id === "mapIn" ? 1.5 : 1 / 1.5, W / 2, H / 2); return; }
+  const go = ev.target.closest?.("[data-goto]");
+  if (go) { switchTo({ id: go.dataset.goto }); return; }
   const b = ev.target.closest("button");
   if (!b || b.type === "submit" && b.form && !b.id) return;
   if (b.dataset.tab) { S.tab = b.dataset.tab; S.err = ""; render(); }

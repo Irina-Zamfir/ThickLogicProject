@@ -136,6 +136,124 @@ Protect them with an `ADMIN_TOKEN` header from `.env.local`.
 
 ---
 
+## Next, on the side: the twin, and trust that rises and falls (design, not built)
+Status: design only. Built today: SybilRank, the two detectors, bond checks. Everything below lives in Alin's files (`graph/`, `web/lib/bonds.ts`, the scheduler) and calls Raisa's `generateQuestions` and `scoreChallenge` unchanged. Every number is a starting guess until the simulation sets it. The hackathon scope above is unchanged.
+
+**Goal:** faking an account should cost about as much as being a real person. Staying fake should mean lying consistently to real people, at random times, for months. Every failure brings down the chain that supported it.
+
+### 1. The twin
+Each person has a twin: a small model on their own phone that has learned from their activity on it. Their data never leaves the phone; only whether the twin's guess matched does.
+
+At random times, two linked people (H1, H2) answer the same questions. Each twin predicts its own person's answers before the partner's answers are revealed. Per question, judging H1 (H2 is judged the same way, with T2):
+
+| Case | H1 = H2 (m) | H1 = T1 (p) | Points | Meaning |
+|---|---|---|---|---|
+| T1 = H1 = H2 | 1 | 1 | α − β ≈ 0 | no signal |
+| T1 ≠ H1 ≠ H2 | 0 | 0 | 0 | no signal |
+| T1 ≠ H1 = H2 | 1 | 0 | +α | human |
+| T1 = H1 ≠ H2 | 0 | 1 | −β | AI |
+
+```
+S(H1) = Σ_partners j  Σ_q ( α · w_j · m_qj  −  β · p_q )
+
+α = ln(a / c)    a = how often two real people match      c = how often an AI matches a human
+β = ln(d / b)    d = how often the twin predicts an AI     b = how often the twin predicts a real human
+τ = ln((1 − miss rate) / false-alarm rate)
+```
+- S ≥ τ: human. S ≤ −τ: AI. In between: ask again at the next random time (a sequential test). Predictable people simply need a few more checks.
+- **Why it works:** to score +α, H1 has to match H2 while beating the best guess anyone can make from H1's online life. That takes knowing something offline about the relationship.
+- **A dishonest phone gains nothing.** If the twin lies ("never predicted"), the −β term disappears and S falls back to plain answer comparison. A twin miss is worth 0, never a bonus. Having no twin (web, old phone) doesn't count against anyone.
+- **Refinements:**
+  - Use the twin's confidence instead of 0/1: a confident twin being wrong is stronger human evidence.
+  - H2's twin (on the honest side) removes questions that online data already answers, so only offline questions get asked.
+
+### 2. A match is worth as much as the partner is independently proven (w_j)
+Two phones run by one operator can invent a shared story: they match each other and not their twins. No per-question formula can catch this, because both inputs come from the operator. So a match counts only as much as the partner is proven by someone the operator doesn't control:
+- `w_j = 1` if partner j is in good standing on roots alone, or proven through a chain from someone who is. Otherwise `w_j = 0`.
+- A real hamlet is proven from its one link out: the outsider proves the boundary member, who proves the next, and so on.
+- **Limit k:** each proven person can lend proof to at most k others, so a farm needs real accomplices in proportion to its size.
+- **Triangle checks:** a third person linked to both and proven independently answers too. A made-up story has to match a real person's memory.
+- This replaces today's rule "2 confirmed bonds = bond-verified and exempt from flagging".
+
+### 3. Blame flows back up the chain
+```
+trust(X) = proof(X) − blame(X)
+blame:  a failure of weight f at X adds f · γ^d to everyone d hops up X's proof chain (up to D hops)
+```
+- **Failures:**
+  - landing in your own twin's row (T1 = H1 ≠ H2);
+  - repeated non-matches with *independently proven* partners;
+  - an upheld app report;
+  - being marked as AI.
+
+  Non-matches with unproven partners count for nothing, just as their matches do.
+- **Why a fake chain crumbles:** members prove each other in a closed loop, so blame circles inside and adds up. The anchor loses its independent standing, and every proof that came through them disappears at the next run. Real people have many independent links, so blame thins out. It's SybilRank in reverse: trust gets stuck outside a ring, blame gets stuck inside it.
+- **Griefers:**
+  - The twin row can't be caused by the partner.
+  - Non-matches need several different proven partners, and one partner can only do limited damage.
+  - Someone who fails with people everyone else passes with loses weight themselves.
+- Computed in batches on each SybilRank run, never live, to avoid feedback loops. It extends step 6's one-hop strikes along the whole chain.
+
+### 4. Bringing real people into the mix
+The scheduler (random-time bond checks) deliberately includes:
+- links across community lines;
+- random re-checks of anchor bonds, so an accomplice has to keep a lie up for months;
+- triangle checks.
+
+App reports from real users add failure events on top.
+
+### 5. Accounts that change hands
+- **Renting:** detected like fraud.
+  - The twin's predictions get worse when someone else uses the account.
+  - The server sees activity at all hours, volume jumps, new apps, a new device.
+  - Daily caps keep a rented account at human speed, which makes renting for volume pointless.
+- **Stolen:** handled like Gmail.
+  - Alerts on a new device, and sessions tied to the device.
+  - Recovery through trusted contacts, who are your confirmed bond partners.
+  - **Step-up check:** a new device or an anomaly triggers an immediate check with a proven bond partner, and actions are limited until it passes. A thief gives random answers and is locked out in minutes.
+- **Sold:** irredeemable.
+  - The first "it was stolen" claim gets recovery through re-verification with real friends. A second claim counts as selling.
+  - A new account vouched in by the same friends as a banned one is a strong signal, and those friends have already taken blame.
+- **Roots:** always human, but a human can be bought, pressured or hacked.
+  - Trust is split across all roots, and the tight-group detector ignores trust.
+  - Roots get the same random checks and anomaly detection as everyone else.
+  - Root vouches go in an audit log.
+
+### 6. Holes in today's code to fix first
+1. Bond checks don't look at account status, and bond-verified people are exempt from both detectors. A ring that answers its own bond checks for 30 days becomes immune. Fixed by w_j (section 2), and by not counting bond checks while either person is flagged.
+2. A flagged account can re-verify through someone who sold the ring vouches: `challenges.ts` only refuses partners from the same flag. The partner should have no strikes against that flag and be in good standing on roots alone. This is shared code: **team to confirm**.
+
+### 7. Remaining risks
+- Paid humans lying for months: expensive (limit k, blame), not impossible.
+- A careful renter at human speed: hard to see, but worth little.
+- Real people wrongly flagged: closed communities, few connections, poor memory, no smartphone. Re-verification has to stay easy, and the simulation measures this.
+- The LLM that judges matches reads free text. Test whether an answer can give it instructions (Raisa's `sanitizePairs`).
+
+### 8. Build order and starting numbers
+1. **Simulation** in `graph/`, with these scenarios:
+   - a two-phone farm;
+   - a farm with one bought accomplice;
+   - the hamlet;
+   - an AI answering for a real person;
+   - a griefer.
+
+   It sets the numbers below.
+2. w_j and the limit k in `sybilrank.py`, replacing the bonded exemption.
+3. Blame propagation.
+4. The scheduler, with step-up checks and anomaly triggers.
+5. The twin on the phone (needs a mobile app), last.
+
+| Number | Start | From |
+|---|---|---|
+| α | 1.1 | a = 0.6, c = 0.2 (Raisa's human-pair / ai-attempt fixtures) |
+| β | 1.0 | b = 0.3, d = 0.8 (guess until a twin exists) |
+| τ | 3 | ~5% misses and ~5% false alarms |
+| γ | 0.5 | blame halves per hop |
+| D | 3 | hops blame travels |
+| k | 15 | a 12-person hamlet fits behind one anchor |
+
+---
+
 ## How to test your part
 `/graph/test_defense.py` (or a TS script), on a freshly seeded demo network:
 1. SybilRank flags the AI ring and identifies the bridge human. No normal family is flagged.

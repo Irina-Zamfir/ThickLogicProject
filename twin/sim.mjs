@@ -40,6 +40,8 @@ export function runScenario(sc, seeds, overrides = {}) {
       aiCaught: count((r) => r.aiForHuman.every((s) => s === "ai")),
       victimsOk: count((r) => r.victims.every((s) => s === "independent" || s === "proven")),
       realHurt: avg(rows.map((r) => r.realHurt.length)),
+      farmAi: avg(rows.map((r) => r.farmAi)),
+      undecided: avg(rows.map((r) => r.undecided)),
     },
   };
 }
@@ -57,6 +59,7 @@ if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, "/")}` || proc
     if (sc.world.accomplice !== false) console.log(`  accomplice can no longer lend proof in ${s.accompliceCut}/${seeds}`);
     console.log(`  farm accounts past SybilRank on roots alone: ${s.botsPastSybilRank.toFixed(2)} per world`);
     console.log(`  griefer lost standing ${s.grieferCaught}/${seeds}, AI-for-human called AI ${s.aiCaught}/${seeds}, victims unharmed ${s.victimsOk}/${seeds}`);
+    console.log(`  farm called AI at the end: ${pct(s.farmAi)}; still undecided at the end: ${s.undecided.toFixed(2)} people per world`);
     console.log(`  real people (outside the hamlet) not proven at the end: ${s.realHurt.toFixed(2)} per world\n`);
   }
 }

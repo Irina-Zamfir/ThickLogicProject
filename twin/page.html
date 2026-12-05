@@ -46,9 +46,23 @@ details summary{cursor:pointer;font-weight:500;margin-top:10px}
 .timebar{display:flex;gap:12px;align-items:center;margin:4px 0 10px}
 .timebar input[type=range]{flex:1;accent-color:var(--red)}
 .timebar b{font-variant-numeric:tabular-nums;white-space:nowrap;min-width:6.5em}
+/* network states: human = green, checking = amber, AI = red (each also has its own shape mark) */
+:root{--human:light-dark(#178a3e,#34c46a);--checking:light-dark(#d08b00,#f2c230);--ai:light-dark(#c4122f,#f0485e);--proof:light-dark(#178a3e,#34c46a)}
 .map{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:12px}
 .map svg{display:block;width:100%;height:auto}
-.map text{font:600 11px "Work Sans",system-ui,sans-serif;fill:var(--mut)}
+.map text{font:700 13px "Work Sans",system-ui,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.map .area{fill:color-mix(in srgb,var(--ink) 4%,transparent);stroke:var(--line);stroke-width:1.5}
+.map .node{transition:opacity .35s}
+.map .node circle.body,.map .node rect.body{transition:fill .45s,stroke .45s}
+.map .node.absent{opacity:0;pointer-events:none}
+.map .node.pop{animation:pop .55s cubic-bezier(.3,1.6,.5,1) both;transform-box:fill-box;transform-origin:center}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+.map line.link{stroke:var(--mut);stroke-opacity:.22;transition:stroke-opacity .35s}
+.map line.link.absent{stroke-opacity:0}
+.map line.proof{stroke:var(--proof);stroke-width:1.8;stroke-opacity:.75}
+@media(prefers-reduced-motion:reduce){.map .node.pop{animation:none}.map .node,.map .node *{transition:none!important}}
+.counts{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;margin:0 0 10px}
+.counts b{font-variant-numeric:tabular-nums}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mut);margin-top:10px}
 .legend svg{vertical-align:middle;margin-right:5px}
 .tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.4;max-width:280px;z-index:10;display:none}
@@ -58,7 +72,7 @@ table.t th,table.t td{text-align:left;padding:6px 6px;border-top:1px solid var(-
 table.t th{font-weight:500;color:var(--mut);border-top:0}
 table.t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tag{font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;border:1.5px solid currentColor;white-space:nowrap}
-.st-independent{color:var(--ink)}.st-proven{color:var(--green)}.st-unproven{color:var(--mut)}.st-ai{color:var(--red)}
+.st-independent,.st-proven{color:var(--human)}.st-checking{color:var(--checking)}.st-ai{color:var(--ai)}.st-absent{color:var(--mut)}
 .q{display:inline-block;min-width:3.2em;text-align:center;margin:0 3px 3px 0;padding:0 6px;font-size:12px;border-radius:999px;border:1.5px solid var(--line)}
 .q.human{border-color:var(--green);background:color-mix(in srgb,var(--green) 18%,transparent);font-weight:700}
 .q.ai{border-color:var(--red);background:color-mix(in srgb,var(--red) 16%,transparent);font-weight:700}
@@ -95,7 +109,7 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowr
     </div>
     <div class="row">
       <label class="field"><span>Tricked people linked to the farm</span><input type="number" id="o-victims" min="0" max="12" value="2"></label>
-      <label class="field"><span>Weeks</span><select id="o-rounds"><option value="26">26 (half a year)</option><option value="52" selected>52 (a year)</option></select></label>
+      <label class="field"><span>Weeks</span><select id="o-rounds"><option value="52" selected>52 (a year)</option><option value="78">78 (a year and a half)</option></select></label>
       <label class="field"><span>World</span><input type="number" id="o-seed" min="1" value="1"></label>
       <button id="run">Run</button>
       <button class="alt" id="next">Next world</button>
@@ -126,6 +140,7 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowr
         <input type="range" id="round" min="0" max="52" value="52" aria-label="Week">
         <b id="roundLabel"></b>
       </div>
+      <div class="counts" id="counts"></div>
       <div class="map" id="map"></div>
       <div class="legend" id="legend"></div>
     </section>
@@ -137,7 +152,7 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowr
 
   <section class="panel chart" aria-label="Proven over time">
     <h2>Proven over time</h2>
-    <p class="hint">Share of each group that is independent (good standing) or proven by bond checks, week by week.</p>
+    <p class="hint">Share of each whole group that counts as human (in good standing or proven by bond checks), week by week. People who haven't joined yet count as not human, so the lines also show the groups growing. Click the chart to jump to a week.</p>
     <div id="chart"></div>
   </section>
 
@@ -165,10 +180,16 @@ import { DEFAULTS, threshold, weights, caseOf } from "/core/score.mjs";
 const $ = (id) => document.getElementById(id);
 const tip = $("tip");
 const STATUS = {
-  independent: { label: "Independent (good standing)", cls: "st-independent" },
-  proven: { label: "Proven by bond checks", cls: "st-proven" },
-  unproven: { label: "Not proven", cls: "st-unproven" },
-  ai: { label: "Called AI by the twin test", cls: "st-ai" },
+  independent: { label: "Human: in good standing", cls: "st-independent" },
+  proven: { label: "Human: proven by bond checks", cls: "st-proven" },
+  checking: { label: "Checking: not proven yet", cls: "st-checking" },
+  ai: { label: "Called AI", cls: "st-ai" },
+  absent: { label: "Not joined yet", cls: "st-absent" },
+};
+const AI_REASON = {
+  twin: "their answers match their own twin (the twin test)",
+  blame: "too many failures with real people, or blame from people they supported",
+  timeout: "not proven within the weeks allowed after joining",
 };
 const SERIES = [
   { key: "real", label: "Real people (towns)", color: "var(--s1)" },
@@ -192,13 +213,15 @@ function readOptions() {
 }
 
 // ---- layout: groups placed around the canvas, then a short force pass inside each group -------------
-const W = 760, H = 560;
+const W = 760, H = 600;
 function computeLayout(world) {
   const groups = [...new Set(world.people.map((p) => p.group))];
   const towns = groups.filter((g) => g.startsWith("town"));
+  // towns on a grid on the left, the hamlet top right, the new group (the farm) bottom right
   const centre = {};
-  towns.forEach((g, i) => { const a = Math.PI * (0.75 + (i / towns.length) * 1.5); centre[g] = [300 + 190 * Math.cos(a), 280 + 190 * Math.sin(a)]; });
-  centre.hamlet = [620, 120]; centre.farm = [620, 420];
+  const cols = Math.max(1, Math.ceil(towns.length / 2));
+  towns.forEach((g, i) => { centre[g] = [cols === 1 ? 230 : 120 + (i % cols) * (225 / (cols - 1)), i < cols ? 150 : 445]; });
+  centre.hamlet = [650, 135]; centre.farm = [645, 445];
   let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const pos = new Map(world.people.map((p) => [p.id, { x: centre[p.group][0] + (rnd() - 0.5) * 60, y: centre[p.group][1] + (rnd() - 0.5) * 60 }]));
   const ids = world.people.map((p) => p.id);
@@ -218,7 +241,7 @@ function computeLayout(world) {
     }
     for (const p of world.people) {
       const c = centre[p.group], q = pos.get(p.id), fp = f.get(p.id);
-      fp.x += (c[0] - q.x) * 0.03; fp.y += (c[1] - q.y) * 0.03;
+      fp.x += (c[0] - q.x) * 0.06; fp.y += (c[1] - q.y) * 0.06;
       q.x = Math.min(W - 14, Math.max(14, q.x + Math.max(-6, Math.min(6, fp.x))));
       q.y = Math.min(H - 14, Math.max(14, q.y + Math.max(-6, Math.min(6, fp.y))));
     }
@@ -241,9 +264,10 @@ L (twin half)    = −β · twin hits  +  μ · twin misses           (only used
 α = ln(a/c) = ${w.alpha.toFixed(2)}    δ = ln((1−a)/(1−c)) = ${w.delta.toFixed(2)}
 β = ln(d/b) = ${w.beta.toFixed(2)}    μ = ln((1−b)/(1−d)) = ${w.mu.toFixed(2)}
 τ = ln(0.95/0.05) = ${tau.toFixed(2)}     S ≥ τ: proven human`;
-  const r = $("round"); r.max = P.rounds; r.value = P.rounds;
+  const r = $("round"); r.max = P.rounds; r.value = 0;
   if (selected && !world.byId.has(selected)) selected = null;
-  renderStats(); renderMap(); renderChart(); renderPerson(); renderLegend();
+  renderStats(); buildMap(); renderChart(); renderPerson(); renderLegend();
+  play(true);
 }
 
 const groupShare = (snap, test) => {
@@ -269,64 +293,104 @@ function renderStats() {
 }
 
 // ---- network map ----------------------------------------------------------------------------------------
-function nodeShape(p, x, y, st, truth) {
-  const r = p.root ? 7 : 5.5;
-  const fill = st === "independent" ? "var(--ink)" : st === "proven" ? "var(--green)" : st === "ai" ? "var(--red)" : "var(--bg)";
-  const stroke = st === "unproven" ? "var(--mut)" : fill;
-  const ring = selected === p.id ? `<circle cx="${x}" cy="${y}" r="${r + 4}" fill="none" stroke="var(--red)" stroke-width="2"/>` : "";
-  const shape = truth && p.kind === "bot"
-    ? `<rect x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" rx="1.5" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>`
-    : `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>`;
-  const x2 = st === "ai" ? `<path d="M${x - 3} ${y - 3}l6 6M${x + 3} ${y - 3}l-6 6" stroke="var(--on)" stroke-width="1.6"/>` : "";
-  const letter = { accomplice: "A", griefer: "G", aiForHuman: "AI", victim: "V" }[p.kind];
-  const lab = truth && letter ? `<text x="${x + r + 3}" y="${y + 4}" style="fill:var(--ink)">${letter}</text>` : "";
-  return `${ring}${shape}${x2}${lab}<circle class="hit" data-id="${p.id}" cx="${x}" cy="${y}" r="${r + 6}" fill="transparent"/>`;
+const LETTER = { accomplice: "A", griefer: "G", aiForHuman: "AI", victim: "V" };
+const FILL = { independent: "var(--human)", proven: "var(--human)", checking: "var(--checking)", ai: "var(--ai)", absent: "var(--bg)" };
+const GROUP_NAME = (g, truth) => g.startsWith("town") ? `Town ${g.slice(4)}` : g === "hamlet" ? "Hamlet (one link out)" : truth ? "Farm (AI accounts)" : "New group";
+let shownRound = -1;
+const at = (round) => run.timeline[Math.max(0, Math.min(run.timeline.length - 1, round))];
+
+// Drawn once per run (and when "show who is fake" changes); updateMap() then only changes colours and visibility,
+// so people pop in when they join and change colour smoothly.
+function buildMap() {
+  const truth = $("o-truth").checked, { pos } = layout;
+  const groups = [...new Set(world.people.map((p) => p.group))];
+  const areas = groups.map((g) => {
+    const pts = world.people.filter((p) => p.group === g).map((p) => pos.get(p.id));
+    const cx = pts.reduce((s, q) => s + q.x, 0) / pts.length, cy = pts.reduce((s, q) => s + q.y, 0) / pts.length;
+    const dists = pts.map((q) => Math.hypot(q.x - cx, q.y - cy)).sort((a, b) => a - b);
+    const r = dists[Math.floor(dists.length * 0.9)] + 18; // ignore the few people pulled out by links to other groups
+    const ly = Math.max(16, cy - r + 18); // inside the top of the circle, so labels never collide
+    return `<circle class="area" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}"/><text x="${cx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle">${GROUP_NAME(g, truth)}</text>`;
+  }).join("");
+  const links = [...world.linkType].map(([key, type]) => {
+    const [u, v] = key.split("|"), a = pos.get(u), b = pos.get(v);
+    const style = truth && type === "story" ? ` style="stroke:var(--ai);stroke-opacity:.7" stroke-dasharray="4 3"` : truth && type === "fake" ? ` stroke-dasharray="2 3" style="stroke-opacity:.6"` : "";
+    return `<line class="link absent" data-u="${u}" data-v="${v}" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"${style}/>`;
+  }).join("");
+  const nodes = world.people.map((p) => {
+    const q = pos.get(p.id), x = +q.x.toFixed(1), y = +q.y.toFixed(1), r = p.root ? 8 : 6;
+    const body = truth && p.kind === "bot"
+      ? `<rect class="body" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" rx="2" stroke-width="1.8"/>`
+      : `<circle class="body" cx="${x}" cy="${y}" r="${r}" stroke-width="${p.root ? 2.6 : 1.8}"/>`;
+    const letter = truth && LETTER[p.kind] ? `<text x="${x + r + 3}" y="${y + 4}">${LETTER[p.kind]}</text>` : "";
+    return `<g class="node absent" data-id="${p.id}">
+      <circle class="sel" cx="${x}" cy="${y}" r="${r + 5}" fill="none" stroke="var(--ink)" stroke-width="2" visibility="hidden"/>
+      ${body}
+      <circle class="inner" cx="${x}" cy="${y}" r="2.4" fill="var(--bg)" display="none"/>
+      <path class="cross" d="M${x - 3} ${y - 3}l6 6M${x + 3} ${y - 3}l-6 6" stroke="var(--bg)" stroke-width="1.8" display="none"/>
+      ${letter}
+      <circle cx="${x}" cy="${y}" r="${r + 6}" fill="transparent" style="cursor:pointer"/>
+    </g>`;
+  }).join("");
+  $("map").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Network">${areas}<g id="links">${links}</g><g id="proof"></g><g id="nodes">${nodes}</g></svg>`;
+  for (const g of $("map").querySelectorAll(".node")) {
+    g.addEventListener("mousemove", (e) => showTip(e, personTip(g.dataset.id, at(Number($("round").value)))));
+    g.addEventListener("mouseleave", hideTip);
+    g.addEventListener("click", () => { selected = g.dataset.id; updateMap(); renderPerson(); });
+  }
+  shownRound = -1;
+  updateMap();
 }
 
-function renderMap() {
-  const round = Number($("round").value), snap = run.timeline[round], truth = $("o-truth").checked;
+function updateMap() {
+  const round = Number($("round").value), snap = at(round), forward = round > shownRound;
   $("roundLabel").textContent = `Week ${round} of ${run.params.rounds}`;
-  const { pos, centre } = layout;
-  const lines = [];
-  for (const [key, type] of world.linkType) {
-    const [u, v] = key.split("|"), a = pos.get(u), b = pos.get(v);
-    const style = type === "story" && truth ? `stroke="var(--red)" stroke-dasharray="4 3" stroke-opacity=".8"`
-      : type === "fake" && truth ? `stroke="var(--mut)" stroke-dasharray="2 3"` : `stroke="var(--mut)" stroke-opacity=".28"`;
-    lines.push(`<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" ${style} stroke-width="1"/>`);
+  const n = { human: 0, checking: 0, ai: 0, absent: 0 };
+  for (const p of world.people) { const s = snap.status[p.id]; n[s === "independent" || s === "proven" ? "human" : s]++; }
+  $("counts").innerHTML = `<span class="st-proven"><b>${n.human}</b> human</span><span class="st-checking"><b>${n.checking}</b> checking</span><span class="st-ai"><b>${n.ai}</b> called AI</span><span class="st-absent"><b>${n.absent}</b> not joined yet</span>`;
+  for (const g of $("map").querySelectorAll(".node")) {
+    const id = g.dataset.id, st = snap.status[id], p = world.byId.get(id);
+    const wasAbsent = g.classList.contains("absent");
+    g.classList.toggle("absent", st === "absent");
+    if (wasAbsent && st !== "absent" && forward) { g.classList.remove("pop"); void g.getBBox(); g.classList.add("pop"); }
+    const body = g.querySelector(".body");
+    body.setAttribute("fill", FILL[st]);
+    body.setAttribute("stroke", p.root && st !== "absent" ? "var(--ink)" : FILL[st]);
+    g.querySelector(".inner").setAttribute("display", st === "proven" ? "inline" : "none");
+    g.querySelector(".cross").setAttribute("display", st === "ai" ? "inline" : "none");
+    g.querySelector(".sel").setAttribute("visibility", selected === id ? "visible" : "hidden");
   }
-  const labels = Object.entries(centre).map(([g, [x, y]]) => {
-    const name = g.startsWith("town") ? `Town ${g.slice(4)}` : g === "hamlet" ? "Hamlet (one link out)" : truth ? "Farm" : "Group";
-    return `<text x="${x}" y="${Math.max(12, y - 78)}" text-anchor="middle">${name}</text>`;
-  });
-  const nodes = world.people.map((p) => { const q = pos.get(p.id); return nodeShape(p, Math.round(q.x * 10) / 10, Math.round(q.y * 10) / 10, snap.status[p.id], truth); });
-  $("map").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Network at week ${round}">${lines.join("")}${labels.join("")}${nodes.join("")}</svg>`;
-  for (const el of $("map").querySelectorAll(".hit")) {
-    el.addEventListener("mousemove", (e) => showTip(e, personTip(el.dataset.id, snap)));
-    el.addEventListener("mouseleave", hideTip);
-    el.addEventListener("click", () => { selected = el.dataset.id; renderMap(); renderPerson(); });
-  }
+  for (const l of $("map").querySelectorAll("line.link")) l.classList.toggle("absent", snap.status[l.dataset.u] === "absent" || snap.status[l.dataset.v] === "absent");
+  const { pos } = layout;
+  $("map").querySelector("#proof").innerHTML = Object.entries(snap.provers).flatMap(([x, ps]) => ps.map((j) => {
+    const a = pos.get(j), b = pos.get(x);
+    return `<line class="proof" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"/>`;
+  })).join("");
+  shownRound = round;
 }
 
 function personTip(id, snap) {
-  const p = world.byId.get(id), truth = $("o-truth").checked;
-  return `<b>${esc(id)}${p.root ? " (root)" : ""}</b>${STATUS[snap.status[id]].label}<br>S ${snap.S[id]} · L ${snap.L[id]} · blame ${snap.blame[id]}${truth ? `<br>${KIND_LABEL[p.kind]}` : ""}`;
+  const p = world.byId.get(id), truth = $("o-truth").checked, st = snap.status[id];
+  const why = st === "ai" ? `<br>Why: ${AI_REASON[snap.aiReason[id]]}` : "";
+  return `<b>${esc(id)}${p.root ? " (root)" : ""}</b>${STATUS[st].label}${why}${st === "absent" ? `<br>Joins in week ${p.joined}` : `<br>S ${snap.S[id]} · L ${snap.L[id]} · blame ${snap.blame[id]}`}${truth ? `<br>Really: ${KIND_LABEL[p.kind]}` : ""}`;
 }
-function showTip(e, html) { tip.innerHTML = html; tip.style.display = "block"; tip.style.left = `${e.clientX + 14}px`; tip.style.top = `${e.clientY + 14}px`; }
+function showTip(e, html) { tip.innerHTML = html; tip.style.display = "block"; tip.style.left = `${Math.min(e.clientX + 14, innerWidth - 300)}px`; tip.style.top = `${e.clientY + 14}px`; }
 function hideTip() { tip.style.display = "none"; }
 
 function renderLegend() {
-  const dot = (fill, stroke, x = "") => `<svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>${x}</svg>`;
+  const dot = (fill, extra = "", stroke = fill, r = 6) => `<svg width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${stroke === "var(--ink)" ? 2.6 : 1.8}"/>${extra}</svg>`;
   const items = [
-    [dot("var(--ink)", "var(--ink)"), STATUS.independent.label],
-    [dot("var(--green)", "var(--green)"), STATUS.proven.label],
-    [dot("var(--bg)", "var(--mut)"), STATUS.unproven.label],
-    [dot("var(--red)", "var(--red)", `<path d="M4 4l6 6M10 4l-6 6" stroke="#fff" stroke-width="1.6"/>`), STATUS.ai.label],
-    [`<svg width="18" height="14" aria-hidden="true"><circle cx="9" cy="7" r="7" fill="var(--ink)"/></svg>`, "Root (bigger)"],
+    [dot("var(--human)"), "Human: in good standing (trust reaches them from the roots)"],
+    [dot("var(--human)", `<circle cx="9" cy="9" r="2.4" fill="var(--bg)"/>`), "Human: proven by bond checks"],
+    [dot("var(--checking)"), `Checking: joined less than ${run.params.proveWindow} weeks ago, not proven yet`],
+    [dot("var(--ai)", `<path d="M6 6l6 6M12 6l-6 6" stroke="var(--bg)" stroke-width="1.8"/>`), "Called AI"],
+    [dot("var(--human)", "", "var(--ink)", 7), "Root (dark outline)"],
+    [`<svg width="24" height="18" aria-hidden="true"><line x1="0" y1="9" x2="24" y2="9" stroke="var(--proof)" stroke-width="1.8"/></svg>`, "Proof: who proved whom"],
   ];
   if ($("o-truth").checked) items.push(
-    [`<svg width="14" height="14" aria-hidden="true"><rect x="1.5" y="1.5" width="11" height="11" rx="1.5" fill="none" stroke="var(--mut)" stroke-width="1.6"/></svg>`, "Farm account"],
-    ["", "A accomplice · G griefer · AI AI for a person · V tricked"],
-    [`<svg width="22" height="14" aria-hidden="true"><line x1="0" y1="7" x2="22" y2="7" stroke="var(--red)" stroke-dasharray="4 3"/></svg>`, "Made-up story link"],
+    [`<svg width="18" height="18" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="2" fill="none" stroke="var(--mut)" stroke-width="1.8"/></svg>`, "Farm account"],
+    [`<svg width="24" height="18" aria-hidden="true"><line x1="0" y1="9" x2="24" y2="9" stroke="var(--ai)" stroke-dasharray="4 3"/></svg>`, "Accomplice's made-up story link"],
+    ["", "A accomplice · G griefer · AI an AI answering for a real person · V tricked into linking to the farm"],
   );
   $("legend").innerHTML = items.map(([i, t]) => `<span>${i}${t}</span>`).join("");
 }
@@ -339,7 +403,11 @@ function renderPerson() {
   $("pTitle").textContent = `${selected}${p.root ? " (root)" : ""}`;
   const checks = run.checks.filter((c) => (c.a === selected || c.b === selected) && c.round < round).slice(-6).reverse();
   const final = run.final;
-  const provers = round === run.params.rounds ? (final.provers.get(selected) ?? []) : null;
+  const provers = snap.provers[selected] ?? [];
+  if (st === "absent") {
+    $("person").innerHTML = `<p><span class="tag st-absent">Not joined yet</span></p><p>Joins in week ${p.joined}.${truth ? ` Really: ${KIND_LABEL[p.kind]}.` : ""}</p>`;
+    return;
+  }
   const rows = checks.map((c) => {
     const me = c.a === selected, other = me ? c.b : c.a, pts = me ? c.pointsA : c.pointsB, w = me ? c.wA : c.wB;
     const qs = c.rows.map((r) => { const pp = me ? r.p1 : r.p2, k = caseOf(r.m, pp); return `<span class="q ${k}" title="${r.m ? "matched the partner" : "no match"}, ${pp ? "twin predicted it" : "twin missed"}">${r.m ? "=" : "≠"}${pp ? " T" : ""}</span>`; }).join("");
@@ -347,12 +415,14 @@ function renderPerson() {
   }).join("");
   $("person").innerHTML = `
     <p><span class="tag ${STATUS[st].cls}">${STATUS[st].label}</span>${truth ? ` <span class="hint">· really: ${KIND_LABEL[p.kind]}</span>` : ""}</p>
+    ${st === "ai" ? `<p class="hint">Why: ${AI_REASON[snap.aiReason[selected]]}.</p>` : ""}
+    <p class="hint">Joined in week ${p.joined}.</p>
     <table class="t">
       <tr><td>Partner half S</td><td class="n">${snap.S[selected]}</td><td class="hint">proven at τ = ${tau.toFixed(2)}</td></tr>
       <tr><td>Twin test L</td><td class="n">${snap.L[selected]}</td><td class="hint">AI at −${tau.toFixed(2)}</td></tr>
       <tr><td>Blame</td><td class="n">${snap.blame[selected]}</td><td class="hint">limit ${run.params.blameLimit}</td></tr>
-      <tr><td>Network score (roots only)</td><td class="n">${final.root.get(selected).toFixed(2)}</td><td class="hint">good standing at ${final.cutoff.toFixed(2)}</td></tr>
-      ${provers ? `<tr><td>Proven by</td><td colspan="2">${provers.length ? provers.map(esc).join(", ") : "—"}</td></tr>` : ""}
+      <tr><td>Network score (roots only, at the end)</td><td class="n">${final.root.get(selected).toFixed(2)}</td><td class="hint">good standing at ${final.cutoff.toFixed(2)}</td></tr>
+      ${st === "proven" ? `<tr><td>Proven by</td><td colspan="2">${provers.map(esc).join(", ")}</td></tr>` : ""}
     </table>
     <h3 style="margin-top:16px">Last checks before week ${round}</h3>
     ${rows ? `<div style="overflow-x:auto"><table class="t"><tr><th class="n">Week</th><th>Partner</th><th>Questions</th><th class="n">S part</th><th class="n">L part</th></tr>${rows}</table></div>
@@ -387,25 +457,30 @@ function renderChart() {
   svg.querySelector("#hit").addEventListener("mouseleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
   svg.querySelector("#hit").addEventListener("click", (e) => {
     const box = svg.getBoundingClientRect(), sx = ((e.clientX - box.left) / box.width) * w;
-    $("round").value = Math.max(0, Math.min(n, Math.round(((sx - l) / (w - l - r)) * n))); renderMap(); renderPerson();
+    stop(); $("round").value = Math.max(0, Math.min(n, Math.round(((sx - l) / (w - l - r)) * n))); updateMap(); renderPerson();
   });
 }
 
 // ---- controls -------------------------------------------------------------------------------------------
 $("run").addEventListener("click", doRun);
 $("next").addEventListener("click", () => { $("o-seed").value = Number($("o-seed").value) + 1; doRun(); });
-$("round").addEventListener("input", () => { renderMap(); renderPerson(); });
-$("o-truth").addEventListener("change", () => { renderMap(); renderPerson(); renderLegend(); });
+$("round").addEventListener("input", () => { stop(); updateMap(); renderPerson(); });
+$("o-truth").addEventListener("change", () => { buildMap(); renderPerson(); renderLegend(); });
 for (const id of ["o-accomplice", "o-reports", "o-griefer", "o-aiForHuman", "o-rounds"]) $(id).addEventListener("change", doRun);
-$("play").addEventListener("click", () => {
-  if (playing) { clearInterval(playing); playing = null; $("play").textContent = "Play"; return; }
-  const r = $("round"); if (Number(r.value) >= Number(r.max)) r.value = 0;
+function stop() { if (playing) { clearInterval(playing); playing = null; } $("play").textContent = "Play"; }
+// Plays week by week. From the start of a run it begins at week 0, so people appear as they join.
+function play(fromStart = false) {
+  stop();
+  const r = $("round");
+  if (fromStart || Number(r.value) >= Number(r.max)) { r.value = 0; updateMap(); }
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches && fromStart) { r.value = r.max; updateMap(); renderPerson(); return; }
   $("play").textContent = "Pause";
   playing = setInterval(() => {
-    if (Number(r.value) >= Number(r.max)) { clearInterval(playing); playing = null; $("play").textContent = "Play"; return; }
-    r.value = Number(r.value) + 1; renderMap(); renderPerson();
-  }, 350);
-});
+    if (Number(r.value) >= Number(r.max)) { stop(); return; }
+    r.value = Number(r.value) + 1; updateMap(); renderPerson();
+  }, 280);
+}
+$("play").addEventListener("click", () => (playing ? stop() : play()));
 doRun();
 </script>
 </body>

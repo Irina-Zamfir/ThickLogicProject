@@ -35,20 +35,25 @@ The first version of the design didn't survive the simulation. These changes did
 6. **A failed check is blamed on the side with less independent support.** That support has to be at least τ, and one partner can cause at most 2 events. Someone who fails with many partners is the suspect instead.
 7. **Someone at the blame limit can't lend proof**, even when they're proven themselves.
 8. **Blame is a running total with a half-life of 26 weeks.** Recomputed blame vanished when the chain broke, and blame that never fades made honest slips pile up over a year.
+9. **Everyone ends up decided.** Each person is human (in good standing, or proven by bond checks), checking, or called AI.
+   - Someone is called AI when the twin test says so, when blame reaches the limit, or when they aren't proven within `proveWindow = 20` weeks of joining.
+   - Proof that comes later still turns them human, the same as passing re-verification.
+10. **Everyone starts out checking, roots excepted.** Good standing needs 3+ checks with independent people that aren't failing. Before this, a farm account that joined next to a tricked person briefly counted as human on its network score alone.
+11. **People join over time:** roots in week 0, towns in weeks 0–10, the hamlet in weeks 4–12, the farm in weeks 8–16. The world is the same with `growth: false`, just with everyone there from the start.
 
-## Current results (50 worlds; `node twin/sim.mjs 50` and `node twin/sim.mjs 50 rounds=52`)
-| | half a year | a year |
-|---|---|---|
-| Real people in towns not proven at the end | 0–0.06 per world | 0 |
-| ...with forgetful people (50% matches) | 0.26 | 0.60 |
-| Hamlet proven | 87–98% (90% by about week 14) | 88–97% |
-| Two-phone farm proven | 0% | 0% |
-| Farm with accomplice and app reports, at its peak / end | 22% / 10%, fell below 10% in 38/50 | 26% / 9%, in 48/50 (about week 20) |
-| Farm with accomplice, no reports or hidden | 21–23% stays proven | 24–28% |
-| Griefer loses standing / AI for a person called AI | 50/50 / 50/50 | 50/50 / 50/50 |
-| Tricked people unharmed | 47–50 of 50 | 47–50 of 50 |
+## Current results (50 worlds, one year with people joining over time; `node twin/sim.mjs 50`)
+| | result |
+|---|---|
+| Still undecided at the end | 0 people in every scenario |
+| Real people in towns not human at the end | 0–0.02 per world (0.18 with forgetful people, 50% matches) |
+| Hamlet human at the end | 87–96% (90% by about week 24); the rest are called AI until proven (77% with forgetful people) |
+| Two-phone farm | never proven; 100% called AI |
+| Farm with accomplice and app reports | peak 28% proven, then falls below 10% in 50/50 worlds; 96% called AI at the end |
+| Farm with accomplice, no reports or hidden | 23–29% stays proven (the accomplice's budget); 71–77% called AI |
+| Griefer loses standing / AI for a person called AI | 50/50 / 50/50 |
+| Tricked people unharmed | 49–50 of 50 |
 
 **Open:**
 - A farm that never gets reported keeps about a quarter of its accounts proven: the accomplice's budget. It's limited, but it doesn't reach zero.
-- Forgetful real people are the main cost. Their hamlet reaches only 71% after a year.
-- About 1 farm account per world clears SybilRank when 8 real people link to the farm. The budget rule keeps it from covering much.
+- Real people who aren't proven in time are called AI until they are. That's the price of deciding everyone: about 10% of an isolated hamlet at the end of the year, more with forgetful people.
+- About 1 farm account per world clears SybilRank when 8 real people link to the farm. It can't lend proof until its checks have matured, and they fail.

@@ -28,6 +28,7 @@ export const DEFAULTS = {
   cutoffRatio: 0.45,  // good standing on roots alone: ≥ 0.45 × the median (as in sybilrank.py)
   perPairCap: 2,      // failure events one partner can cause
   minChecks: 3,       // checks with a partner before their evidence counts (as BOND_CONFIRM_CHECKS)
+  proveWindow: 20,    // weeks after joining to get proven; after that, not proven = called AI (until proven)
   broadFailPartners: 3, // failing with this many different partners (and half of all) makes you the suspect
 };
 

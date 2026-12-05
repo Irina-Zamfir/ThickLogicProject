@@ -125,9 +125,19 @@ export function propagateBlame(events, prevTotals, provers, prevBlame, params) {
  * ev: { pairs: Map(pairKey → { a, b, matches, questions, checks, fails }),
  *       twin: Map(id → { hits, questions }) (as the person's phone reported), reports: Map(id → n) }
  * prev: the previous evaluate() result (or null).
+ * week: only people who joined by this week take part.
+ *
+ * Every person who has joined ends up in one of four states:
+ *   independent  good standing on roots alone (and not failing their checks)
+ *   proven       proven by bond checks with proven people
+ *   checking     not proven yet, still inside proveWindow weeks since joining
+ *   ai           the twin test says AI, or blame reached the limit, or not proven within proveWindow
+ * Proof can still come later: someone called AI who then gets proven is human again (re-verification).
  */
-export function evaluate(world, ev, prev, params = DEFAULTS) {
-  const { people, adj } = world;
+export function evaluate(world, ev, prev, params = DEFAULTS, week = Infinity) {
+  const people = world.people.filter((p) => (p.joined ?? 0) <= week);
+  const activeIds = new Set(people.map((p) => p.id));
+  const adj = new Map(people.map((p) => [p.id, new Set([...world.adj.get(p.id)].filter((j) => activeIds.has(j)))]));
   const wts = weights(params), tau = threshold(params);
   const root = rootsOnly(people, adj);
   const cutoff = params.cutoffRatio * median([...root.values()].filter((s) => s > 0));
@@ -142,13 +152,13 @@ export function evaluate(world, ev, prev, params = DEFAULTS) {
   // Someone at the blame limit can't lend proof to anyone, even if they're proven themselves.
   const canProve = (id) => b(id) < params.blameLimit;
 
-  // Independent: good standing on roots alone, under the blame limit, and, once they've had enough
-  // checks with independent people, not failing them (support > 0). An account that only got its
-  // score from sitting next to a real person loses this as soon as its checks with them fail.
+  // Independent: good standing on roots alone, under the blame limit, and (except roots) enough checks
+  // with independent people that aren't failing (support > 0). Everyone starts out checking: an account
+  // that only got its score from sitting next to a real person never gets past this.
   const matured = (x) => [...adj.get(x)].some((j) => prev?.status.get(j) === "independent" && (ev.pairs.get(pairKey(x, j))?.checks ?? 0) >= params.minChecks);
   const goodStanding = new Set(people.filter((p) => root.get(p.id) >= cutoff).map((p) => p.id));
   const independent = new Set([...goodStanding].filter((id) => b(id) < params.blameLimit
-    && (world.byId.get(id).root || !matured(id) || support(id, null, ev, prev, adj, wts, params) > 0)));
+    && (world.byId.get(id).root || (matured(id) && support(id, null, ev, prev, adj, wts, params) > 0))));
   const demoted = new Set([...goodStanding].filter((id) => !independent.has(id)));
 
   // Proof spreads out from independent people over passed checks.
@@ -158,7 +168,10 @@ export function evaluate(world, ev, prev, params = DEFAULTS) {
   const anchors = new Map([...independent].map((id) => [id, new Set([id])]));
   const provers = new Map();
   const firmness = (id) => (world.byId.get(id).root ? 1 : Math.min(1, Math.max(0, (root.get(id) - cutoff) / (1 - cutoff))));
-  const budget = new Map([...independent].map((id) => [id, Math.round(params.k * firmness(id))]));
+  // Newcomers can be in good standing straight away, but lend proof only once their own checks with
+  // independent people have matured (an account that just joined next to a real person scores high
+  // before any check has happened).
+  const budget = new Map([...independent].map((id) => [id, world.byId.get(id).root || matured(id) ? Math.round(params.k * firmness(id)) : 0]));
   // the partner half from one partner (floored at 0, so no partner can push you below zero)
   const fromPartner = (x, j) => {
     const pair = ev.pairs.get(pairKey(x, j));
@@ -192,12 +205,20 @@ export function evaluate(world, ev, prev, params = DEFAULTS) {
   }
 
   // Final S for everyone: evidence only from proven partners (w = 1), minus blame.
-  const S = new Map(), status = new Map();
-  for (const p of people) {
+  const S = new Map(), status = new Map(), aiReason = new Map();
+  for (const p of world.people) {
+    if (!activeIds.has(p.id)) { S.set(p.id, 0); L.set(p.id, 0); root.set(p.id, 0); status.set(p.id, "absent"); continue; }
     let s = -params.lambda * b(p.id);
     for (const j of adj.get(p.id)) if (anchors.has(j)) s += fromPartner(p.id, j);
     S.set(p.id, s);
-    status.set(p.id, isAi(p.id) ? "ai" : independent.has(p.id) ? "independent" : provers.has(p.id) ? "proven" : "unproven");
+    let st;
+    if (isAi(p.id)) { st = "ai"; aiReason.set(p.id, "twin"); }
+    else if (independent.has(p.id)) st = "independent";
+    else if (provers.has(p.id)) st = "proven";
+    else if (b(p.id) >= params.blameLimit) { st = "ai"; aiReason.set(p.id, "blame"); }
+    else if (week - (p.joined ?? 0) >= params.proveWindow) { st = "ai"; aiReason.set(p.id, "timeout"); }
+    else st = "checking";
+    status.set(p.id, st);
   }
-  return { root, cutoff, status, S, L, blame, events, suspects, provers, anchors, demoted, budget, tau, wts };
+  return { root, cutoff, status, aiReason, S, L, blame, events, suspects, provers, anchors, demoted, budget, tau, wts };
 }

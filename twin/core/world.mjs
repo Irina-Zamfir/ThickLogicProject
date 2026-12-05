@@ -22,6 +22,10 @@ export const WORLD_DEFAULTS = {
   victims: 2,        // real people tricked into linking to a farm account
   griefer: true,     // a real person who answers wrong on purpose
   aiForHuman: true,  // a real person's account answered by an AI, on an honest phone
+  growth: true,      // people join over time (week numbers below); off: everyone is there from week 0
+  townJoin: [0, 10], // ordinary town people join in these weeks (roots are there from week 0)
+  hamletJoin: [4, 12],
+  farmJoin: [8, 16],
 };
 
 export const KIND_LABEL = {
@@ -98,6 +102,17 @@ export function buildWorld(options = {}) {
   }
   if (o.griefer) ordinary(2).kind = "griefer";
   if (o.aiForHuman) ordinary(3).kind = "aiForHuman";
+
+  // Join weeks, from their own random numbers so the network itself is the same with growth on or off.
+  // A group's first member joins at the start of its range, so the hamlet's link out and the farm's
+  // accomplice links appear with them.
+  const jr = makeRng(o.seed * 31 + 7);
+  const between = ([lo, hi]) => lo + jr.int(hi - lo + 1);
+  for (const p of people) {
+    if (!o.growth || p.root) { p.joined = 0; continue; }
+    p.joined = between(p.group === "hamlet" ? o.hamletJoin : p.group === "farm" ? o.farmJoin : o.townJoin);
+  }
+  if (o.growth) { byId.get(hamlet[0]).joined = o.hamletJoin[0]; byId.get(farm[0]).joined = o.farmJoin[0]; }
 
   return { options: o, people, byId, adj, linkType };
 }

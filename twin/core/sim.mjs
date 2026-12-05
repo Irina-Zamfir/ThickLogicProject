@@ -6,7 +6,7 @@ import { evaluate } from "./network.mjs";
 import { pairKey } from "./world.mjs";
 
 export const SIM_DEFAULTS = {
-  rounds: 26,
+  rounds: 52,
   checkChance: 0.5,   // chance each person starts a check in a round
   crossBias: 0.5,     // chance the scheduler prefers a link that leaves the person's group
   reports: true,      // farm accounts act on real people in apps, and some get reported
@@ -50,21 +50,22 @@ export function simulate(world, options = {}) {
   let state = null;
 
   const groupOf = (id) => world.byId.get(id).group;
-  const pickPartner = (p) => {
-    const nb = [...world.adj.get(p.id)];
+  const joined = (id, round) => (world.byId.get(id).joined ?? 0) <= round;
+  const pickPartner = (p, round) => {
+    const nb = [...world.adj.get(p.id)].filter((j) => joined(j, round));
     if (!nb.length) return null;
     const out = nb.filter((j) => groupOf(j) !== p.group);
     return out.length && rng.chance(P.crossBias) ? rng.pick(out) : rng.pick(nb);
   };
 
   for (let round = 0; round <= P.rounds; round++) {
-    state = evaluate(world, ev, state, P);
+    state = evaluate(world, ev, state, P, round);
     timeline.push(snapshot(world, state, round));
     if (round === P.rounds) break;
 
     for (const p of world.people) {
-      if (!rng.chance(P.checkChance)) continue;
-      const jId = pickPartner(p);
+      if (!joined(p.id, round) || !rng.chance(P.checkChance)) continue;
+      const jId = pickPartner(p, round);
       if (!jId) continue;
       const q = world.byId.get(jId), key = pairKey(p.id, jId), type = world.linkType.get(key);
       const mc = matchChance(p, q, type, P), tp = twinChance(p, type, P), tq = twinChance(q, type, P);
@@ -88,6 +89,7 @@ export function simulate(world, options = {}) {
       if (checks.length > P.keepChecks) checks.shift();
     }
     if (P.reports) for (const p of world.people) {
+      if (!joined(p.id, round)) continue;
       const chance = p.kind === "bot" ? P.reportChance : P.humanReportChance;
       if (rng.chance(chance)) inc(ev.reports, p.id);
     }
@@ -98,13 +100,15 @@ export function simulate(world, options = {}) {
 function snapshot(world, state, round) {
   const groups = {};
   for (const p of world.people) {
-    const g = (groups[p.group] ??= { total: 0, independent: 0, proven: 0, unproven: 0, ai: 0 });
+    const g = (groups[p.group] ??= { total: 0, independent: 0, proven: 0, checking: 0, ai: 0, absent: 0 });
     g.total++; g[state.status.get(p.id)]++;
   }
   return {
     round,
     groups,
     status: Object.fromEntries(world.people.map((p) => [p.id, state.status.get(p.id)])),
+    aiReason: Object.fromEntries(state.aiReason),
+    provers: Object.fromEntries([...state.provers].map(([id, ps]) => [id, ps])),
     S: Object.fromEntries(world.people.map((p) => [p.id, +state.S.get(p.id).toFixed(2)])),
     L: Object.fromEntries(world.people.map((p) => [p.id, +state.L.get(p.id).toFixed(2)])),
     blame: Object.fromEntries(world.people.map((p) => [p.id, +(state.blame.get(p.id) ?? 0).toFixed(2)])),
@@ -127,10 +131,13 @@ export function outcome(world, run) {
   const realPeople = world.people.filter((p) => ["human", "victim"].includes(p.kind));
   const hurt = realPeople.filter((p) => !["independent", "proven"].includes(last.status[p.id]) && p.group !== "hamlet");
   const hamletDone = tl.findIndex((s) => share(s, "hamlet") >= 0.9);
+  const undecided = world.people.filter((p) => ["checking", "absent"].includes(last.status[p.id])).length;
   return {
     hamletProven: share(last, "hamlet"),
     hamletRound: hamletDone,
     farmPeak, farmFinal: share(last, "farm"), farmCrumbledRound: crumbled,
+    farmAi: last.groups.farm ? last.groups.farm.ai / last.groups.farm.total : 0,
+    undecided,
     accomplice: kindStatus("accomplice"), accompliceCut, botsPastSybilRank,
     griefer: kindStatus("griefer"), aiForHuman: kindStatus("aiForHuman"),
     victims: kindStatus("victim"),

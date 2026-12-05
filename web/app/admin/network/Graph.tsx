@@ -22,6 +22,10 @@ type Props = {
 
 const fill = (u: NetUser) => (u.status === "removed" ? "var(--removed)" : `var(--risk-${u.risk_band})`);
 const bandOf = (u: NetUser) => (u.status === "removed" ? "removed" as const : u.risk_band);
+const markerRadius = (u: NetUser, scale: number) => (u.status === "removed" ? 3.5 : u.is_root ? 6.5 : 5) * scale;
+/** Marker plus its root / under-review ring: where an edge should stop. */
+const outerRadius = (u: NetUser, scale: number) =>
+  markerRadius(u, scale) + (u.is_root || u.status === "flagged" ? 3.6 * scale : 0);
 
 export default function Graph({ users, edges, positions, layoutVersion, selectedId, onSelect }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -127,24 +131,42 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
         <g transform={`translate(${view.tx},${view.ty}) scale(${view.k})`}>
           {visibleEdges.map((e, i) => {
             const a = positions.get(e.source), b = positions.get(e.target);
-            if (!a || !b) return null;
+            const from = byId.get(e.source), to = byId.get(e.target);
+            if (!a || !b || !from || !to) return null;
             const touches = neighbours && neighbours.has(e.source) && neighbours.has(e.target)
               && (e.source === selectedId || e.target === selectedId);
+            const strong = e.bridge || touches;
+            // a vouch points from the voucher to the person vouched for: stop at both markers' edges
+            // and put the arrowhead just outside the vouchee's marker
+            const dx = b.x - a.x, dy = b.y - a.y;
+            const len = Math.hypot(dx, dy) || 1;
+            const ux = dx / len, uy = dy / len;
+            const head = (strong ? 7 : 4) * scale, half = head * (strong ? 0.45 : 0.5);
+            const start = outerRadius(from, scale) + 1.5 * scale;
+            const tipAt = len - outerRadius(to, scale) - 1.5 * scale;
+            if (tipAt - head <= start) return null; // nodes overlap: nothing sensible to draw
+            const tip = { x: a.x + ux * tipAt, y: a.y + uy * tipAt };
+            const base = { x: tip.x - ux * head, y: tip.y - uy * head };
+            const colour = strong ? "var(--ink)" : "var(--edge)";
             return (
-              <line
-                key={i}
-                x1={a.x} y1={a.y} x2={b.x} y2={b.y}
-                stroke={e.bridge || touches ? "var(--ink)" : "var(--edge)"}
-                strokeWidth={(e.bridge ? 2.2 : touches ? 1.4 : 0.7) * scale}
-                strokeDasharray={e.bridge ? `${5 * scale} ${3 * scale}` : undefined}
-                opacity={neighbours && !touches && !e.bridge ? 0.25 : e.bridge || touches ? 1 : 0.7}
-              />
+              <g key={i} opacity={neighbours && !touches && !e.bridge ? 0.25 : strong ? 1 : 0.7}>
+                <line
+                  x1={a.x + ux * start} y1={a.y + uy * start} x2={base.x} y2={base.y}
+                  stroke={colour}
+                  strokeWidth={(e.bridge ? 2.2 : touches ? 1.4 : 0.7) * scale}
+                  strokeDasharray={e.bridge ? `${5 * scale} ${3 * scale}` : undefined}
+                />
+                <polygon
+                  points={`${tip.x},${tip.y} ${base.x - uy * half},${base.y + ux * half} ${base.x + uy * half},${base.y - ux * half}`}
+                  fill={colour}
+                />
+              </g>
             );
           })}
           {users.map((u) => {
             const p = positions.get(u.id);
             if (!p) return null;
-            const r = (u.status === "removed" ? 3.5 : u.is_root ? 6.5 : 5) * scale;
+            const r = markerRadius(u, scale);
             const dim = neighbours && !neighbours.has(u.id);
             const pending = u.status === "pending";
             return (
@@ -181,7 +203,7 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
           {users.map((u) => {
             const p = positions.get(u.id);
             if (!p || !labelled.has(u.id)) return null;
-            const r = (u.status === "removed" ? 3.5 : u.is_root ? 6.5 : 5) * scale;
+            const r = markerRadius(u, scale);
             const dim = neighbours && !neighbours.has(u.id);
             return (
               <text key={u.id} x={p.x} y={p.y - (r + 6 * scale)} textAnchor="middle" fontSize={11 * scale}
@@ -234,6 +256,10 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
         <div className={styles.legendRow}>
           <svg width="14" height="14" viewBox="-7 -7 14 14"><Marker band="low" r={3.5} /><circle r="6" fill="none" stroke="var(--ink)" /></svg>
           Root
+        </div>
+        <div className={styles.legendRow}>
+          <svg width="14" height="14"><line x1="1" y1="7" x2="8" y2="7" stroke="var(--ink)" strokeWidth="1.4" /><polygon points="13,7 7,4 7,10" fill="var(--ink)" /></svg>
+          Vouch: voucher → person vouched for
         </div>
         <div className={styles.legendRow}>
           <svg width="14" height="14"><line x1="1" y1="7" x2="13" y2="7" stroke="var(--ink)" strokeWidth="2" strokeDasharray="4 2" /></svg>

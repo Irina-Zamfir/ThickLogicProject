@@ -32,6 +32,23 @@ MIN_CLUSTER_SIZE = 3         # lone low-trust nodes are usually newcomers: ignor
 REFLAG_COOLDOWN_DAYS = 30    # people who passed re-verification aren't flagged again for this long
 REVERIFY_DEADLINE_HOURS = float(os.environ.get("REVERIFY_DEADLINE_HOURS", "48"))  # mirrors constants.ts
 
+# --- human evidence seeds (decision 8: isolated but real communities) ---------------------------
+# Roots aren't the only place trust starts. Human actions plant a small extra seed at the person
+# who did them, and the walks carry it to the people they're vouched with, then to their whole
+# community, however far it is from the roots. So acting like a human raises your own trust, your
+# vouchers' and your community's. Who may seed is gated, so a bot farm can't seed itself: you must
+# already be in good standing (pass 1, roots only, above the cutoff), or have passed re-verification,
+# or belong to a flagged group that mostly passed it (a verified community).
+SEED_SHARE = 0.1             # a full seed starts with 10% of one root's trust
+EVIDENCE_FULL = 30           # evidence points for a full seed (app activity points, ~a month of use)
+REVERIFY_EVIDENCE = 15       # passing re-verification is half a seed (same 15 points as its activity
+                             # event). At 30 the village jumped to ~1.5, above the typical member
+EVIDENCE_DAYS = 90           # app activity window (mirrors ACTIVITY_WINDOW_DAYS in activity.ts)
+REVERIFY_EVIDENCE_DAYS = 180 # passing re-verification counts this long
+COMMUNITY_PASS_RATIO = 0.5   # a resolved flag where at least half passed is a verified community
+REVERIFIED_REASON = "app:thicklogic:reverified"  # activity.ts: GATEWAY_APP_ID + "reverified"
+STRIKES_TO_RESTRICT = 2      # mirrors defense.ts: at this many strikes you can't vouch or seed
+
 GRAPH_STATUSES = ("member", "pending", "flagged")
 ACTIVE_FLAG_STATUSES = ("open", "reverifying")
 GRAPH_JSON = Path(__file__).resolve().parent.parent / "web" / "public" / "graph.json"
@@ -51,9 +68,11 @@ def build_graph(users: list[dict], vouches: list[dict]) -> nx.Graph:
     return g
 
 
-def sybilrank(g: nx.Graph, roots: list[str], steps: int | None = None) -> dict[str, float]:
+def sybilrank(g: nx.Graph, roots: list[str], steps: int | None = None,
+              seeds: dict[str, float] | None = None) -> dict[str, float]:
     """Degree-normalized trust after `steps` rounds of power iteration (early termination).
-    Scaled so the median member scores 1.0, which makes penalties and cutoffs readable."""
+    Scaled so the median member scores 1.0, which makes penalties and cutoffs readable.
+    `seeds`: extra starting trust per account, as a fraction of one root's (evidence_seeds)."""
     n = g.number_of_nodes()
     if n == 0:
         return {}
@@ -62,9 +81,13 @@ def sybilrank(g: nx.Graph, roots: list[str], steps: int | None = None) -> dict[s
         raise SystemExit("No roots in the graph: SybilRank needs at least one trusted seed.")
     steps = steps or math.ceil(math.log2(max(n, 2)))
 
+    root_share = n / len(roots)
     trust = {v: 0.0 for v in g}
     for r in roots:
-        trust[r] = n / len(roots)
+        trust[r] = root_share
+    for v, w in (seeds or {}).items():
+        if v in g:
+            trust[v] += w * root_share
     for _ in range(steps):
         new = {v: 0.0 for v in g}
         for u in g:
@@ -85,13 +108,43 @@ def sybilrank(g: nx.Graph, roots: list[str], steps: int | None = None) -> dict[s
     return score
 
 
+def effective(g: nx.Graph, score: dict[str, float]) -> tuple[dict[str, float], float]:
+    """Score minus penalty per account, and the flagging cutoff (CUTOFF_RATIO of the median member)."""
+    eff = {v: max(0.0, score.get(v, 0.0) - float(g.nodes[v].get("trust_penalty") or 0)) for v in g}
+    member_eff = [eff[v] for v in g if g.nodes[v].get("status") == "member"]
+    return eff, CUTOFF_RATIO * (median(member_eff) if member_eff else 0.0)
+
+
+def evidence_seeds(g: nx.Graph, roots: list[str], evidence: dict[str, float],
+                   verified: set[str]) -> dict[str, float]:
+    """Who plants an extra seed, and how big (a fraction of one root's trust).
+    `evidence`: human-action points per account (app activity, re-verification).
+    `verified`: passed re-verification recently, or in a community that mostly passed it.
+    Eligible, below STRIKES_TO_RESTRICT: members who can vouch and are above the cutoff on roots
+    alone, or verified people (also when pending: removing their neighbours can cost them a vouch,
+    and vouching for a neighbour who didn't re-verify gives them a strike; the strike's penalty
+    already lowers their score, it shouldn't also cancel their proof of being human).
+    A cluster that only farms app activity gets nothing."""
+    base_eff, cutoff = effective(g, sybilrank(g, roots))
+    seeds = {}
+    for v, points in evidence.items():
+        n = g.nodes.get(v) if v in g else None
+        if not n or points <= 0 or n.get("is_root") or int(n.get("strikes") or 0) >= STRIKES_TO_RESTRICT:
+            continue
+        if v in verified:
+            ok = n.get("status") in ("member", "pending")
+        else:
+            ok = n.get("status") == "member" and n.get("can_vouch") is not False and base_eff[v] >= cutoff
+        if ok:
+            seeds[v] = SEED_SHARE * min(1.0, points / EVIDENCE_FULL)
+    return seeds
+
+
 def find_suspicious_clusters(g: nx.Graph, score: dict[str, float], vouches: list[dict],
                              exempt: set[str]) -> tuple[list[dict], float]:
     """Low-trust connected groups of >= MIN_CLUSTER_SIZE, with the outsiders who vouched them in.
     `exempt`: roots, people already in an active flag, and people who recently passed re-verification."""
-    eff = {v: max(0.0, score.get(v, 0.0) - float(g.nodes[v].get("trust_penalty") or 0)) for v in g}
-    member_eff = [eff[v] for v in g if g.nodes[v].get("status") == "member"]
-    cutoff = CUTOFF_RATIO * (median(member_eff) if member_eff else 0.0)
+    eff, cutoff = effective(g, score)
 
     candidates = [v for v in g if eff[v] < cutoff and v not in exempt and not g.nodes[v].get("is_root")]
     clusters = []
@@ -145,7 +198,13 @@ def run_offline(seed: int = 42) -> None:
     vouches = [{"voucher_id": e["voucher"], "vouchee_id": e["vouchee"], "revoked": False}
                for e in net.edges.values()]
     g = build_graph(users, vouches)
-    score = sybilrank(g, [k for k, n in net.nodes.items() if n["is_root"]])
+    from seed_demo_network import demo_activity, uid  # the demo's app activity, as evidence
+    key = {uid(k): k for k in net.nodes}
+    evidence: dict[str, float] = {}
+    for r in demo_activity(net, seed):
+        evidence[key[r["user_id"]]] = evidence.get(key[r["user_id"]], 0) + r["delta"]
+    roots = [k for k, n in net.nodes.items() if n["is_root"]]
+    score = sybilrank(g, roots, seeds=evidence_seeds(g, roots, evidence, verified=set()))
     clusters, cutoff = find_suspicious_clusters(g, score, vouches, exempt=set())
 
     group = lambda v: net.nodes[v]["group"]
@@ -165,21 +224,62 @@ def run_offline(seed: int = 42) -> None:
 
 
 # --- database mode -----------------------------------------------------------------------------
+def _when(ts: str) -> datetime:
+    return datetime.fromisoformat(ts.replace("Z", "+00:00"))
+
+
+def human_evidence(sb, flags: list[dict], status: dict[str, str], now: datetime) -> tuple[dict[str, float], set[str]]:
+    """Evidence points per account (app activity in EVIDENCE_DAYS, re-verification in
+    REVERIFY_EVIDENCE_DAYS) and the verified set: people who re-verified, plus the remaining members
+    of resolved flags where at least COMMUNITY_PASS_RATIO passed (a verified community)."""
+    since = (now - timedelta(days=REVERIFY_EVIDENCE_DAYS)).isoformat()
+    activity_since = now - timedelta(days=EVIDENCE_DAYS)
+    evidence: dict[str, float] = {}
+    verified: set[str] = set()
+    for start in range(0, 10**7, 1000):
+        rows = (sb.table("trust_events").select("user_id,delta,reason,created_at")
+                .like("reason", "app:%").gte("created_at", since)
+                .order("id").range(start, start + 999).execute().data or [])
+        for r in rows:
+            uid = r["user_id"]
+            if r["reason"] == REVERIFIED_REASON:
+                verified.add(uid)
+                evidence[uid] = evidence.get(uid, 0.0) + REVERIFY_EVIDENCE
+            elif _when(r["created_at"]) >= activity_since:
+                evidence[uid] = evidence.get(uid, 0.0) + float(r["delta"])
+        if len(rows) < 1000:
+            break
+
+    for f in flags:
+        if f["status"] not in ("cleared", "confirmed_fake") or not f.get("resolved_at"):
+            continue
+        if now - _when(f["resolved_at"]) > timedelta(days=REVERIFY_EVIDENCE_DAYS):
+            continue
+        members = f["member_ids"]
+        kept = [m for m in members if status.get(m) in ("member", "pending")]  # passed (not removed)
+        if members and len(kept) / len(members) >= COMMUNITY_PASS_RATIO:
+            verified.update(kept)
+    return evidence, verified
+
+
 def run(dry_run: bool = False, no_flags: bool = False) -> dict:
     from db import client, fetch_all
 
     sb = client()
-    users = fetch_all(sb, "users", "id,name,status,is_root,trust_score,trust_penalty")
+    users = fetch_all(sb, "users", "id,name,status,is_root,trust_score,trust_penalty,strikes,can_vouch")
     vouches = fetch_all(sb, "vouches", "voucher_id,vouchee_id,challenge_id,revoked", revoked=False)
     flags = fetch_all(sb, "flags", "id,member_ids,bridge_ids,status,resolved_at")
 
-    g = build_graph(users, vouches)
-    roots = [u["id"] for u in users if u["is_root"] and u["status"] != "removed"]
-    score = sybilrank(g, roots)
-
-    # exempt: roots, people already under an active flag, people who recently passed re-verification
     now = datetime.now(timezone.utc)
     status = {u["id"]: u["status"] for u in users}
+    g = build_graph(users, vouches)
+    roots = [u["id"] for u in users if u["is_root"] and u["status"] != "removed"]
+    evidence, verified = human_evidence(sb, flags, status, now)
+    seeds = evidence_seeds(g, roots, evidence, verified)
+    score = sybilrank(g, roots, seeds=seeds)
+    print(f"{len(seeds)} human evidence seeds ({sum(1 for v in seeds if v in verified)} verified by re-verification)")
+
+    # exempt: roots, people already under an active flag, people who recently passed re-verification
     exempt = set(roots)
     for f in flags:
         if f["status"] in ACTIVE_FLAG_STATUSES:
@@ -187,7 +287,8 @@ def run(dry_run: bool = False, no_flags: bool = False) -> dict:
         elif f.get("resolved_at"):
             resolved = datetime.fromisoformat(f["resolved_at"].replace("Z", "+00:00"))
             if now - resolved < timedelta(days=REFLAG_COOLDOWN_DAYS):
-                exempt.update(m for m in f["member_ids"] if status.get(m) == "member")
+                # passed = still here; pending too (removing the ones who failed can cost them a vouch)
+                exempt.update(m for m in f["member_ids"] if status.get(m) in ("member", "pending"))
     clusters, cutoff = find_suspicious_clusters(g, score, vouches, exempt)
     if no_flags:
         clusters = []  # scores only: used right after seeding, so "Run trust" is what reveals the flags

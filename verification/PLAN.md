@@ -5,7 +5,9 @@
 - [x] **Phase B** (B1-B5): done, all tests pass. All 5 fixtures give the expected outcome with the fake AI.
 - [ ] **Phase C**: in progress. No real AI call has been made yet.
   - [x] C1: Gemini client (`src/gemini.ts`, model `gemini-3.8-flash`, change with `GEMINI_MODEL`). Off by default: only used when the server sets `VERIFICATION_LLM=gemini`. Key from `GEMINI_API_KEY`, falling back to `api_key`. Tested with a stand-in, no network.
-  - [ ] C2: ready to run, not run: `npm run test:live -- tests/live/c2-one-guess.test.ts` (1 call).
+  - [x] C1b: Claude client (`src/claude.ts`, model `claude-opus-5-5`, effort `medium`, server-side refusal fallback). Key from `ANTHROPIC_API_KEY`, falling back to `api_key`. Gemini reads only `GEMINI_API_KEY`, so a Claude key can never be sent to Google. Switch: `VERIFICATION_LLM=claude|gemini`.
+  - [x] C2 (Claude, 2026-12-05): guesses for ro-grandparent-history-01 = sarmale, ciorbă, mămăligă, in 2.1 s. Saved in `cache/live/c2.json`. (Gemini attempts failed on Google's side: 503 overload, then a timeout.)
+  - [ ] C3: one `generateQuestions` for grandparent (1-2 calls).
 
 Run the tests with `npm test` (inside `verification/`): 270 tests, fully offline. Live tests (real Gemini calls) run only with `npm run test:live -- <file>`.
 

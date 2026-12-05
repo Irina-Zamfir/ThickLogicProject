@@ -6,7 +6,7 @@
 //   vouches  0..30   how many humans vouch for you (3 = 10, each extra +5; roots get the full 30)
 //   activity -30..20 what other apps report about you (see activity.ts)
 // RISK (0-100) = 100 - trust, plus evidence (strikes, lost vouching rights), with overrides:
-//   pending / removed -> not human, risk 100;  under review -> at least RISK_FLAGGED_MIN.
+//   pending / removed -> not human, risk 100;  under review -> not human until re-verified, risk at least RISK_FLAGGED_MIN.
 import { VOUCHES_REQUIRED } from "./constants";
 import type { User } from "./types";
 
@@ -58,9 +58,11 @@ export function computeRisk(u: RiskInput, activity = 0): Risk {
   if (u.status === "flagged") risk = Math.max(risk, RISK_FLAGGED_MIN);
   risk = Math.round(clamp(risk, 0, 100));
 
-  // A flag means "re-verifying", not "AI": they stay human until they fail.
+  // Under review = not human until they pass re-verification (team decision, 2026-12-05).
+  // Status stays "under_review" so apps can tell them apart from pending/removed accounts.
+  const flagged = u.status === "flagged";
   return {
-    human: true, status: u.status === "flagged" ? "under_review" : "member",
+    human: !flagged, status: flagged ? "under_review" : "member",
     risk, riskBand: riskBand(risk), trust, parts,
   };
 }

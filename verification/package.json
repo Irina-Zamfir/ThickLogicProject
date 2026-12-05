@@ -9,9 +9,10 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "check:bank": "vitest run tests/bank.test.ts",
-    "test:live": "vitest run --config vitest.live.config.ts"
+    "test:live": "vitest run --config vitest.live.config.ts --reporter=verbose"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@google/genai": "^3.7.0",
     "zod": "^4.6.7"
   },

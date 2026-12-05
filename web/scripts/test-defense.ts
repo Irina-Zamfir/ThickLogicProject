@@ -140,7 +140,7 @@ async function main() {
   check("activity on apps raises trust, abuse lowers it",
     computeRisk(base, 15).trust > computeRisk(base).trust && computeRisk(base, -25).trust < computeRisk(base).trust);
   const flagged = computeRisk({ ...base, status: "flagged" }, 20);
-  check("flagged = under_review, risk >= 80, still human", flagged.status === "under_review" && flagged.risk >= 80 && flagged.human);
+  check("flagged = under_review, risk >= 80, not human until re-verified", flagged.status === "under_review" && flagged.risk >= 80 && !flagged.human);
   check("removed = not human", !computeRisk({ ...base, status: "removed" }).human);
   check("restricted bridge is high risk", computeRisk({ ...base, strikes: 2, can_vouch: false, trust_penalty: 0.4 }).riskBand === "high");
 

@@ -24,11 +24,11 @@ function standIn(reply: { text?: string } | Error, delayMs = 0) {
 }
 
 describe("reading the key (C1)", () => {
-  test("GEMINI_API_KEY first, then api_key", () => {
+  test("only GEMINI_API_KEY: never the generic api_key (it may be another provider's key)", () => {
     expect(readGeminiKey({ GEMINI_API_KEY: "a", api_key: "b" })).toBe("a");
-    expect(readGeminiKey({ api_key: "b" })).toBe("b");
-    expect(readGeminiKey({ GEMINI_API_KEY: "  ", api_key: "b" })).toBe("b");
-    expect(readGeminiKey({})).toBeUndefined();
+    expect(readGeminiKey({ api_key: "b" })).toBeUndefined();
+    expect(readGeminiKey({ GEMINI_API_KEY: "  " })).toBeUndefined();
+    expect(() => createGeminiLLM({ env: { api_key: "claude-key" } })).toThrow(/No Gemini key/);
   });
 
   test("no key: a clear error, before any call", () => {
@@ -83,7 +83,7 @@ describe("Gemini client (C1)", () => {
 });
 
 describe("the default AI switch (C1)", () => {
-  test("off unless VERIFICATION_LLM=gemini", () => {
+  test("off unless VERIFICATION_LLM is set", () => {
     expect(getDefaultLLM({})).toBeNull();
     expect(getDefaultLLM({ VERIFICATION_LLM: "off", GEMINI_API_KEY: FAKE_KEY })).toBeNull();
   });

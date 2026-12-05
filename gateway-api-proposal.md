@@ -37,7 +37,7 @@ Trust answers *"how sure are we this is a real, well-behaved human?"*. It is the
 
 **Bands** (what most apps will actually use): `low` below 45, `medium` 45–69, `high` 70 and up.
 
-**Why flagged users stay `human: true`:** a flag means "suspicious, re-verifying", not "AI". The remote village is the honest case. Their risk goes high so apps can be careful for the 48h review, but we don't declare them non-human until they fail. Passing re-verification adds a `reverified` activity event (+15), so honest but thinly connected people can climb out of "high".
+**Flagged users are `human: false` while under review** (changed 2026-12-05, Raisa's vote; confirm with the team). The status stays `under_review`, so apps can show "being re-verified" instead of "not verified". They become human again as soon as they pass re-verification. The remote village is the honest cost: real people are treated as unverified for up to the 48h review. Passing re-verification adds a `reverified` activity event (+15), so honest but thinly connected people can climb out of "high".
 
 ### Activity: apps report what happened, the gateway decides what it's worth
 Apps send an **event name**, never a number. The gateway owns the weights and a daily cap per event, so no single app can push someone's trust around:
@@ -217,7 +217,7 @@ Checked by hand through HTTP on 2026-12-05: 1, 2, 6 and 8 pass; 3 by reading the
 1. Approve the framing: **we are a human-only gateway for other apps.**
 2. Approve the trust model (network + vouches + activity) and the risk bands (section 3), or propose another. This replaces the percentile as the trust number users see.
 3. Let apps report activity at all? (Proposed: yes, event names only, gateway-owned weights and daily caps.)
-4. Flagged users stay `human: true` with high risk (proposed), or become `human: false` while under review?
+4. Flagged users stay `human: true` with high risk, or become `human: false` while under review? **Changed to `human: false` until re-verified (Raisa); Irina and Alin to confirm.**
 5. Passing re-verification gives +15 trust (proposed, so the village can recover), or nothing?
 6. Include the optional `name` scope, or only the anonymous verdict?
 7. Product name for the "Sign in with ___" button (the demo says ThickLogic).

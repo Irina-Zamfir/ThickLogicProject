@@ -51,22 +51,12 @@ export type JoinRequest = {
   expires_at: string;
 };
 
-// --- verification types (owned by Raisa, see backend-contract.md) ---
-export type Level = "culture" | "history" | "recent" | "perspective";
-export type Question = { id: string; text: string; level: Level };
-export type Match = { a: string; b: string; rarity: "common" | "rare"; weight: number };
-export type QuestionResult = {
-  questionId: string;
-  matches: Match[];
-  overlap: number;
-  verdict: "fail" | "human" | "suspicious";
-};
-export type ScoreResult = {
-  results: QuestionResult[];
-  score: number;
-  outcome: "passed" | "failed" | "suspicious";
-  reasons: string[];
-};
+// --- verification types: owned by Raisa, taken straight from /verification so they can't drift.
+// Extensions to backend-contract.md: Question.answerType, ScoreResult.error ("scoring_unavailable").
+export type {
+  AnswerType, GenerateResult, Level, Match, Question, QuestionResult, ScoreResult,
+} from "../../verification/src/types";
+import type { Question, ScoreResult } from "../../verification/src/types";
 
 export type Challenge = {
   id: string;

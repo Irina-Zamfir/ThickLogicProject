@@ -55,6 +55,23 @@ ul.plain{list-style:none;padding:0;margin:0}
 .tag.you{color:var(--red)}
 .tag.bad{color:var(--red)}
 .why{font-size:14px;color:var(--mut);margin-top:4px;max-width:52ch}
+.alarm{background:var(--red);color:var(--on);border-radius:14px;padding:18px 20px;margin:0 0 24px}
+.alarm h2{margin:0 0 6px}
+.alarm p{margin:0 0 10px}
+.alarm label{color:var(--on)}
+.alarm button{background:var(--on);color:var(--red);border-color:var(--on)}
+.notices li{font-size:15px;padding:8px 0;border-top:1px solid var(--line)}
+.notices li:first-child{border-top:0}
+.notices time{display:block;font-size:13px;color:var(--mut)}
+table.t{width:100%;border-collapse:collapse;font-size:15px}
+table.t th,table.t td{text-align:left;padding:8px 6px;border-top:1px solid var(--line);vertical-align:top}
+table.t th{font-weight:500;color:var(--mut);border-top:0}
+table.t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.flagbox{border:2px solid var(--red);border-radius:12px;padding:14px 16px;margin-top:14px}
+.flagbox.done{border-color:var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.chips label{display:flex;gap:6px;align-items:center;margin:0;font-weight:400;border:1.5px solid var(--line);border-radius:999px;padding:6px 12px;min-height:40px}
+.chips input{accent-color:var(--red);width:18px;height:18px}
 .node{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .node:first-child{border-top:0}
 .dot{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;border:2px solid var(--ink)}
@@ -160,6 +177,8 @@ async function call(action, data = {}) {
 function take(view) {
   const known = new Set(S.pairs.map((p) => p.pid)), first = !S.me;
   S.me = view.me; S.people = view.people || []; S.pairs = view.pairs || []; S.edges = view.edges || []; S.v = view.v ?? S.v;
+  // Forget saved accounts on this device whose person no longer exists (e.g. after a database reset).
+  if (view.people) { const ids = new Set(view.people.map((p) => p.id)); accounts.all().filter((x) => !ids.has(x.id)).forEach((x) => accounts.forget(x.id)); }
   const asked = first ? [] : S.pairs.filter((p) => p.role === "member" && !p.myDone && !known.has(p.pid));
   if (asked.length) S.toast = asked.length === 1 ? `${nameOf(asked[0].partner)} (${asked[0].partner}) just asked you to vouch for them.` : `${asked.length} people just asked you to vouch for them.`;
 }
@@ -221,7 +240,9 @@ function checkTag(p) {
 }
 
 function pairLine(p) {
-  const rel = p.role === "newcomer" ? RELNAME[p.relation] : `vouching for them, as their ${(RELNAME[p.relation] || "").replace("my ", "")}`;
+  let rel = p.role === "newcomer" ? RELNAME[p.relation] : `vouching for them, as their ${(RELNAME[p.relation] || "").replace("my ", "")}`;
+  if (p.kind === "reverify") rel = p.role === "newcomer" ? `re-verifying with ${RELNAME[p.relation]}` : "re-verifying them";
+  if (p.revoked) return `<li class="item"><div><div class="who">${esc(nameOf(p.partner))} <span class="meta">(${esc(p.partner)})</span></div><div class="meta">${esc(rel)}</div></div><span class="tag bad">No longer counts: account removed</span></li>`;
   let tag = `<span class="tag ok">Both answered</span>`;
   if (p.declined) tag = p.role === "newcomer"
     ? `<span class="tag wait">${esc(p.partner)} says they don't know you</span>`
@@ -248,19 +269,26 @@ function homeView() {
   const banner = toVouch.length
     ? `<div class="wait-banner" role="status"><div><b>${toVouch.length === 1 ? "1 person is" : toVouch.length + " people are"} waiting to be vouched for</b><div class="meta">${toVouch.map((p) => esc(nameOf(p.partner)) + " (" + esc(p.partner) + ")").join(", ")}</div></div>${declineButtons(toVouch[0])}</div>`
     : myTurn.length ? `<div class="wait-banner" role="status"><b>Your questions are ready</b><button class="red" data-answer="${esc(myTurn[0].pid)}">Answer now</button></div>` : "";
+  const alarm = me.flagged ? `<div class="alarm" role="alert"><h2>Your account was flagged</h2>
+    <p>The network check found your part of the network looks fake. You can't vouch for anyone until you re-verify. Pass one new pair with someone who knows you, outside your flagged group, before <b>${esc(String(me.deadline || "").slice(0, 16).replace("T", " "))} UTC</b>, or your account is removed.</p>
+    ${S.pairs.some((p) => p.kind === "reverify" && !p.myDone && !p.declined && p.role === "newcomer") ? `<button data-answer="${esc(S.pairs.find((p) => p.kind === "reverify" && !p.myDone && p.role === "newcomer").pid)}">Answer your re-verification</button>`
+      : `<form id="reverifyForm"><label for="rvId">ID of someone who knows you</label><input type="text" id="rvId" autocapitalize="none" required>
+      <label for="rvRel">They are…</label><select id="rvRel">${relOpts}</select><div class="row"><button>Start re-verification</button></div></form>`}</div>` : "";
+  const notices = (me.notices || []).length ? `<section class="panel" style="margin-top:28px"><h2>What happened</h2><ul class="plain notices">${me.notices.map((n) => `<li><time>${esc(String(n.at).slice(0, 16).replace("T", " "))}</time>${esc(n.text)}</li>`).join("")}</ul></section>` : "";
+  const restricted = me.restricted ? `<p class="err">You can't vouch for anyone any more: ${esc(me.restricted)}</p>` : "";
   return `<div class="topbar">${others.length ? `<span>Switch to</span>${others.map((a) => `<button class="alt" data-switch="${esc(a.id)}">${esc(a.id)}</button>`).join("")}` : ""}<button id="newPerson">New person</button></div>
-  ${S.toast && !toVouch.length ? `<div class="toast" role="status"><span>${esc(S.toast)}</span><button id="toastOk">OK</button></div>` : ""}${banner}<h1>Hi ${esc(me.name)}</h1>
+  ${S.toast && !toVouch.length ? `<div class="toast" role="status"><span>${esc(S.toast)}</span><button id="toastOk">OK</button></div>` : ""}${alarm}${banner}<h1>Hi ${esc(me.name)}</h1>${restricted}
   <p class="lede">Your ID is <b>${esc(me.id)}</b>. ${me.root ? "You're the root. " : me.byRoot ? "You're verified human: the root vouched for you. " : me.human ? "You're verified human: 3 people vouched for you. " : inNet ? `You have ${me.vouches} of ${NEED} vouches. ` : ""}${inNet ? "Give your ID to people you know so they can join through you." : "Once you and your voucher have both answered, others can use it to join through you."}
   ${todo.length ? ` You have ${todo.length === 1 ? "a pair" : todo.length + " pairs"} to answer. Answer alone, and don't compare notes until you've both finished.` : ""}</p>
   <div class="grid"><section class="panel"><h2>Your pairs</h2>
     ${S.pairs.length ? `<ul class="plain">${S.pairs.map(pairLine).join("")}</ul>` : `<p class="hint">No pairs yet.</p>`}
-    ${me.root ? "" : `<form id="moreForm"><h3 style="margin-top:22px">Get another vouch</h3>
+    ${me.root || me.flagged ? "" : `<form id="moreForm"><h3 style="margin-top:22px">Get another vouch</h3>
       <label for="voucher2">Their ID</label><input type="text" id="voucher2" autocapitalize="none" required>
       <label for="rel2">They are…</label><select id="rel2">${relOpts}</select>
       <div class="row"><button class="alt" ${S.busy ? "disabled" : ""}>Start the pair</button></div></form>`}
     ${errLine()}
     <div class="row"><button class="alt" id="refresh">Refresh</button><button class="alt" id="logout">Log out</button></div></section>
-  <section class="panel"><h2>The network <span class="live">live</span></h2>${mapBox()}${net.map(row).join("") || `<p class="hint">Nobody yet.</p>`}</section></div>`;
+  <section class="panel"><h2>The network <span class="live">live</span></h2>${mapBox()}${net.map(row).join("") || `<p class="hint">Nobody yet.</p>`}</section></div>${notices}`;
 }
 
 function adminStatus(p) {
@@ -269,6 +297,38 @@ function adminStatus(p) {
   if (p.scoring === "checking") return `<span class="tag wait">Checking…</span>`;
   if (p.scoring === "done") return `<span class="tag ${p.outcome === "passed" ? "ok" : "bad"}">${p.outcome === "passed" ? "Passed" : p.outcome === "suspicious" ? "Suspicious" : "Failed"} · ${esc(p.score)}</span>`;
   return `<span class="row" style="margin:0"><span class="tag bad">${p.scoring === "error" ? "Check failed" : "Not checked"}</span><button class="alt" data-recheck="${esc(p.pid)}">Run check</button></span>`;
+}
+
+// Alin's network defense: SybilRank, flags, re-verification, removal and its consequences.
+function defenseView(a) {
+  const nm = (id) => a.everyone.find((p) => p.id === id)?.name || id;
+  const run = S.lastRun ? `<p class="hint" style="margin-top:12px">Last check: ${S.lastRun.nodes} people, ${S.lastRun.vouches} vouches, cutoff ${S.lastRun.cutoff.toFixed(2)} (45% of the median human's trust). ${S.lastRun.created.length ? `<b>${S.lastRun.created.length} new flag${S.lastRun.created.length > 1 ? "s" : ""}.</b>` : "No new flags: nothing looks fake."}</p>` : "";
+  const report = (r) => r ? `<ul class="why" style="margin:8px 0 0;padding-left:18px">
+      <li>Removed: ${r.removed.map(nm).map(esc).join(", ") || "nobody"}</li><li>Vouches revoked: ${esc(r.vouchesRevoked)}</li>
+      <li>Lost a vouch: ${r.lostVouch.map(nm).map(esc).join(", ") || "nobody"}${r.droppedFromHuman.length ? `, no longer human: ${r.droppedFromHuman.map(nm).map(esc).join(", ")}` : ""}</li>
+      <li>Strikes (−0.2 trust each): ${r.penalized.map((x) => `${esc(nm(x.id))} +${esc(x.strikes)}`).join(", ") || "nobody"}</li>
+      <li>Lost vouching rights: ${r.restricted.map(nm).map(esc).join(", ") || "nobody"}</li></ul>` : "";
+  const flagBox = (f) => {
+    const active = f.status === "reverifying" || f.status === "open";
+    const state = (id) => f.passed.includes(id) ? "passed" : a.everyone.find((p) => p.id === id)?.status === "removed" ? "removed" : active ? "frozen" : "";
+    return `<div class="flagbox ${active ? "" : "done"}"><div class="row" style="margin:0;justify-content:space-between"><b>${f.source === "admin" ? "Marked fake by you" : "Found by SybilRank"} · ${esc(f.memberIds.length)} account${f.memberIds.length > 1 ? "s" : ""}</b>
+      <span class="tag ${f.status === "confirmed_fake" ? "bad" : f.status === "cleared" ? "ok" : "wait"}">${f.status === "confirmed_fake" ? "Confirmed fake" : f.status === "cleared" ? "Cleared" : `Re-verify by ${esc(String(f.deadline).slice(11, 16))} UTC`}</span></div>
+      <div class="meta">${f.memberIds.map((id) => `${esc(nm(id))}${state(id) ? ` (${state(id)})` : ""}`).join(", ")}${f.avgTrust != null ? ` · avg trust ${esc(f.avgTrust.toFixed(2))}` : ""}</div>
+      ${f.bridgeIds.length ? `<div class="meta">Let in by: ${f.bridgeIds.map(nm).map(esc).join(", ")}</div>` : ""}
+      ${active ? `<div class="row" style="margin-top:10px"><button class="red" data-resolve="${esc(f.id)}">Resolve now: remove whoever hasn't passed</button></div>` : report(f.report)}</div>`;
+  };
+  const people = a.everyone.filter((p) => !p.root);
+  const live = people.filter((p) => p.status !== "removed" && p.status !== "flagged");
+  return `<section class="panel" style="margin-bottom:24px"><h2>Verify my tree</h2>
+    <p>Runs Alin's SybilRank over every vouch. Trust spreads out from you for only a few steps, so a group that got in through one or two people ends up with little of it. Groups of 3 or more below the cutoff are flagged: frozen, unable to vouch, and asked to re-verify. Whoever doesn't pass is removed, and whoever vouched them in gets a strike.</p>
+    <div class="row" style="margin-top:0"><button class="red" id="verifyTree" ${S.busy ? "disabled" : ""}>Verify my tree</button></div>${run}
+    ${a.flags.map(flagBox).join("")}
+    ${live.length ? `<h3 style="margin-top:22px">Mark accounts as fake</h3><p class="hint">For accounts you know are fake, or to try it out. They're flagged straight away, the same as SybilRank would.</p>
+      <div class="chips">${live.map((p) => `<label><input type="checkbox" name="fake" value="${esc(p.id)}">${esc(p.name)}</label>`).join("")}</div>
+      <div class="row" style="margin-top:4px"><button class="alt" id="markFake">Flag the selected accounts</button></div>` : ""}
+    <h3 style="margin-top:22px">Everyone</h3><div class="scroll"><table class="t"><thead><tr><th>Person</th><th>Status</th><th class="n">Vouches</th><th class="n">Trust</th><th class="n">Strikes</th></tr></thead>
+    <tbody>${a.everyone.map((p) => `<tr><td>${esc(p.name)} <span class="meta">(${esc(p.id)})</span>${p.restricted ? `<div class="why">Can't vouch: ${esc(p.restricted)}</div>` : ""}</td><td>${esc(p.root ? "root" : p.status)}</td><td class="n">${esc(p.vouches)}</td><td class="n">${p.root ? "root" : p.trust == null ? "–" : esc(p.trust.toFixed(2))}</td><td class="n">${esc(p.strikes)}</td></tr>`).join("")}</tbody></table></div>
+    ${errLine()}</section>`;
 }
 
 function adminView() {
@@ -283,13 +343,15 @@ function adminView() {
   return `<h1>Collected answers</h1>
   <div class="stats"><div><b>${a.people.length}</b><span>people</span></div><div><b>${a.pairs.length}</b><span>pairs started</span></div><div><b>${done}</b><span>passed</span></div><div><b>${declined}</b><span>declined</span></div></div>
   <section class="panel" style="margin-bottom:24px"><h2>The network <span class="live">live</span></h2>${mapBox()}</section>
-  <section class="panel"><p>Each pair is checked by the AI as soon as both have answered. Export gives the passed pairs with their answers, the AI's guesses and the check.</p>
+  ${defenseView(a)}
+  <section class="panel"><h2>Pairs</h2><p>Each pair is checked by the AI as soon as both have answered. Export gives the passed pairs with their answers, the AI's guesses and the check.</p>
   <div class="row" style="margin-top:0"><button id="exportBtn" ${a.export.length ? "" : "disabled"}>Show export</button><button class="alt" id="copyBtn" ${S.exportText ? "" : "disabled"}>Copy</button><button class="alt" id="adminRefresh">Refresh</button></div>
   ${S.exportText ? `<textarea id="exportBox" readonly aria-label="Exported answers">${esc(S.exportText)}</textarea>` : ""}${errLine()}
   <ul class="plain" style="margin-top:16px">${a.pairs.map((p) => `<li class="item"><div><div class="who">${esc(p.newcomer)} ← ${esc(p.member)}</div><div class="meta">${esc(p.member)} is ${esc(p.newcomer)}'s ${esc((RELNAME[p.relation] || p.relation).replace("my ", ""))} · ${esc(String(p.at).slice(0, 10))}</div></div>${adminStatus(p)}</li>`).join("") || `<li class="item meta">No pairs yet.</li>`}</ul></section>`;
 }
 
 function trustLabel(p) {
+  if (p.flagged) return "Flagged · re-verifying";
   if (p.root) return "Root · 100%";
   if (p.byRoot) return "Human · vouched by root";
   if (p.human) return `Human · ${p.vouches} vouches`;
@@ -302,7 +364,7 @@ function trustLabel(p) {
 const seen = new Set();
 let firstDraw = true;
 const mapBox = () => `<div class="map"><svg id="mapSvg" role="img" aria-label="Map of who vouched for whom"></svg></div>
-  <div class="legend"><span><i></i>vouched</span><span><i class="p"></i>waiting for answers</span><span>filled dot: human</span><span>empty dot: needs more vouches</span></div>`;
+  <div class="legend"><span><i></i>vouched</span><span><i class="p"></i>waiting for answers</span><span>filled dot: human</span><span>empty dot: needs more vouches</span><span>red dashed: flagged</span></div>`;
 function layout(people, edges, rootId) {
   const byId = Object.fromEntries(people.map((p) => [p.id, p]));
   const sorted = edges.slice().sort((a, b) => (a.done === b.done ? (a.at < b.at ? -1 : 1) : a.done ? -1 : 1));
@@ -349,9 +411,9 @@ function drawMap() {
     const [x, y] = xy(id), p = byId[id], r = rad(id), isRoot = id === root.id, fresh = !firstDraw && !seen.has(id);
     seen.add(id);
     const fill = isRoot ? "var(--red)" : p.human ? "var(--ink)" : "var(--panel)";
-    const stroke = isRoot ? "var(--red)" : p.inNetwork ? "var(--ink)" : "var(--mut)";
+    const stroke = isRoot || p.flagged ? "var(--red)" : p.inNetwork ? "var(--ink)" : "var(--mut)";
     const label = W < 520 ? p.id.slice(0, 10) : p.name;
-    g += `<g transform="translate(${x} ${y})"><g class="${fresh ? "pop" : ""}">${id === meId ? `<circle r="${r + 6}" fill="none" stroke="var(--red)" stroke-width="2"/>` : ""}<circle r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="2" ${p.inNetwork ? "" : 'stroke-dasharray="4 3"'}/></g>
+    g += `<g transform="translate(${x} ${y})"><g class="${fresh ? "pop" : ""}">${id === meId ? `<circle r="${r + 6}" fill="none" stroke="var(--red)" stroke-width="2"/>` : ""}<circle r="${r}" fill="${p.flagged ? "var(--panel)" : fill}" stroke="${stroke}" stroke-width="${p.flagged ? 3 : 2}" ${p.inNetwork && !p.flagged ? "" : 'stroke-dasharray="4 3"'}/></g>
       <text y="${r + 17}" text-anchor="middle">${esc(label)}</text></g>`;
   }
   svg.innerHTML = g;
@@ -484,6 +546,13 @@ app.addEventListener("submit", (ev) => {
     const c = { id: nameId(val("lid")) };
     return busy(async () => { take(await call("login", c)); creds = c; session.set(c); accounts.remember(c, S.me.name); });
   }
+  if (f === "reverifyForm") {
+    const data = { ...creds, member: val("rvId"), relation: val("rvRel") };
+    return busy(async () => {
+      take(await call("reverify", data));
+      const rv = S.pairs.find((p) => p.kind === "reverify" && !p.myDone && p.role === "newcomer"); if (rv) startRun(rv.pid);
+    });
+  }
   if (f === "moreForm") {
     const data = { ...creds, member: val("voucher2"), relation: val("rel2") };
     return busy(async () => {
@@ -515,6 +584,9 @@ app.addEventListener("click", async (ev) => {
   if (b.id === "retry") saveRun();
   if (b.dataset.switch) { const acc = accounts.all().find((a) => a.id === b.dataset.switch); if (acc) switchTo(acc); }
   if (b.id === "newPerson") { creds = null; session.set(null); S.me = null; S.pairs = []; S.toast = ""; S.tab = "new"; S.err = ""; if (isAdmin()) history.replaceState(null, "", location.pathname); render(); }
+  if (b.id === "verifyTree") busy(async () => { const r = await call("verifyTree", { adminKey: S.adminKey }); S.lastRun = r.run; S.admin = r; });
+  if (b.dataset.resolve) { const flagId = b.dataset.resolve; busy(async () => { S.admin = await call("resolveFlag", { adminKey: S.adminKey, flagId, force: true }); }); }
+  if (b.id === "markFake") { const ids = [...document.querySelectorAll('input[name="fake"]:checked')].map((x) => x.value); if (ids.length) busy(async () => { S.admin = await call("markFake", { adminKey: S.adminKey, ids }); }); }
   if (b.dataset.recheck) { const pid = b.dataset.recheck; busy(async () => { S.admin = await call("recheck", { adminKey: S.adminKey, pid }); }); }
   if (b.dataset.decline) { S.confirmDecline = b.dataset.decline; render(); }
   if (b.dataset.declineNo) { S.confirmDecline = null; render(); }

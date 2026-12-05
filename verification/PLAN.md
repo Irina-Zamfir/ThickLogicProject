@@ -3,9 +3,11 @@
 ## Status (2026-12-05)
 - [x] **Phase A** (A1-A6): done, all tests pass.
 - [x] **Phase B** (B1-B5): done, all tests pass. All 5 fixtures give the expected outcome with the fake AI.
-- [ ] **Phase C**: not started. No real AI call has been made.
+- [ ] **Phase C**: in progress. No real AI call has been made yet.
+  - [x] C1: Gemini client (`src/gemini.ts`, model `gemini-3.8-flash`, change with `GEMINI_MODEL`). Off by default: only used when the server sets `VERIFICATION_LLM=gemini`. Key from `GEMINI_API_KEY`, falling back to `api_key`. Tested with a stand-in, no network.
+  - [ ] C2: ready to run, not run: `npm run test:live -- tests/live/c2-one-guess.test.ts` (1 call).
 
-Run the tests with `npm test` (inside `verification/`). 259 tests.
+Run the tests with `npm test` (inside `verification/`): 270 tests, fully offline. Live tests (real Gemini calls) run only with `npm run test:live -- <file>`.
 
 ### Changes to tell Irina (extensions to backend-contract.md, nothing removed)
 - `Question` has an extra field `answerType` (what kind of answers it expects).

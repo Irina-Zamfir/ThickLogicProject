@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
-import { askJSON, extractJson, FakeLLM, getDefaultLLM, LLMError } from "../src/llm";
+import { getDefaultLLM } from "../src/defaultLLM";
+import { askJSON, extractJson, FakeLLM, LLMError } from "../src/llm";
 
 const schema = z.object({ ok: z.boolean() });
 const req = { system: "sys", prompt: "give me ok" };
@@ -15,8 +16,9 @@ describe("FakeLLM (B1)", () => {
   });
 });
 
-describe("no real AI is configured yet", () => {
-  test("getDefaultLLM returns null", () => {
+describe("the AI is off by default", () => {
+  test("tests never run with the switch on", () => {
+    expect(process.env.VERIFICATION_LLM).toBeUndefined();
     expect(getDefaultLLM()).toBeNull();
   });
 });

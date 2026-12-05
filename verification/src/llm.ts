@@ -1,6 +1,6 @@
-// The one place that talks to an AI. Everything else gets an `LLM` passed in,
-// so tests use FakeLLM and no real call can happen by accident.
-// The real Gemini client is added in PLAN.md step C1; until then getDefaultLLM() returns null.
+// The AI interface. Everything else gets an `LLM` passed in, so tests use FakeLLM and
+// no real call can happen by accident. The Gemini client is in gemini.ts; which one is
+// used by default is decided in defaultLLM.ts (off unless VERIFICATION_LLM=gemini).
 
 import type { z } from "zod";
 
@@ -10,7 +10,7 @@ export type LLMRequest = {
   timeoutMs?: number;
 };
 
-/** A text-in, text-out model. Implementations: FakeLLM (tests), Gemini (phase C). */
+/** A text-in, text-out model. Implementations: FakeLLM (tests), Gemini (gemini.ts). */
 export interface LLM {
   complete(req: LLMRequest): Promise<string>;
 }
@@ -23,11 +23,6 @@ export class LLMError extends Error {
 }
 
 export const DEFAULT_TIMEOUT_MS = 15_000;
-
-/** No real AI yet: callers fall back to the question bank / a safe "failed" score. */
-export function getDefaultLLM(): LLM | null {
-  return null;
-}
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;

@@ -1,12 +1,13 @@
 import { fillPlaceholders, pickFromBank, questionPool, type BankQuestion } from "./bank";
 import { ANSWER_SLOTS, LEVELS } from "./constants";
-import { askJSON, getDefaultLLM, LLMError, type LLM } from "./llm";
+import { getDefaultLLM } from "./defaultLLM";
+import { askJSON, LLMError, type LLM } from "./llm";
 import { buildGeneratePrompt, buildGuessPrompt } from "./prompts";
 import { generateReplySchema, guessReplySchema } from "./schemas";
 import type { GenerateInput, GenerateResult, Question } from "./types";
 
 export type GenerateDeps = {
-  /** The AI to use. Omit for the default (none until phase C); null forces the bank. */
+  /** The AI to use. Omit for the default (none unless VERIFICATION_LLM=gemini); null forces the bank. */
   llm?: LLM | null;
   random?: () => number;
   /** Saved AI guesses for bank questions, by question id (PLAN.md step C6). */

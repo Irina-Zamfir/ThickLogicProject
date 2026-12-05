@@ -1,5 +1,6 @@
 import { copyCheck } from "./copyCheck";
-import { askJSON, getDefaultLLM, type LLM } from "./llm";
+import { getDefaultLLM } from "./defaultLLM";
+import { askJSON, type LLM } from "./llm";
 import { cleanAnswers } from "./normalize";
 import { buildJudgePrompt, type JudgeItem } from "./prompts";
 import { judgeReplySchema } from "./schemas";
@@ -7,7 +8,7 @@ import { sanitizePairs, scoreJudgements, type QuestionJudgement } from "./score"
 import type { ScoreInput, ScoreResult } from "./types";
 
 export type ScoreDeps = {
-  /** The AI judge. Omit for the default (none until phase C). */
+  /** The AI judge. Omit for the default (none unless VERIFICATION_LLM=gemini). */
   llm?: LLM | null;
   onError?: (reason: string) => void;
   /** Max wait for the judge's reply (default DEFAULT_TIMEOUT_MS). */

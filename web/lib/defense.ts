@@ -7,6 +7,7 @@ import { REVERIFY_DEADLINE_HOURS, VOUCHES_REQUIRED } from "./constants";
 import { getUser, getUsers, recountVouches, revokeVouches, updateUser } from "./db-shim";
 import { displayName, notify, notifyMany } from "./notifications";
 import { runGraphScript } from "./graph-runner";
+import { GATEWAY_APP_ID, reportActivity } from "./activity";
 import type { Challenge, Flag, User, Vouch } from "./types";
 
 // --- penalty tuning (alin.md step 6) -----------------------------------------------------------
@@ -120,6 +121,7 @@ export async function handleChallengeFinished(challenge: Pick<Challenge, "kind" 
   const status = user.vouch_count >= VOUCHES_REQUIRED ? "member" : "pending";
   const canVouch = status === "member" && user.strikes < STRIKES_TO_RESTRICT && !(await isRestricted(user.id));
   await updateUser(user.id, { status, can_vouch: canVouch });
+  await reportActivity(user.id, GATEWAY_APP_ID, "reverified"); // counts toward trust (activity.ts)
   await notify(user.id, "reverification_passed", { flagId: flag?.id ?? null });
 
   if (flag) {

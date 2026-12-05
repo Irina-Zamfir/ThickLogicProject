@@ -13,6 +13,7 @@ import {
 } from "./model";
 
 const TOKEN_KEY = "thicklogic.adminToken";
+const THEME_KEY = "thicklogic.networkTheme";
 type Step = { title: string; detail?: string; done: boolean };
 
 export default function NetworkPage() {
@@ -29,6 +30,23 @@ export default function NetworkPage() {
   const positions = useRef(new Map<string, Point>());
   const [layoutVersion, setLayoutVersion] = useState(0);
   const [growth, setGrowth] = useState<Growth | null>(null);
+  // theme: follows the system until the toolbar toggle is used, then remembered in this browser
+  const [themeChoice, setThemeChoice] = useState<"light" | "dark" | null>(null);
+  const [systemDark, setSystemDark] = useState(false);
+  useEffect(() => {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === "light" || saved === "dark") setThemeChoice(saved);
+    const mq = matchMedia("(prefers-color-scheme: dark)");
+    setSystemDark(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  const theme = themeChoice ?? (systemDark ? "dark" : "light");
+  const setTheme = (t: "light" | "dark") => {
+    localStorage.setItem(THEME_KEY, t);
+    setThemeChoice(t);
+  };
   const growthPlaying = growth?.playing ?? false;
   const growthSize = growth?.order.length ?? 0;
 
@@ -114,7 +132,7 @@ export default function NetworkPage() {
 
   if (!token) {
     return (
-      <div className={styles.root} style={{ display: "grid", placeItems: "center", gridTemplateColumns: "1fr" }}>
+      <div className={styles.root} data-theme={theme} style={{ display: "grid", placeItems: "center", gridTemplateColumns: "1fr" }}>
         <form
           className={styles.card}
           style={{ display: "grid", gap: 8, width: 360 }}
@@ -139,7 +157,7 @@ export default function NetworkPage() {
   const pastFlags = (data?.flags ?? []).filter((f) => f.status === "confirmed_fake" || f.status === "cleared").slice(0, 5);
 
   return (
-    <div className={styles.root}>
+    <div className={styles.root} data-theme={theme}>
       <div className={styles.toolbar}>
         <span className={styles.title}>Trust network</span>
         <button className={styles.button} disabled={!!busy} onClick={() => act("Reset demo network", "POST", "/api/admin/demo/reset")}>
@@ -166,6 +184,16 @@ export default function NetworkPage() {
         </label>
         <span className={styles.spacer} />
         {busy && <span className={styles.muted}>{busy}…</span>}
+        <label className={styles.check}>
+          <input
+            type="checkbox"
+            role="switch"
+            aria-checked={theme === "light"}
+            checked={theme === "light"}
+            onChange={(e) => setTheme(e.target.checked ? "light" : "dark")}
+          />
+          {" "}Light mode
+        </label>
         <button className={styles.button} onClick={() => { localStorage.removeItem(TOKEN_KEY); setToken(""); }}>Sign out</button>
       </div>
 

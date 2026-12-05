@@ -26,6 +26,10 @@
      out = magenta. Checked with validate_palette.js: pass light and dark, and stay clear of risk red */
   --vouch-in: #257de0;
   --vouch-out: #e24d8b;
+  /* root accounts: navy. validate_palette.js against the risk colours: colour-blind and contrast
+     pass; light navy sits below the lightness band on purpose (navy is dark), and roots keep their
+     outer ring as a second channel. Dark mode uses a lighter step that passes every check */
+  --root: #1e3a8a;
 
   display: grid;
   grid-template-columns: minmax(0, 1fr) 380px;
@@ -36,8 +40,8 @@
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 13px;
 }
-@media (prefers-color-scheme: dark) {
-  .root {
+/* Theme: page.tsx sets data-theme from the toolbar toggle, or from the system until it's used */
+.root[data-theme="dark"] {
     color-scheme: dark;
     --surface: #191919;
     --plane: #0b0b0b;
@@ -56,7 +60,7 @@
     --part-activity: #1757ac;
     --vouch-in: #338ced;
     --vouch-out: #e86c9d;
-  }
+    --root: #5b7fe0;
 }
 
 .toolbar {

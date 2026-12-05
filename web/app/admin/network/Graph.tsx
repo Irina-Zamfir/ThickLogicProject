@@ -23,7 +23,8 @@ type Props = {
   overlay?: ReactNode;
 };
 
-const fill = (u: NetUser) => (u.status === "removed" ? "var(--removed)" : `var(--risk-${u.risk_band})`);
+// roots are navy whatever their risk (always trust 100); their risk is in the tooltip and table
+const fill = (u: NetUser) => (u.status === "removed" ? "var(--removed)" : u.is_root ? "var(--root)" : `var(--risk-${u.risk_band})`);
 const bandOf = (u: NetUser) => (u.status === "removed" ? "removed" as const : u.risk_band);
 /** Small arrow in the colour of a selected person's incoming / outgoing vouches (legend, side panel). */
 export function VouchIcon({ dir }: { dir: "in" | "out" }) {
@@ -292,7 +293,7 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
           Under review (flagged)
         </div>
         <div className={styles.legendRow}>
-          <svg width="14" height="14" viewBox="-7 -7 14 14"><Marker band="low" r={3.5} /><circle r="6" fill="none" stroke="var(--ink)" /></svg>
+          <svg width="14" height="14" viewBox="-7 -7 14 14"><Marker band="low" r={3.5} fill="var(--root)" /><circle r="6" fill="none" stroke="var(--ink)" /></svg>
           Root
         </div>
         <div className={styles.legendRow}>

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import styles from "./network.module.css";
 import { BAND_LABEL, STATUS_LABEL, type NetEdge, type NetUser, type Point } from "./model";
 import { Marker, MarkerIcon } from "./Marker";
+import { TrustRiskBar } from "./TrustRiskBar";
 
 type View = { k: number; tx: number; ty: number };
 const fmtSigned = (n: number) => (n > 0 ? `+${n}` : String(n));
@@ -203,8 +204,10 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
         >
           <strong>{hovered.name}</strong> <span className={styles.muted}>{hovered.public_id}</span>
           <div>{hovered.is_root ? "Root · " : ""}{STATUS_LABEL[hovered.gateway_status]}</div>
-          <div className={styles.num}><MarkerIcon band={hovered.risk_band} /> Risk <strong>{hovered.risk}</strong> · {BAND_LABEL[hovered.risk_band]}</div>
-          <div className={styles.num}>Trust <strong>{hovered.trust}</strong>/100</div>
+          <div className={styles.num}>
+            Trust <strong>{hovered.trust}</strong> · <MarkerIcon band={hovered.risk_band} /> Risk <strong>{hovered.risk}</strong> {hovered.risk_band}
+          </div>
+          <TrustRiskBar user={hovered} compact />
           <div className={`${styles.num} ${styles.muted}`}>
             network {hovered.parts.network} + vouches {hovered.parts.vouches} + activity {fmtSigned(hovered.parts.activity)}
           </div>

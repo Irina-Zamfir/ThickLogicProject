@@ -27,8 +27,11 @@ export const RISK_BAND_HIGH_MIN = 70;
 export type RiskBand = "low" | "medium" | "high";
 export type GatewayStatus = "member" | "under_review" | "pending" | "removed";
 export type TrustParts = { network: number; vouches: number; activity: number };
+/** What is added on top of 100 - trust to get risk (before the cap at 100). */
+export type RiskAdds = { strikes: number; restricted: number; review: number; unverified: number };
 export type Risk = {
   human: boolean; status: GatewayStatus; risk: number; riskBand: RiskBand; trust: number; parts: TrustParts;
+  adds: RiskAdds;
 };
 export type RiskInput = Pick<User, "status" | "is_root" | "strikes" | "can_vouch" | "trust_score" | "trust_penalty" | "vouch_count">;
 
@@ -50,18 +53,25 @@ export function computeTrust(u: Omit<RiskInput, "status" | "strikes" | "can_vouc
 
 export function computeRisk(u: RiskInput, activity = 0): Risk {
   const { trust, parts } = computeTrust(u, activity);
-  if (u.status === "removed") return { human: false, status: "removed", risk: 100, riskBand: "high", trust, parts };
-  if (u.status === "pending") return { human: false, status: "pending", risk: 100, riskBand: "high", trust, parts };
+  const none = { strikes: 0, restricted: 0, review: 0, unverified: 0 };
+  if (u.status === "removed" || u.status === "pending") {
+    // not (or no longer) a verified human: risk 100 whatever their trust
+    return { human: false, status: u.status, risk: 100, riskBand: "high", trust, parts, adds: { ...none, unverified: trust } };
+  }
 
   const restricted = u.status === "member" && !u.can_vouch && !u.is_root;
-  let risk = 100 - trust + (u.strikes ?? 0) * RISK_PER_STRIKE + (restricted ? RISK_RESTRICTED : 0);
-  if (u.status === "flagged") risk = Math.max(risk, RISK_FLAGGED_MIN);
+  const adds = { ...none, strikes: (u.strikes ?? 0) * RISK_PER_STRIKE, restricted: restricted ? RISK_RESTRICTED : 0 };
+  let risk = 100 - trust + adds.strikes + adds.restricted;
+  if (u.status === "flagged" && risk < RISK_FLAGGED_MIN) {
+    adds.review = RISK_FLAGGED_MIN - risk;
+    risk = RISK_FLAGGED_MIN;
+  }
   risk = Math.round(clamp(risk, 0, 100));
 
   // A flag means "re-verifying", not "AI": they stay human until they fail.
   return {
     human: true, status: u.status === "flagged" ? "under_review" : "member",
-    risk, riskBand: riskBand(risk), trust, parts,
+    risk, riskBand: riskBand(risk), trust, parts, adds,
   };
 }
 

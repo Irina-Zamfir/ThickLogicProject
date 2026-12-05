@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Graph, { VouchIcon } from "./Graph";
 import { growthOrder } from "./growth";
+import { findClusters, type Cluster, type Signals } from "./clusters";
 import { MarkerIcon } from "./Marker";
 import { TrustRiskBar } from "./TrustRiskBar";
 import styles from "./network.module.css";
@@ -34,6 +35,8 @@ export default function NetworkPage() {
   const positions = useRef(new Map<string, Point>());
   const [layoutVersion, setLayoutVersion] = useState(0);
   const [growth, setGrowth] = useState<Growth | null>(null);
+  const [showClusters, setShowClusters] = useState(false);
+  const [selectedCluster, setSelectedCluster] = useState<string | null>(null);
   const [db, setDb] = useState<Db>("demo");
   const dbRef = useRef<Db>("demo");
   const switchDb = (next: Db) => {
@@ -43,6 +46,7 @@ export default function NetworkPage() {
     positions.current.clear();
     setData(null);
     setSelectedId(null);
+    setSelectedCluster(null);
     setGrowth(null);
     setLastSteps(null);
     setSearch("");
@@ -158,6 +162,15 @@ export default function NetworkPage() {
     .filter((u) => !search || `${u.name} ${u.public_id}`.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => b.risk - a.risk || a.trust - b.trust), [users, search]);
   const tableRows = matching.slice(0, 200);
+  const clusterInfo = useMemo(
+    () => (showClusters && data ? findClusters(data.users, data.edges, data.flags) : null),
+    [showClusters, data],
+  );
+  const overlayClusters = useMemo(
+    () => clusterInfo?.clusters.map((c) => ({ id: c.id, label: c.label, members: c.members, flagged: !!c.flag && (c.flag.status === "open" || c.flag.status === "reverifying") })) ?? null,
+    [clusterInfo],
+  );
+  const activeCluster = clusterInfo?.clusters.find((c) => c.id === selectedCluster) ?? null;
   const selected = selectedId ? byId.get(selectedId) ?? null : null;
   const reveal = useMemo(() => growth && {
     shown: new Set(growth.order.slice(0, growth.count)),
@@ -231,6 +244,13 @@ export default function NetworkPage() {
         <label className={styles.check}>
           <input type="checkbox" checked={showRemoved} onChange={(e) => setShowRemoved(e.target.checked)} /> Show removed
         </label>
+        <label className={styles.check}>
+          <input
+            type="checkbox"
+            checked={showClusters}
+            onChange={(e) => { setShowClusters(e.target.checked); setSelectedCluster(null); }}
+          /> Clusters
+        </label>
         <span className={styles.spacer} />
         {busy && <span className={styles.muted}>{busy}…</span>}
         <label className={styles.check}>
@@ -254,6 +274,9 @@ export default function NetworkPage() {
           layoutVersion={layoutVersion}
           selectedId={selectedId}
           onSelect={setSelectedId}
+          clusters={overlayClusters}
+          selectedCluster={selectedCluster}
+          onSelectCluster={setSelectedCluster}
           reveal={reveal}
           overlay={growth && reveal && (
             <GrowthPlayer
@@ -298,6 +321,34 @@ export default function NetworkPage() {
             <Stat label="Removed" value={(data?.users ?? []).length - live.length} />
           </div>
         </section>
+
+        {clusterInfo && (
+          <section className={styles.card}>
+            <h2>Low-trust clusters</h2>
+            {clusterInfo.clusters.length === 0 && <div className={styles.muted}>None: nobody sits behind a narrow way in.</div>}
+            {clusterInfo.clusters.map((c) => (
+              <button
+                key={c.id}
+                className={`${styles.clusterRow} ${c.id === selectedCluster ? styles.clusterRowActive : ""}`}
+                onClick={() => setSelectedCluster(c.id === selectedCluster ? null : c.id)}
+              >
+                <strong>{c.label}</strong>
+                <span>{c.members.length} accounts{c.flag && (c.flag.status === "open" || c.flag.status === "reverifying") ? " · flagged" : ""}</span>
+                <span className={styles.spacer} />
+                <span className={styles.muted}>{c.leanText.replace(/ \(.*\)/, "")}</span>
+              </button>
+            ))}
+          </section>
+        )}
+
+        {activeCluster && clusterInfo && (
+          <ClusterCard
+            cluster={activeCluster}
+            baseline={clusterInfo.baseline}
+            onClose={() => setSelectedCluster(null)}
+            onShowMember={() => setSelectedId(activeCluster.members[0])}
+          />
+        )}
 
         {selected && (
           <UserCard
@@ -434,6 +485,52 @@ function FlagRow({ flag, byId, onSelect, children }: {
       </div>
       {children && <div className={styles.row}>{children}</div>}
     </div>
+  );
+}
+
+/** One cluster's signals next to everyone else's, with which way each leans and why. */
+function ClusterCard({ cluster, baseline, onClose, onShowMember }: {
+  cluster: Cluster; baseline: Signals | null; onClose: () => void; onShowMember: () => void;
+}) {
+  const s = cluster.signals;
+  const flagText = !cluster.flag ? "not flagged yet"
+    : { open: "flagged, not opened yet", reverifying: "re-verifying", confirmed_fake: "confirmed fake", cleared: "cleared" }[cluster.flag.status];
+  const leanMark = (l: string) => (l === "ai" ? "AI-like" : l === "human" ? "human-like" : "no lean");
+  return (
+    <section className={styles.card}>
+      <div className={styles.row} style={{ marginBottom: 6 }}>
+        <h2 style={{ margin: 0 }}>Cluster {cluster.label}</h2>
+        <span className={styles.spacer} />
+        <button className={styles.link} onClick={onClose}>Close</button>
+      </div>
+      <div style={{ marginBottom: 4 }}>
+        <strong>{s.size} accounts</strong> <span className={styles.muted}>· {flagText} · {Math.round(s.density * 100)}% of pairs vouch for each other</span>
+      </div>
+      <div style={{ marginBottom: 8 }}><strong>{cluster.leanText}</strong></div>
+      <div className={styles.hints}>
+        {cluster.hints.map((h) => (
+          <div key={h.label} className={styles.hint}>
+            <div className={styles.row}>
+              <strong>{h.label}</strong>
+              <span className={styles.spacer} />
+              <span className={styles.hintLean}>{leanMark(h.lean)}</span>
+            </div>
+            <div className={styles.num}>
+              {h.value}
+              {h.baseline && <span className={styles.muted}> · everyone else {h.baseline}</span>}
+            </div>
+            <div className={styles.hintWhy}>{h.why}</div>
+          </div>
+        ))}
+      </div>
+      <p className={styles.hintWhy} style={{ marginTop: 8 }}>
+        SybilRank only finds groups that sit behind a narrow way in; a remote village and an AI ring both do.
+        These signals are hints for deciding what to look at first. Re-verification decides.
+        {baseline ? "" : " (No baseline: everyone is in a cluster.)"} In the demo networks the generator built villages and
+        AI rings differently on exactly these traits, so they separate cleanly here; real ones won&apos;t always.
+      </p>
+      <button className={styles.link} onClick={onShowMember}>Show a member</button>
+    </section>
   );
 }
 

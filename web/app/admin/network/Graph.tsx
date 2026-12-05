@@ -22,7 +22,30 @@ type Props = {
   /** Growth animation: only these accounts are drawn (the view still fits everyone, so it stays put). */
   reveal?: { shown: Set<string>; newest: string | null } | null;
   overlay?: ReactNode;
+  /** Cluster overlay: an outline around each low-trust cluster, clickable. */
+  clusters?: { id: string; label: string; members: string[]; flagged: boolean }[] | null;
+  selectedCluster?: string | null;
+  onSelectCluster?: (id: string | null) => void;
 };
+
+/** Convex hull (monotone chain), then pushed out from the centre by `pad`. */
+function paddedHull(pts: Point[], pad: number): Point[] {
+  const p = [...pts].sort((a, b) => a.x - b.x || a.y - b.y);
+  const cross = (o: Point, a: Point, b: Point) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const lower: Point[] = [], upper: Point[] = [];
+  for (const q of p) { while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], q) <= 0) lower.pop(); lower.push(q); }
+  for (const q of [...p].reverse()) { while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], q) <= 0) upper.pop(); upper.push(q); }
+  const hull = [...lower.slice(0, -1), ...upper.slice(0, -1)];
+  const cx = pts.reduce((s, q) => s + q.x, 0) / pts.length, cy = pts.reduce((s, q) => s + q.y, 0) / pts.length;
+  if (hull.length < 3) { // a line or a point: a small diamond around the centre
+    const r = pad + Math.max(...pts.map((q) => Math.hypot(q.x - cx, q.y - cy)));
+    return [{ x: cx, y: cy - r }, { x: cx + r, y: cy }, { x: cx, y: cy + r }, { x: cx - r, y: cy }];
+  }
+  return hull.map((q) => {
+    const d = Math.hypot(q.x - cx, q.y - cy) || 1;
+    return { x: q.x + ((q.x - cx) / d) * pad, y: q.y + ((q.y - cy) / d) * pad };
+  });
+}
 
 // roots are navy whatever their risk (always trust 100); their risk is in the tooltip and table
 const fill = (u: NetUser) => (u.status === "removed" ? "var(--removed)" : u.is_root ? "var(--root)" : `var(--risk-${u.risk_band})`);
@@ -41,7 +64,9 @@ const markerRadius =(u: NetUser, scale: number) => (u.status === "removed" ? 3.5
 const outerRadius = (u: NetUser, scale: number) =>
   markerRadius(u, scale) + (u.is_root || u.status === "flagged" ? 3.6 * scale : 0);
 
-export default function Graph({ users, edges, positions, layoutVersion, selectedId, onSelect, reveal, overlay }: Props) {
+export default function Graph({
+  users, edges, positions, layoutVersion, selectedId, onSelect, reveal, overlay, clusters, selectedCluster, onSelectCluster,
+}: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
@@ -215,6 +240,29 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
     );
   }), [drawnUsers, positions, neighbours, selectedId, scale, reveal]);
 
+  // cluster overlay: under the nodes (so they stay clickable), over the vouches
+  const clusterLayer = useMemo(() => (clusters ?? []).map((c) => {
+    const pts = c.members.map((id) => positions.get(id)).filter(Boolean) as Point[];
+    if (pts.length === 0) return null;
+    const hull = paddedHull(pts, 16 * scale);
+    const top = hull.reduce((a, q) => (q.y < a.y ? q : a));
+    const selected = selectedCluster === c.id;
+    return (
+      <g key={c.id} data-cluster={c.id} style={{ cursor: "pointer" }}>
+        <path
+          d={`M${hull.map((q) => `${q.x.toFixed(1)},${q.y.toFixed(1)}`).join("L")}Z`}
+          fill="var(--ink)" fillOpacity={selected ? 0.1 : 0.05}
+          stroke="var(--ink)" strokeOpacity={selected ? 0.9 : 0.5} strokeWidth={(selected ? 2.2 : 1.3) * scale}
+          strokeLinejoin="round" strokeDasharray={c.flagged ? undefined : `${4 * scale} ${3 * scale}`}
+        />
+        <text x={top.x} y={top.y - 6 * scale} textAnchor="middle" fontSize={12 * scale} fontWeight={600}
+          fill="var(--ink)" stroke="var(--surface)" strokeWidth={3 * scale} paintOrder="stroke">
+          {c.label} · {c.members.length}{c.flagged ? " · flagged" : ""}
+        </text>
+      </g>
+    );
+  }), [clusters, positions, scale, selectedCluster]);
+
   // labels in their own layer, after every node, so no marker is drawn over a name
   const labelLayer = useMemo(() => {
     const labelled = new Set<string>([
@@ -260,13 +308,17 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
           const d = drag.current;
           drag.current = null;
           if (d && !d.moved) {
-            const id = (e.target as Element).closest("[data-id]")?.getAttribute("data-id") ?? null;
-            onSelect(id);
+            const target = e.target as Element;
+            const id = target.closest("[data-id]")?.getAttribute("data-id") ?? null;
+            const cluster = target.closest("[data-cluster]")?.getAttribute("data-cluster") ?? null;
+            if (id || !cluster) onSelect(id);       // a person, or empty canvas (clears)
+            if (!id) onSelectCluster?.(cluster);    // a cluster outline, or empty canvas (clears)
           }
         }}
       >
         <g transform={`translate(${view.tx},${view.ty}) scale(${view.k})`}>
           {edgeLayer}
+          {clusterLayer}
           {nodeLayer}
           {labelLayer}
         </g>
@@ -340,6 +392,12 @@ export default function Graph({ users, edges, positions, layoutVersion, selected
           <svg width="14" height="14"><line x1="1" y1="7" x2="13" y2="7" stroke="var(--ink)" strokeWidth="2" strokeDasharray="4 2" /></svg>
           Bridge vouch into a flagged group
         </div>
+        {clusters && (
+          <div className={styles.legendRow}>
+            <svg width="14" height="14"><rect x="1.5" y="2.5" width="11" height="9" rx="3" fill="var(--ink)" fillOpacity="0.08" stroke="var(--ink)" strokeOpacity="0.6" /></svg>
+            Low-trust cluster (dashed: not flagged yet)
+          </div>
+        )}
       </div>
     </div>
   );

@@ -197,6 +197,20 @@
 .playerCaption { color: var(--ink-2); min-height: 1.45em; line-height: 1.45; }
 .playerCaption strong { color: var(--ink); font-weight: 600; }
 
+/* Cluster overlay: list rows and the signals card */
+.clusterRow {
+  display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+  font: inherit; color: var(--ink); background: none; cursor: pointer;
+  border: 0; border-top: 1px solid var(--hairline); padding: 6px 2px;
+}
+.clusterRow:first-of-type { border-top: 0; }
+.clusterRow:hover { background: var(--plane); }
+.clusterRowActive { background: var(--plane); box-shadow: inset 3px 0 0 var(--ink); }
+.hints { display: grid; gap: 0; }
+.hint { border-top: 1px solid var(--hairline); padding: 7px 0; display: grid; gap: 2px; }
+.hintLean { color: var(--ink-2); font-size: 12px; border: 1px solid var(--hairline); border-radius: 10px; padding: 0 7px; }
+.hintWhy { color: var(--ink-2); font-size: 12px; line-height: 1.4; margin-top: 2px; }
+
 /* Mark as AI (selected card) and the "What happened" step list */
 .markAI { display: grid; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--hairline); }
 .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }

@@ -1,3 +1,5 @@
 .local-data.json
 .local-admin-key
 lambda/verification.mjs
+.local-data.json.tmp
+.local-backups/

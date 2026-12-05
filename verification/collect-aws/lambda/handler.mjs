@@ -5,8 +5,16 @@ import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash } from
 import { buildGraph, findSuspiciousClusters, sybilrank, BRIDGE_MIN_FAKE_RATIO, REFLAG_COOLDOWN_DAYS,
   STRIKES_TO_RESTRICT, TRUST_PENALTY_PER_STRIKE } from "./defense.mjs";
 
-export const RELATIONS = ["mother", "father", "sibling", "grandparent", "cousin", "aunt_uncle",
+export const RELATIONS = ["mother", "father", "sibling", "grandparent", "cousin", "aunt_uncle", "child",
   "partner", "friend", "roommate", "classmate", "teacher", "coworker", "neighbor"];
+// The other side of a relation: a pair stores what the member is to the newcomer (relation) and
+// what the newcomer is to the member (inverse). "Ana is my mother" -> Ana sees "my son or daughter".
+// Some inverses aren't in RELATIONS (parent, grandchild, niece_nephew, student): they are only shown,
+// never picked, because questions are always chosen from the newcomer's side.
+export const INVERSE = { mother: "child", father: "child", child: "parent", grandparent: "grandchild",
+  aunt_uncle: "niece_nephew", teacher: "student", sibling: "sibling", cousin: "cousin", partner: "partner",
+  friend: "friend", roommate: "roommate", classmate: "classmate", coworker: "coworker", neighbor: "neighbor" };
+export const inverseOf = (p) => p.inverse ?? INVERSE[p.relation] ?? p.relation;
 // Same mixes as verification/src/constants.ts LEVEL_MIX. Re-verification asks for fresh, private details.
 const MIXES = {
   join: [["culture", 1], ["history", 2], ["recent", 1], ["perspective", 1]],
@@ -136,7 +144,7 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
     const pid = `${now().getTime().toString(36)}-${randomUUID().slice(0, 6)}`;
     const questions = pickQuestions(bank, relation, { newcomer: me.name, member: s.people[member].name }, kind);
     await store.put({ pk: "pair#" + pid, pid, kind, flagId: kind === "reverify" ? s.activeFlag(me.id)?.id ?? null : null,
-      newcomer: me.id, member, relation, questions, at: iso(), newcomerDone: false, memberDone: false }, { unique: true });
+      newcomer: me.id, member, relation, inverse: INVERSE[relation], questions, at: iso(), newcomerDone: false, memberDone: false }, { unique: true });
     return pid;
   }
 
@@ -146,7 +154,7 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
       .map((p) => {
         const meNew = p.newcomer === me.id, myDone = meNew ? p.newcomerDone : p.memberDone;
         return { pid: p.pid, kind: p.kind ?? "join", revoked: !!p.revoked, role: meNew ? "newcomer" : "member", partner: meNew ? p.member : p.newcomer,
-          relation: p.relation, myDone, theirDone: meNew ? p.memberDone : p.newcomerDone, declined: !!p.declined,
+          relation: p.relation, theyAre: meNew ? p.relation : inverseOf(p), myDone, theirDone: meNew ? p.memberDone : p.newcomerDone, declined: !!p.declined,
           ...checkView(p),
           questions: myDone || p.declined ? undefined : p.questions };
       });
@@ -335,7 +343,7 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
       inNetwork: s.inNetwork(p.id), vouches: s.vouches(p.id), human: s.human(p.id), byRoot: s.byRoot(p.id),
       flagged: s.flagged(p.id), bridge: s.flags.some((f) => ACTIVE.includes(f.status) && (f.bridgeIds ?? []).includes(p.id)), restricted: !!p.restricted, strikes: p.strikes ?? 0, trust: p[s.trustField] ?? null }));
     const edges = s.pairs.filter((p) => !p.declined && !p.revoked && (p.kind ?? "join") === "join" && s.live(p.newcomer) && s.live(p.member)
-      && !(p.scoring === "done" && p.outcome !== "passed")).map((p) => ({ from: p.newcomer, to: p.member, relation: p.relation, done: s.complete(p), at: p.at }));
+      && !(p.scoring === "done" && p.outcome !== "passed")).map((p) => ({ from: p.newcomer, to: p.member, relation: p.relation, inverse: inverseOf(p), done: s.complete(p), at: p.at }));
     return { open: !!s.rootId, v: s.version, people, edges };
   }
 
@@ -588,13 +596,13 @@ export function createApi({ store, bank, adminKey, requirePin = false, scorer = 
       const answers = Object.fromEntries((await store.scan("answer#")).map((a) => [a.pk, a]));
       const name = (id) => s.people[id]?.name ?? id;
       const pairs = s.pairs.sort((a, b) => (a.at < b.at ? 1 : -1)).map((p) => ({
-        pid: p.pid, kind: p.kind ?? "join", revoked: !!p.revoked, newcomer: p.newcomer, member: p.member, relation: p.relation, at: p.at, newcomerDone: p.newcomerDone, memberDone: p.memberDone, declined: !!p.declined,
+        pid: p.pid, kind: p.kind ?? "join", revoked: !!p.revoked, newcomer: p.newcomer, member: p.member, relation: p.relation, inverse: inverseOf(p), at: p.at, newcomerDone: p.newcomerDone, memberDone: p.memberDone, declined: !!p.declined,
         ...checkView(p), checkErrors: p.checkErrors ?? [],
       }));
       const exportRows = s.pairs.filter((p) => s.complete(p) && !p.sample).map((p) => {
         const a = answers[`answer#${p.pid}#${p.newcomer}`], b = answers[`answer#${p.pid}#${p.member}`];
         if (!a || !b) return null;
-        return { pairId: p.pid, relation: p.relation, names: { newcomer: name(p.newcomer), member: name(p.member) },
+        return { pairId: p.pid, relation: p.relation, inverse: inverseOf(p), names: { newcomer: name(p.newcomer), member: name(p.member) },
           questions: p.questions, aiGuesses: p.aiGuesses ?? p.questions.map(() => ["", "", ""]),
           check: { outcome: p.outcome, score: p.score, reasons: p.reasons, results: p.results },
           answersA: a.answers, answersB: b.answers, secondsA: a.seconds, secondsB: b.seconds, collectedAt: p.at };

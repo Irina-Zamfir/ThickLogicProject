@@ -118,6 +118,19 @@ html{overflow-x:clip}
 .topbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;margin:-8px 0 16px}
 .topbar button{min-height:40px;padding:6px 14px;font-size:15px}
 .topbar span{font-size:14px;color:var(--mut);margin-right:4px}
+.topbar select{width:auto;min-height:40px;padding:6px 10px;font-size:15px}
+/* people you're connected to: a card per person, coloured by how you know them */
+.pgrid{list-style:none;padding:0;margin:12px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.pcard{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1.5px solid var(--line);border-left:6px solid var(--c);border-radius:10px;background:var(--bg)}
+.pcard.wait{border-style:dashed;border-left-style:solid;opacity:.8}
+.pcard .av{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;background:var(--c)}
+.pcard .who{font-weight:700;line-height:1.2}
+.pcard .meta{color:var(--mut);font-size:13px}
+.pcard .grow{flex:1;min-width:0}
+.pcard select{min-height:36px;padding:4px 8px;font-size:14px;margin-top:4px}
+.pcard button{min-height:36px;padding:4px 12px;font-size:14px}
+.pgroup{margin:18px 0 0}.pgroup:first-of-type{margin-top:8px}
+.pgroup h3{font-size:15px;margin:0;color:var(--mut);font-weight:500}
 .live{font-size:13px;color:var(--mut);display:inline-flex;align-items:center;gap:6px}
 .live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--red);animation:blink 2s ease-in-out infinite}
 @keyframes blink{50%{opacity:.25}}
@@ -140,10 +153,30 @@ html{overflow-x:clip}
 {
 const API = "/*API*/";
 const app = document.getElementById("app");
-const RELS = [["mother","my mother"],["father","my father"],["sibling","my brother or sister"],["grandparent","my grandparent"],["cousin","my cousin"],["aunt_uncle","my aunt or uncle"],["partner","my partner"],["friend","my friend"],["roommate","my roommate"],["classmate","my classmate"],["teacher","my teacher"],["coworker","my coworker"],["neighbor","my neighbour"]];
-const RELNAME = Object.fromEntries(RELS);
+const RELS = [["mother","my mother"],["father","my father"],["sibling","my brother or sister"],["grandparent","my grandparent"],["cousin","my cousin"],["aunt_uncle","my aunt or uncle"],["child","my son or daughter"],["partner","my partner"],["friend","my friend"],["roommate","my roommate"],["classmate","my classmate"],["teacher","my teacher"],["coworker","my coworker"],["neighbor","my neighbour"]];
+// Every relation as "my …", plus the ones that only appear as the other side of a pair
+// (INVERSE in lambda/handler.mjs: "Ana is my mother" means I am Ana's son or daughter).
+const RELNAME = { ...Object.fromEntries(RELS), parent: "my parent", grandchild: "my grandchild", niece_nephew: "my niece or nephew", student: "my student" };
+const relWord = (r) => (RELNAME[r] || r || "").replace(/^my /, "");
+// Top bar: become anyone in the network (locally there's no PIN) or start a new person.
+function switchBar(meId, people, extra = "") {
+  const ids = new Map(accounts.all().map((a) => [a.id, a.name || a.id]));
+  for (const p of people || []) if (p.status !== "removed") ids.set(p.id, p.name);
+  ids.delete(meId);
+  const opts = [...ids].sort((a, b) => String(a[1]).localeCompare(String(b[1]))).map(([id, name]) => `<option value="${esc(id)}">${esc(name)} (${esc(id)})</option>`).join("");
+  return `<div class="topbar">${opts ? `<span>Be someone else</span><select id="switchSel" aria-label="Switch to another person" ${S.busy ? "disabled" : ""}><option value="">Choose a person…</option>${opts}</select>` : ""}${extra}<button id="newPerson" ${S.busy ? "disabled" : ""}>New person</button></div>`;
+}
+// One person card. p is a pair from my side: partner, theyAre, relation, role, outcome…
+function personCard(p) {
+  const passed = p.outcome === "passed", failed = p.scoring === "done" && !passed;
+  const state = passed ? "" : failed ? `<span class="tag bad">${p.outcome === "suspicious" ? "Suspicious" : "Didn't match"}</span>`
+    : !p.myDone ? `<button class="red" data-answer="${esc(p.pid)}">Answer</button>`
+    : `<span class="tag wait">${p.theirDone ? "Checking…" : "Waiting for them"}</span>`;
+  return `<li class="pcard ${passed ? "" : "wait"}" style="--c:${relColor(p.relation)}"><span class="av">${initial(nameOf(p.partner))}</span>
+    <div class="grow"><div class="who">${esc(nameOf(p.partner))}</div><div class="meta">your ${esc(relWord(p.theyAre))}</div></div>${state}</li>`;
+}
 const SECONDS = 30, SLOTS = 3, NEED = 3;
-const S = { v: -1, toast: "", confirmDecline: null, open: null, me: null, people: [], pairs: [], edges: [], tab: "new", err: "", busy: false, run: null, admin: null, adminKey: "", mock: false, exportText: "", fatal: "" };
+const S = { v: -1, ask: false, toast: "", confirmDecline: null, open: null, me: null, people: [], pairs: [], edges: [], tab: "new", err: "", busy: false, run: null, admin: null, adminKey: "", mock: false, exportText: "", fatal: "" };
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const nameId = (n) => String(n ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30).replace(/-+$/, "");
@@ -166,7 +199,7 @@ const accounts = {
 async function switchTo(acc) {
   S.busy = true; S.err = ""; render();
   try {
-    S.me = null; S.pairs = []; S.toast = "";
+    S.me = null; S.pairs = []; S.toast = ""; S.ask = false;
     take(await call("login", { id: acc.id }));
     creds = { id: acc.id }; session.set(creds); accounts.remember(creds, S.me.name);
   } catch (e) { accounts.forget(acc.id); creds = null; session.set(null); S.me = null; S.err = e.message; }
@@ -242,14 +275,23 @@ function declineButtons(p) {
 function homeView() {
   const me = S.me, todo = S.pairs.filter((p) => !p.myDone && !p.declined);
   const inNet = me.root || me.vouches > 0;
-  const others = accounts.all().filter((a) => a.id !== me.id);
   const toVouch = todo.filter((p) => p.role === "member"), myTurn = todo.filter((p) => p.role === "newcomer");
+  const mine = S.pairs.filter((p) => p.kind === "join" && !p.revoked && !p.declined);
+  const gaveTo = mine.filter((p) => p.role === "member"), gotFrom = mine.filter((p) => p.role === "newcomer");
+  // Request another vouch: a button in the top bar opens this form (you type the person's ID).
+  const canAskMore = !me.root && !me.flagged;
+  const askBtn = canAskMore ? `<button class="${S.ask ? "alt" : "red"}" id="${S.ask ? "askClose" : "askOpen"}" ${S.busy ? "disabled" : ""}>${S.ask ? "Close" : "Request another vouch"}</button>` : "";
+  const askPanel = canAskMore && S.ask ? `<section class="panel" style="margin-bottom:24px"><form id="moreForm"><h2>Request another vouch</h2>
+      <p class="meta" style="margin:8px 0 0">Ask someone who knows you for their ID. You answer 5 questions now, they answer the same ones on their side.</p>
+      <label for="voucher2">Their ID</label><input type="text" id="voucher2" autocapitalize="none" required>
+      <label for="rel2">They are…</label><select id="rel2">${relOpts}</select>
+      <div class="row"><button class="red" ${S.busy ? "disabled" : ""}>Start the pair</button></div></form></section>` : "";
   // Your own requests that aren't settled yet (the list of pairs is gone, so say it here).
   const waiting = S.pairs.filter((p) => p.role === "newcomer" && !p.revoked && (p.declined || (p.myDone && (!p.theirDone || p.scoring !== "done"))));
   const waitText = (p) => p.declined ? `${esc(p.partner)} says they don't know you`
     : !p.theirDone ? `Waiting to be vouched for by ${esc(p.partner)}` : `Checking your answers with ${esc(p.partner)}…`;
   const banner = toVouch.length
-    ? `<div class="wait-banner" role="status"><div><b>${toVouch.length === 1 ? "1 person is" : toVouch.length + " people are"} waiting to be vouched for</b><div class="meta">${toVouch.map((p) => esc(nameOf(p.partner)) + " (" + esc(p.partner) + ")").join(", ")}</div></div>${declineButtons(toVouch[0])}</div>`
+    ? `<div class="wait-banner" role="status"><div><b>${toVouch.length === 1 ? "1 person is" : toVouch.length + " people are"} waiting to be vouched for</b><div class="meta">${toVouch.map((p) => esc(nameOf(p.partner)) + " (" + esc(p.partner) + "), your " + esc(relWord(p.theyAre))).join(", ")}</div></div>${declineButtons(toVouch[0])}</div>`
     : myTurn.length ? `<div class="wait-banner" role="status"><b>Your questions are ready</b><button class="red" data-answer="${esc(myTurn[0].pid)}">Answer now</button></div>`
     : waiting.length ? `<div class="wait-banner" role="status"><b>${waiting.map(waitText).join("<br>")}</b></div>` : "";
   const alarm = me.flagged ? `<div class="alarm" role="alert"><h2>Your account was flagged</h2>
@@ -259,17 +301,15 @@ function homeView() {
       <label for="rvRel">They are…</label><select id="rvRel">${relOpts}</select><div class="row"><button>Start re-verification</button></div></form>`}</div>` : "";
   const notices = (me.notices || []).length ? `<section class="panel" style="margin-top:28px"><h2>What happened</h2><ul class="plain notices">${me.notices.map((n) => `<li><time>${esc(String(n.at).slice(0, 16).replace("T", " "))}</time>${esc(n.text)}</li>`).join("")}</ul></section>` : "";
   const restricted = me.restricted ? `<p class="err">You can't vouch for anyone any more: ${esc(me.restricted)}</p>` : "";
-  return `<div class="topbar">${others.length ? `<span>Switch to</span>${others.map((a) => `<button class="alt" data-switch="${esc(a.id)}">${esc(a.id)}</button>`).join("")}` : ""}<button id="newPerson">New person</button></div>
+  return `${switchBar(me.id, S.people, askBtn)}${askPanel}
   ${S.toast && !toVouch.length ? `<div class="toast" role="status"><span>${esc(S.toast)}</span><button id="toastOk">OK</button></div>` : ""}${alarm}${banner}<h1>Hi ${esc(me.name)}</h1>${restricted}
   <p class="lede">Your ID is <b>${esc(me.id)}</b>. ${me.root ? "You're the root. " : me.byRoot ? "You're verified human: the root vouched for you. " : me.human ? "You're verified human: 3 people vouched for you. " : inNet ? `You have ${me.vouches} of ${NEED} vouches. ` : ""}${inNet ? "Give your ID to people you know so they can join through you." : "Once you and your voucher have both answered, others can use it to join through you."}
   ${todo.length ? ` You have ${todo.length === 1 ? "a pair" : todo.length + " pairs"} to answer. Answer alone, and don't compare notes until you've both finished.` : ""}</p>
-  ${me.root || me.flagged ? "" : `<section class="panel" style="margin-bottom:24px"><form id="moreForm"><h2>Get another vouch</h2>
-      <label for="voucher2">Their ID</label><input type="text" id="voucher2" autocapitalize="none" required>
-      <label for="rel2">They are…</label><select id="rel2">${relOpts}</select>
-      <div class="row"><button class="alt" ${S.busy ? "disabled" : ""}>Start the pair</button></div></form></section>`}
+  ${mine.length ? `<section class="panel" style="margin-bottom:24px"><h2>Your people</h2>
+    ${gaveTo.length ? `<div class="pgroup"><h3>You vouched for ${gaveTo.filter((p) => p.outcome === "passed").length} ${gaveTo.filter((p) => p.outcome === "passed").length === 1 ? "person" : "people"}</h3><ul class="pgrid">${gaveTo.map(personCard).join("")}</ul></div>` : ""}
+    ${gotFrom.length ? `<div class="pgroup"><h3>Vouched for you: ${me.vouches}${me.root || me.byRoot ? "" : ` of ${NEED}`}</h3><ul class="pgrid">${gotFrom.map(personCard).join("")}</ul></div>` : ""}</section>` : ""}
   ${errLine()}
-  <div class="row"><button class="alt" id="refresh">Refresh</button><button class="alt" id="logout">Log out</button></div>${notices}
-  <section class="netpanel"><h2>The network <span class="live">live</span></h2>${mapBox()}</section>`;
+  <div class="row"><button class="alt" id="refresh">Refresh</button><button class="alt" id="logout">Log out</button></div>${notices}`;
 }
 
 function adminStatus(p) {
@@ -316,18 +356,14 @@ function adminView() {
   if (!S.admin) return `<div class="col"><h1>Collected answers</h1><form id="adminForm" class="panel"><label for="akey">Admin key</label><input type="password" id="akey" autocomplete="off" required>
     <div class="row"><button ${S.busy ? "disabled" : ""}>Open</button></div>${errLine()}</form></div>`;
   const a = S.admin, done = a.pairs.filter((p) => p.scoring === "done" && p.outcome === "passed" && !p.declined).length, declined = a.pairs.filter((p) => p.declined).length;
-  const mockBar = S.mock
-    ? `<div class="wait-banner" role="status"><div><b>Mock network</b><div class="meta">Made-up people, only you see this. Nothing here touches the real network: 46 people in four families, a chain of friends of friends, an office, a class, an apartment block, and two AI clusters (6 let in by Bogdan, 5 by Tudor and Sofia).</div></div>
-      <span class="row" style="margin:0"><button id="mockOff" ${S.busy ? "disabled" : ""}>Back to the real network</button><button class="alt" id="mockReset" ${S.busy ? "disabled" : ""}>Start the mock over</button><button class="alt" id="mockDelete" ${S.busy ? "disabled" : ""}>Delete the mock</button></span></div>`
-    : `<div class="row" style="margin:0 0 18px"><button class="alt" id="mockOn" ${S.busy ? "disabled" : ""}>Mock network</button></div>`;
-  return `<h1>${S.mock ? "Mock network" : "Collected answers"}</h1>${mockBar}
+  const topBar = switchBar(null, a.everyone);
+  return `${topBar}<h1>Collected answers</h1>
   <div class="stats"><div><b>${a.people.length}</b><span>people</span></div><div><b>${a.pairs.length}</b><span>pairs started</span></div><div><b>${done}</b><span>passed</span></div><div><b>${declined}</b><span>declined</span></div></div>
-  <section class="panel" style="margin-bottom:24px"><h2>The network <span class="live">live</span></h2>${mapBox()}</section>
   ${defenseView(a)}
   <section class="panel"><h2>Pairs</h2><p>Each pair is checked by the AI as soon as both have answered. Export gives the passed pairs with their answers, the AI's guesses and the check.</p>
   <div class="row" style="margin-top:0"><button id="exportBtn" ${a.export.length ? "" : "disabled"}>Show export</button><button class="alt" id="copyBtn" ${S.exportText ? "" : "disabled"}>Copy</button><button class="alt" id="adminRefresh">Refresh</button></div>
   ${S.exportText ? `<textarea id="exportBox" readonly aria-label="Exported answers">${esc(S.exportText)}</textarea>` : ""}${errLine()}
-  <ul class="plain" style="margin-top:16px">${a.pairs.map((p) => `<li class="item"><div><div class="who">${esc(p.newcomer)} ← ${esc(p.member)}</div><div class="meta">${esc(p.member)} is ${esc(p.newcomer)}'s ${esc((RELNAME[p.relation] || p.relation).replace("my ", ""))} · ${esc(String(p.at).slice(0, 10))}</div></div>${adminStatus(p)}</li>`).join("") || `<li class="item meta">No pairs yet.</li>`}</ul></section>`;
+  <ul class="plain" style="margin-top:16px">${a.pairs.map((p) => `<li class="item"><div><div class="who">${esc(p.newcomer)} ← ${esc(p.member)}</div><div class="meta">${esc(p.member)} is ${esc(p.newcomer)}'s ${esc(relWord(p.relation))}, ${esc(p.newcomer)} is ${esc(p.member)}'s ${esc(relWord(p.inverse))} · ${esc(String(p.at).slice(0, 10))}</div></div>${adminStatus(p)}</li>`).join("") || `<li class="item meta">No pairs yet.</li>`}</ul></section>`;
 }
 
 // ---- live network map ----
@@ -484,7 +520,7 @@ function drawMap() {
   firstDraw = false;
 }
 // Line colour by how the two know each other.
-const KIN = ["mother", "father", "sibling", "grandparent", "cousin", "aunt_uncle", "partner"];
+const KIN = ["mother", "father", "sibling", "grandparent", "cousin", "aunt_uncle", "child", "partner"];
 function relColor(rel) {
   if (KIN.includes(rel)) return "var(--kin)";
   if (rel === "friend" || rel === "roommate") return "var(--pal)";
@@ -656,7 +692,7 @@ app.addEventListener("submit", (ev) => {
     const data = { ...creds, member: val("voucher2"), relation: val("rel2") };
     return busy(async () => {
       const before = new Set(S.pairs.map((p) => p.pid));
-      take(await call("newPair", data));
+      take(await call("newPair", data)); S.ask = false;
       const fresh = S.pairs.find((p) => !before.has(p.pid)); if (fresh) startRun(fresh.pid);
     });
   }
@@ -684,13 +720,10 @@ app.addEventListener("click", async (ev) => {
   if (b.id === "go") { S.run.qi = 0; render(); }
   if (b.id === "quit" || b.id === "home") { clearInterval(tick); S.run = null; render(); }
   if (b.id === "retry") saveRun();
-  if (b.dataset.switch) { const acc = accounts.all().find((a) => a.id === b.dataset.switch); if (acc) switchTo(acc); }
+  if (b.dataset.switch) { if (isAdmin()) history.replaceState(null, "", location.pathname); switchTo({ id: b.dataset.switch }); }
+  if (b.id === "askOpen") { S.ask = true; S.err = ""; render(); }
+  if (b.id === "askClose") { S.ask = false; S.err = ""; render(); }
   if (b.id === "newPerson") { creds = null; session.set(null); S.me = null; S.pairs = []; S.toast = ""; S.tab = "new"; S.err = ""; if (isAdmin()) history.replaceState(null, "", location.pathname); render(); }
-  // Mock view: a separate, made-up network only the admin sees. Switching loads it the first time.
-  if (b.id === "mockOn") busy(async () => { S.admin = S.admin.sampleLoaded ? await call("admin", { adminKey: S.adminKey, mock: true }) : await call("loadSample", { adminKey: S.adminKey }); S.mock = true; S.lastRun = null; view.k = 0; });
-  if (b.id === "mockOff") busy(async () => { S.admin = await call("admin", { adminKey: S.adminKey }); S.mock = false; S.lastRun = null; view.k = 0; });
-  if (b.id === "mockReset") busy(async () => { await call("clearSample", { adminKey: S.adminKey }); S.admin = await call("loadSample", { adminKey: S.adminKey }); S.lastRun = null; view.k = 0; });
-  if (b.id === "mockDelete") busy(async () => { S.admin = await call("clearSample", { adminKey: S.adminKey }); S.mock = false; S.lastRun = null; view.k = 0; });
   if (b.id === "verifyTree") busy(async () => { const r = await call("verifyTree", { adminKey: S.adminKey, mock: S.mock }); S.lastRun = r.run; S.admin = r; });
   if (b.dataset.resolve) { const flagId = b.dataset.resolve; busy(async () => { S.admin = await call("resolveFlag", { adminKey: S.adminKey, flagId, force: true, mock: S.mock }); }); }
   if (b.dataset.recheck) { const pid = b.dataset.recheck; busy(async () => { S.admin = await call("recheck", { adminKey: S.adminKey, pid, mock: S.mock }); }); }
@@ -711,6 +744,11 @@ app.addEventListener("keydown", (ev) => {
   if (ev.key !== "Enter" || !/^a[01]$/.test(ev.target.id || "")) return;
   ev.preventDefault();
   document.getElementById("a" + (Number(ev.target.id[1]) + 1))?.focus();
+});
+app.addEventListener("change", (ev) => {
+  if (ev.target.id !== "switchSel" || !ev.target.value) return;
+  if (isAdmin()) history.replaceState(null, "", location.pathname);
+  switchTo({ id: ev.target.value });
 });
 window.addEventListener("hashchange", () => { S.err = ""; render(); });
 

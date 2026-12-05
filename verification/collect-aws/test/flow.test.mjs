@@ -212,3 +212,18 @@ test("unknown action and self-vouch", async () => {
   await rejects(api({ action: "join", name: "Raisa", pin: "1234", member: "raisa", relation: "friend", consent: true }), "name_taken");
   await rejects(api({ action: "join", name: "Cat", pin: "1234", member: "cat", relation: "friend", consent: true }), "self");
 });
+
+test("each side sees its own relation: 'Raisa is my mother' -> Raisa sees 'my son or daughter'", async () => {
+  const { api } = fresh({ requirePin: false });
+  await api({ action: "setupRoot", adminKey: "secret-admin", name: "Raisa", pin: "1234" });
+  const ana = await api({ action: "join", name: "Ana", member: "raisa", relation: "mother", consent: true });
+  assert.equal(ana.pairs[0].theyAre, "mother");
+  const raisa = await api({ action: "login", id: "raisa", pin: "1234" });
+  assert.equal(raisa.pairs[0].relation, "mother");
+  assert.equal(raisa.pairs[0].theyAre, "child");
+  const admin = await api({ action: "admin", adminKey: "secret-admin" });
+  assert.equal(admin.pairs[0].inverse, "child");
+  assert.deepEqual([admin.edges[0].relation, admin.edges[0].inverse], ["mother", "child"]);
+  // Questions are still chosen from the newcomer's side (Raisa is Ana's mother).
+  assert.ok(ana.pairs[0].questions.some((q) => q.id.startsWith("ro-mother-")));
+});

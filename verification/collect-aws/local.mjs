@@ -3,7 +3,7 @@
 // Data: collect-aws/.local-data.json (gitignored). Delete it to start over.
 // Only reachable from this computer (listens on 127.0.0.1).
 import { createServer } from "node:http";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { ApiError, createApi } from "./lambda/handler.mjs";
 
@@ -15,8 +15,22 @@ const KEY_FILE = here("./.local-admin-key");
 const bank = JSON.parse(readFileSync(here("../question-bank.json"), "utf8"));
 const page = () => readFileSync(here("./template.html"), "utf8").replace("/*API*/", "/api");
 
+// The database is one JSON file. It's saved after every change, so the network survives restarts.
+// Saving writes a temp file and renames it over the old one, so a crash mid-save can't corrupt it.
 const items = new Map(existsSync(DATA) ? Object.entries(JSON.parse(readFileSync(DATA, "utf8"))) : []);
-const save = () => writeFileSync(DATA, JSON.stringify(Object.fromEntries(items), null, 2));
+const save = () => {
+  const tmp = new URL("./.local-data.json.tmp", import.meta.url);
+  writeFileSync(tmp, JSON.stringify(Object.fromEntries(items), null, 2));
+  renameSync(tmp, DATA);
+};
+// A copy of the data each time the site starts, in collect-aws/.local-backups (the last 20 are kept).
+const BACKUPS = here("./.local-backups/");
+if (existsSync(DATA)) {
+  mkdirSync(BACKUPS, { recursive: true });
+  copyFileSync(DATA, new URL(`data-${new Date().toISOString().replace(/[:.]/g, "-")}.json`, BACKUPS));
+  const old = readdirSync(BACKUPS).filter((f) => f.startsWith("data-")).sort().slice(0, -20);
+  for (const f of old) rmSync(new URL(f, BACKUPS));
+}
 const store = {
   async get(pk) { return items.has(pk) ? structuredClone(items.get(pk)) : null; },
   async put(item, { unique } = {}) {
@@ -62,7 +76,8 @@ createServer(async (req, res) => {
   people:  http://localhost:${PORT}
   you:     http://localhost:${PORT}/#admin
   admin key: ${adminKey}   (also in collect-aws/.local-admin-key)
-  data:      collect-aws/.local-data.json  (delete it to start over)
+  data:      collect-aws/.local-data.json  (saved on every change; delete it to start over)
+  backups:   collect-aws/.local-backups/   (one per start, last 20 kept)
   scoring:   ${scoringNote}
 Press Ctrl+C to stop.`);
 });

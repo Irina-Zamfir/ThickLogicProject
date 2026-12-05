@@ -1,0 +1,54 @@
+# /twin: Twin check (Alin's side project)
+
+A separate prototype of the design in `alin.md` ("Next, on the side"). It copies the Memory Pairs look, but no code from the rest of the repo, and nothing here is used by the app.
+
+```bash
+node twin/server.mjs         # the page: http://localhost:8790
+node twin/sim.mjs 50         # every scenario on 50 random worlds
+node twin/sim.mjs 50 k=15    # override any number in core/score.mjs or core/sim.mjs
+node --test twin/test.mjs    # the tests
+```
+No dependencies, Node 20+. Answers are modelled with probabilities; no AI is called yet.
+
+## Files
+| file | what it does |
+|---|---|
+| `core/score.mjs` | the formula and the default numbers |
+| `core/network.mjs` | SybilRank from the roots, proof with anchor budgets, failure events, blame up the chain |
+| `core/world.mjs` | a test world: 4 towns, a hamlet with one link out, a 30-account farm, an accomplice, tricked people, a griefer, an AI answering for a real person |
+| `core/sim.mjs` | runs the world week by week: random-time checks, app reports, a batch evaluation each week |
+| `sim.mjs` | the scenarios, printed as a summary |
+| `page.html`, `server.mjs` | the page: network over time, a person's checks, proven share per group |
+
+## The formula
+Per question, judging H1: m = H1 matched H2, p = H1 matched their own twin T1. It's one likelihood ratio (human vs AI), split into two halves:
+- **S, the partner half:** α = ln(a/c) per match and δ = ln((1−a)/(1−c)) per non-match, floored at 0 for each partner, counted only if the partner is proven (w = 1), minus blame. S ≥ τ: proven human.
+- **L, the twin half:** −β per twin hit and μ = ln((1−b)/(1−d)) per miss. L ≤ −τ: AI. It is only used to flag, so a phone that lies about its twin gains nothing.
+
+## What the simulation changed in the design
+The first version of the design didn't survive the simulation. These changes did:
+1. **Non-matches cost δ.** With non-matches at 0, a stranger matching 20% of the time eventually piled up enough matches to pass.
+2. **The twin half is a separate test (L), with both of its cells.** Counting only the −β of twin hits pulled honest people down, and the hamlet was called AI.
+3. **A partner counts after 3 checks** (like `BOND_CONFIRM_CHECKS`), so a lucky 4 out of 5 isn't proof.
+4. **Each anchor covers k people through its whole chain, not k per prover.** Otherwise proven farm accounts just prove more farm accounts. The budget also scales with how firmly the anchor is in good standing: `k × (score − cutoff) / (1 − cutoff)`. Accounts that only clear SybilRank because they sit next to a real person get almost nothing, and an accomplice linked to many farm accounts dilutes their own score.
+5. **Independent means not failing your checks with other independent people**, not only scoring above the cutoff on roots alone.
+6. **A failed check is blamed on the side with less independent support.** That support has to be at least τ, and one partner can cause at most 2 events. Someone who fails with many partners is the suspect instead.
+7. **Someone at the blame limit can't lend proof**, even when they're proven themselves.
+8. **Blame is a running total with a half-life of 26 weeks.** Recomputed blame vanished when the chain broke, and blame that never fades made honest slips pile up over a year.
+
+## Current results (50 worlds; `node twin/sim.mjs 50` and `node twin/sim.mjs 50 rounds=52`)
+| | half a year | a year |
+|---|---|---|
+| Real people in towns not proven at the end | 0–0.06 per world | 0 |
+| ...with forgetful people (50% matches) | 0.26 | 0.60 |
+| Hamlet proven | 87–98% (90% by about week 14) | 88–97% |
+| Two-phone farm proven | 0% | 0% |
+| Farm with accomplice and app reports, at its peak / end | 22% / 10%, fell below 10% in 38/50 | 26% / 9%, in 48/50 (about week 20) |
+| Farm with accomplice, no reports or hidden | 21–23% stays proven | 24–28% |
+| Griefer loses standing / AI for a person called AI | 50/50 / 50/50 | 50/50 / 50/50 |
+| Tricked people unharmed | 47–50 of 50 | 47–50 of 50 |
+
+**Open:**
+- A farm that never gets reported keeps about a quarter of its accounts proven: the accomplice's budget. It's limited, but it doesn't reach zero.
+- Forgetful real people are the main cost. Their hamlet reaches only 71% after a year.
+- About 1 farm account per world clears SybilRank when 8 real people link to the farm. The budget rule keeps it from covering much.

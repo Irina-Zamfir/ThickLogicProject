@@ -137,7 +137,15 @@ Protect them with an `ADMIN_TOKEN` header from `.env.local`.
 ---
 
 ## Next, on the side: the twin, and trust that rises and falls (design, not built)
-Status: design only. Built today: SybilRank, the two detectors, bond checks. Everything below lives in Alin's files (`graph/`, `web/lib/bonds.ts`, the scheduler) and calls Raisa's `generateQuestions` and `scoreChallenge` unchanged. Every number is a starting guess until the simulation sets it. The hackathon scope above is unchanged.
+Status: the simulation is built in `twin/` (see `twin/README.md`). It changed parts of this design; where they differ, `twin/README.md` and `twin/core/` are current. The main changes:
+- non-matches cost δ;
+- the twin half is a separate test that only flags;
+- a partner counts after 3 checks;
+- k is per anchor across its whole chain, scaled by the anchor's score;
+- independent also means passing checks with other independent people;
+- blame fades with a 26-week half-life.
+
+Built in the app today: SybilRank, the two detectors, bond checks. Everything below lives in Alin's files (`graph/`, `web/lib/bonds.ts`, the scheduler) and calls Raisa's `generateQuestions` and `scoreChallenge` unchanged. Every number is a starting guess until the simulation sets it. The hackathon scope above is unchanged.
 
 **Goal:** faking an account should cost about as much as being a real person. Staying fake should mean lying consistently to real people, at random times, for months. Every failure brings down the chain that supported it.
 
@@ -171,7 +179,7 @@ S(H1) = Σ_partners j  Σ_q ( α · w_j · m_qj  −  β · p_q )
 Two phones run by one operator can invent a shared story: they match each other and not their twins. No per-question formula can catch this, because both inputs come from the operator. So a match counts only as much as the partner is proven by someone the operator doesn't control:
 - `w_j = 1` if partner j is in good standing on roots alone, or proven through a chain from someone who is. Otherwise `w_j = 0`.
 - A real hamlet is proven from its one link out: the outsider proves the boundary member, who proves the next, and so on.
-- **Limit k:** each proven person can lend proof to at most k others, so a farm needs real accomplices in proportion to its size.
+- **Limit k:** each independent anchor covers at most k people *through its whole chain*. Per prover wasn't enough, because proven farm accounts would just prove more farm accounts. The budget scales with the anchor's score, so a farm needs real, well-connected accomplices in proportion to its size.
 - **Triangle checks:** a third person linked to both and proven independently answers too. A made-up story has to match a real person's memory.
 - This replaces today's rule "2 confirmed bonds = bond-verified and exempt from flagging".
 
@@ -250,7 +258,9 @@ App reports from real users add failure events on top.
 | τ | 3 | ~5% misses and ~5% false alarms |
 | γ | 0.5 | blame halves per hop |
 | D | 3 | hops blame travels |
-| k | 15 | a 12-person hamlet fits behind one anchor |
+| k | 20 | a 12-person hamlet fits behind one ordinary town anchor (budget scales with score) |
+| minimum checks per partner | 3 | as `BOND_CONFIRM_CHECKS` |
+| blame half-life | 26 weeks | honest slips fade, a farm keeps adding |
 
 ---
 

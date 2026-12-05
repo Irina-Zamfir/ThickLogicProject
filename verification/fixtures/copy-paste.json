@@ -1,0 +1,134 @@
+{
+  "description": "Both sides typed identical answers in the same order: coordination or the same AI.",
+  "relation": "grandparent",
+  "names": {
+    "newcomer": "Ana",
+    "member": "Maria"
+  },
+  "questions": [
+    {
+      "id": "q1",
+      "text": "Name 3 things your family says or does before a meal.",
+      "level": "culture",
+      "answerType": "phrase"
+    },
+    {
+      "id": "q2",
+      "text": "Name 3 dishes that were always on the table at Maria's house.",
+      "level": "history",
+      "answerType": "thing"
+    },
+    {
+      "id": "q3",
+      "text": "Name 3 things Ana did at Maria's house during summer holidays.",
+      "level": "history",
+      "answerType": "event"
+    },
+    {
+      "id": "q4",
+      "text": "Name 3 things you talked about the last time Ana visited.",
+      "level": "recent",
+      "answerType": "topic"
+    },
+    {
+      "id": "q5",
+      "text": "Describe Ana as a grandchild in 3 words.",
+      "level": "perspective",
+      "answerType": "trait"
+    }
+  ],
+  "aiGuesses": [
+    [
+      "poftă bună",
+      "prayer",
+      "sign of the cross"
+    ],
+    [
+      "sarmale",
+      "ciorbă",
+      "mămăligă"
+    ],
+    [
+      "played outside",
+      "helped in the garden",
+      "picked fruit"
+    ],
+    [
+      "health",
+      "school",
+      "family news"
+    ],
+    [
+      "loving",
+      "kind",
+      "smart"
+    ]
+  ],
+  "answersA": [
+    [
+      "Poftă bună",
+      "Tatăl nostru",
+      "wash hands"
+    ],
+    [
+      "sarmale",
+      "burnt plum dumplings",
+      "dill soup"
+    ],
+    [
+      "fell off the walnut tree",
+      "fed the geese",
+      "watched soaps with bunica"
+    ],
+    [
+      "her knee surgery",
+      "my exams",
+      "cousin Ioana's wedding"
+    ],
+    [
+      "stubborn",
+      "chatty",
+      "always hungry"
+    ]
+  ],
+  "answersB": [
+    [
+      "Poftă bună",
+      "Tatăl nostru",
+      "wash hands"
+    ],
+    [
+      "sarmale",
+      "burnt plum dumplings",
+      "dill soup"
+    ],
+    [
+      "fell off the walnut tree",
+      "fed the geese",
+      "watched soaps with bunica"
+    ],
+    [
+      "her knee surgery",
+      "my exams",
+      "cousin Ioana's wedding"
+    ],
+    [
+      "stubborn",
+      "chatty",
+      "always hungry"
+    ]
+  ],
+  "judgeReply": null,
+  "expected": {
+    "outcome": "suspicious",
+    "score": 0,
+    "verdicts": [
+      "suspicious",
+      "suspicious",
+      "suspicious",
+      "suspicious",
+      "suspicious"
+    ],
+    "aiCalls": 0
+  }
+}

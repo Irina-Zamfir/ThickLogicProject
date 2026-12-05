@@ -1,6 +1,7 @@
 // Admin routes are protected by the `x-admin-token` header, matching ADMIN_TOKEN in web/.env.local.
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
+import { HttpError } from "./http";
 
 /** Returns a 401 Response when the token is wrong, or null when the caller is the admin. */
 export function requireAdmin(req: Request): Response | null {
@@ -16,6 +17,7 @@ export function requireAdmin(req: Request): Response | null {
 }
 
 export function errorResponse(e: unknown): Response {
+  if (e instanceof HttpError) return Response.json({ error: e.message }, { status: e.status });
   const message = e instanceof Error ? e.message : typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : String(e);
   return Response.json({ error: message }, { status: 500 });
 }

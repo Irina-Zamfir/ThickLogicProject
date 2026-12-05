@@ -34,7 +34,7 @@ callLLM<T>(opts: { system: string; prompt: string; json: true; schemaHint: strin
 - Default timeout 15s. Log the prompt and response in dev only.
 
 ## Step 2: Question bank (the fallback, and what the demo uses)
-`/web/lib/verification/question-bank.json`:
+`/web/lib/verification/question-bank.json` (for now in `/verification/question-bank.json` at the repo root, until Irina has created `/web`):
 ```json
 {
   "romanian": {
@@ -44,7 +44,7 @@ callLLM<T>(opts: { system: string; prompt: string; json: true; schemaHint: strin
     "grandparent": {
       "history": ["Name 3 dishes your grandparent always made.", "..."],
       "recent": ["Name 3 things you talked about the last time you visited.", "..."],
-      "perspective": ["Describe [NAME] as a child in 3 words.", "..."]
+      "perspective": ["Describe [NEWCOMER] as a child in 3 words.", "..."]
     },
     "roommate": { "...": [] }
   }
@@ -55,7 +55,7 @@ Rules for every question:
 - Answerable in **20 seconds**, with each answer 1–4 words.
 - Not yes/no, not about facts that are on social media (birthdays, schools, cities), not hurtful.
 - Favour **small, private, unposted** details: smells, nicknames, inside jokes, mistakes, objects in a room, what someone always says.
-- `[NAME]` is replaced with the newcomer's name.
+- `[NEWCOMER]` is replaced with the newcomer's name and `[MEMBER]` with the member's name. Both people answer the same question, so phrase it about the shared life and make it work from both sides ("Name 3 dishes always on the table at [MEMBER]'s house", not "your grandmother's dishes").
 
 Write **at least 2 per level** for each relation type in the contract, plus 5 `_any` culture questions. Start with: grandparent, mother, father, sibling, friend, roommate, coworker. Those cover the demo.
 

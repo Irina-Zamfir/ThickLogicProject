@@ -44,7 +44,7 @@ export async function GET(req: Request) {
           is_root: u.is_root, strikes: u.strikes, can_vouch: u.can_vouch, can_add_directly: u.can_add_directly,
           vouch_count: u.vouch_count, trust_score: u.trust_score, trust_penalty: u.trust_penalty,
           displayed_trust: u.displayed_trust, risk: r.risk, risk_band: r.riskBand, human: r.human,
-          trust: r.trust, parts: r.parts,
+          trust: r.trust, parts: r.parts, adds: r.adds,
           gateway_status: r.status, flag_id: flagOf.get(u.id) ?? null, demo: u.name.startsWith("demo_"),
         };
       }),

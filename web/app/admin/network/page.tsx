@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Graph from "./Graph";
 import { MarkerIcon } from "./Marker";
+import { TrustRiskBar } from "./TrustRiskBar";
 import styles from "./network.module.css";
 import {
   BAND_LABEL, RELATION_LABEL, STATUS_LABEL, layout,
@@ -226,7 +227,6 @@ function Swatch({ band }: { band: NetUser["risk_band"] }) {
   return <MarkerIcon band={band} size={11} />;
 }
 
-const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 
 function Stat({ label, value, band }: { label: string; value: number; band?: NetUser["risk_band"] }) {
   return (
@@ -302,18 +302,13 @@ function UserCard({ user, data, busy, onSelect, onPass }: {
         <span className={styles.spacer} />
         <button className={styles.link} onClick={() => onSelect(null)}>Close</button>
       </div>
+      <TrustRiskBar user={user} />
       <dl className={styles.kv}>
         <dt>Status</dt><dd>{user.is_root ? "Root · " : ""}{STATUS_LABEL[user.gateway_status]}{user.human ? "" : " (not verified human)"}</dd>
-        <dt>Risk</dt><dd className={styles.num}><strong>{user.risk}</strong> / 100 · {BAND_LABEL[user.risk_band]}</dd>
-        <dt>Trust</dt>
+        <dt>SybilRank</dt>
         <dd className={styles.num}>
-          <strong>{user.trust}</strong> / 100
-          <div className={styles.muted}>
-            network {user.parts.network}/50 · vouches {user.parts.vouches}/30 · activity {signed(user.parts.activity)}
-          </div>
-          <div className={styles.muted}>
-            SybilRank score {user.trust_score.toFixed(2)}{user.trust_penalty ? `, penalty −${user.trust_penalty.toFixed(1)}` : ""}
-          </div>
+          score {user.trust_score.toFixed(2)}{user.trust_penalty ? `, penalty −${user.trust_penalty.toFixed(1)}` : ""}
+          <span className={styles.muted}> (1.00 = typical member)</span>
         </dd>
         <dt>Vouches</dt><dd className={styles.num}>{user.vouch_count} received · {vouchedFor.length} given</dd>
         <dt>Strikes</dt><dd className={styles.num}>{user.strikes}</dd>

@@ -67,14 +67,25 @@ def seed(sb, seed_value: int = 42) -> dict:
             "vouch_count": indeg[k],
             "trust_score": 0,
         })
-    vouches = [{"voucher_id": uid(e["voucher"]), "vouchee_id": uid(e["vouchee"]),
-                "relation_type": e["relation"], "challenge_id": None}
-               for e in net.edges.values()]
+    # Only a root's direct add has no challenge (challenge_id = null). Every other vouch came out of
+    # a passed challenge; db.recountVouches relies on this to decide who can drop back to pending.
+    challenges, vouches = [], []
+    for e in net.edges.values():
+        challenge_id = None
+        if not net.nodes[e["voucher"]]["is_root"]:
+            challenge_id = uid(f"challenge:{e['voucher']}>{e['vouchee']}")
+            challenges.append({"id": challenge_id, "kind": "join", "user_a": uid(e["vouchee"]),
+                               "user_b": uid(e["voucher"]), "relation_type": e["relation"],
+                               "status": "passed", "score": 1.0})
+        vouches.append({"voucher_id": uid(e["voucher"]), "vouchee_id": uid(e["vouchee"]),
+                        "relation_type": e["relation"], "challenge_id": challenge_id})
     relations = [{"user_id": v["vouchee_id"], "other_user_id": v["voucher_id"],
                   "relation_type": v["relation_type"]} for v in vouches]
 
     for part in chunks(users):
         sb.table("users").insert(part).execute()
+    for part in chunks(challenges):
+        sb.table("challenges").insert(part).execute()
     for part in chunks(vouches):
         sb.table("vouches").insert(part).execute()
     for part in chunks(relations):

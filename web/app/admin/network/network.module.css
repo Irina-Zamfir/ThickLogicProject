@@ -17,6 +17,11 @@
   --risk-medium: #f0a202;
   --risk-high: #9b1c1c;
   --removed: #c2c2c2;
+  /* trust parts: one blue, three steps (validate_palette.js --ordinal passes, light and dark),
+     so they never compete with the red/amber/green that is reserved for risk */
+  --part-network: #1757ac;
+  --part-vouches: #257de0;
+  --part-activity: #84b9f3;
 
   display: grid;
   grid-template-columns: minmax(0, 1fr) 380px;
@@ -42,6 +47,9 @@
     --risk-medium: #c98a00;
     --risk-high: #c8302f;
     --removed: #474747;
+    --part-network: #84b9f3;
+    --part-vouches: #338ced;
+    --part-activity: #1757ac;
   }
 }
 
@@ -154,3 +162,40 @@
 .selectedRow { background: var(--plane); }
 .log { font-family: ui-monospace, Consolas, monospace; font-size: 11px; white-space: pre-wrap; color: var(--ink-2); max-height: 180px; overflow-y: auto; margin: 0; }
 .error { color: var(--ink); border-left: 3px solid var(--ink); padding-left: 8px; }
+
+/* TrustRiskBar */
+.trb { display: grid; gap: 4px; margin-bottom: 10px; }
+.trbCompact { margin: 6px 0 4px; }
+.trbHead { display: flex; align-items: baseline; gap: 6px; }
+.trbHead strong { font-size: 16px; }
+.trbPlot { position: relative; display: grid; gap: 2px; }
+.trbRow { position: relative; height: 12px; background: var(--plane); border-radius: 3px; }
+.trbLossRow { height: 8px; background: none; }
+.trbCompact .trbRow { height: 7px; }
+.trbCompact .trbLossRow { height: 5px; }
+.trbSeg { position: absolute; top: 0; bottom: 0; box-shadow: inset -2px 0 0 var(--surface); }
+.trbSeg:first-child { border-radius: 3px 0 0 3px; }
+.part_network { background: var(--part-network); }
+.part_vouches { background: var(--part-vouches); }
+.part_activity { background: var(--part-activity); }
+.loss_evidence { background: repeating-linear-gradient(135deg, var(--risk-high) 0 2px, transparent 2px 4.5px); }
+.loss_state { background: repeating-linear-gradient(135deg, var(--ink-2) 0 2px, transparent 2px 4.5px); }
+.trbZones { position: relative; height: 5px; margin-top: 2px; }
+.trbCompact .trbZones { height: 4px; }
+.trbZones > div { position: absolute; top: 0; bottom: 0; box-shadow: inset -2px 0 0 var(--surface); }
+.zone_high { background: var(--risk-high); border-radius: 2px 0 0 2px; }
+.zone_medium { background: var(--risk-medium); }
+.zone_low { background: var(--risk-low); border-radius: 0 2px 2px 0; box-shadow: none !important; }
+.trbMarker {
+  position: absolute; top: -3px; bottom: -4px; width: 2px; margin-left: -1px;
+  background: var(--ink); border-radius: 1px; box-shadow: 0 0 0 1.5px var(--surface);
+}
+.trbZoneLabels { position: relative; height: 14px; color: var(--ink-2); font-size: 11px; }
+.trbZoneLabels span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.trbEq { color: var(--ink-2); line-height: 1.6; }
+.trbEq strong { color: var(--ink); font-weight: 600; }
+.trbEq span, .trbEq strong { white-space: nowrap; }
+.trbKey {
+  display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px;
+  box-shadow: inset 0 0 0 1px var(--border);
+}

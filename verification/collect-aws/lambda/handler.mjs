@@ -1,5 +1,5 @@
 // Memory Pairs API: all the rules live here, the page only calls it.
-// One POST endpoint (a Lambda Function URL), body {action, ...}.
+// One POST endpoint (/api on the local server), body {action, ...}.
 // IDs are names: lowercase, no diacritics ("Ana Maria" -> "ana-maria"). A PIN proves who you are.
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash } from "node:crypto";
 import { buildGraph, findSuspiciousClusters, sybilrank, BRIDGE_MIN_FAKE_RATIO, REFLAG_COOLDOWN_DAYS,

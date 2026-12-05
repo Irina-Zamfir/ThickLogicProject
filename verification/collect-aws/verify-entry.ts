@@ -1,5 +1,5 @@
 // What the collection server needs from the verification module, bundled into
-// collect-aws/lambda/verification.mjs by collect-aws/build.py (rolldown), so plain Node and Lambda can run it.
+// collect-aws/lambda/verification.mjs by collect-aws/build.py (rolldown), so plain Node can run it.
 import { createClaudeLLM, readClaudeKey } from "../src/claude";
 import { askJSON, type LLM } from "../src/llm";
 import { buildGuessPrompt } from "../src/prompts";

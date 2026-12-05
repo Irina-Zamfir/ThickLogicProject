@@ -1,4 +1,4 @@
-// Run Memory Pairs on your own computer, no AWS: same page, same server logic, data in a local file.
+// Run Memory Pairs on your own computer: the page, the server logic, data in a local file.
 //   node collect-aws/local.mjs          then open http://localhost:8787
 // Data: collect-aws/.local-data.json (gitignored). Delete it to start over.
 // Only reachable from this computer (listens on 127.0.0.1).

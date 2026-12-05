@@ -7,7 +7,10 @@
   - [x] C1: Gemini client (`src/gemini.ts`, model `gemini-3.8-flash`, change with `GEMINI_MODEL`). Off by default: only used when the server sets `VERIFICATION_LLM=gemini`. Key from `GEMINI_API_KEY`, falling back to `api_key`. Tested with a stand-in, no network.
   - [x] C1b: Claude client (`src/claude.ts`, model `claude-opus-5-5`, effort `medium`, server-side refusal fallback). Key from `ANTHROPIC_API_KEY`, falling back to `api_key`. Gemini reads only `GEMINI_API_KEY`, so a Claude key can never be sent to Google. Switch: `VERIFICATION_LLM=claude|gemini`.
   - [x] C2 (Claude, 2026-12-05): guesses for ro-grandparent-history-01 = sarmale, ciorbă, mămăligă, in 2.1 s. Saved in `cache/live/c2.json`. (Gemini attempts failed on Google's side: 503 overload, then a timeout.)
-  - [ ] C3: one `generateQuestions` for grandparent (1-2 calls).
+  - [x] C3: Claude wrote a valid grandparent set on the first try (8.1 s): right level mix, both-sides phrasing, private details, predictable guesses. `cache/live/c3.json`.
+  - [x] C4: Claude judged the human pair: passed, score 21 (hand-written key: 24). Only difference: it refused "fed the geese" = "chased the geese" (different events), which is the strictness we want. `cache/live/c4.json`.
+  - [x] C5: 5 fixtures x 3 runs, same outcome every run (12 AI calls; copy-paste never reaches the AI). Scores: human pair 21/21/21, misremember 10/10/10, strangers 2/2/2, AI attempt 2/2/3 (one run also paired "Tatal nostru" = "prayer", a common match, so no effect). `cache/live/c5.json`.
+  - [ ] C6: save Claude's guesses for all 119 bank questions (~13 calls).
 
 Run the tests with `npm test` (inside `verification/`): 270 tests, fully offline. Live tests (real Gemini calls) run only with `npm run test:live -- <file>`.
 

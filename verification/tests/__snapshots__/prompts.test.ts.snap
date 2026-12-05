@@ -9,7 +9,7 @@ Relation: the member is the newcomer's grandparent.
 Challenge: joining the network
 
 Level mix (exactly):
-- 1 x culture: something shared by the whole community (family customs, holidays, sayings). An AI could guess these.
+- 1 x culture: customs of the world these two actually share: their family for relatives, otherwise their friend group, flat, school, workplace or street. Never ask a friend or coworker about the other's family. An AI could guess these.
 - 2 x history: the shared past of these two people, including basics like how they met.
 - 1 x recent: something fresh and private from the last weeks, that was never posted online.
 - 1 x perspective: how the member sees the newcomer (a description or habits). Should fit the relation.
@@ -17,7 +17,7 @@ Level mix (exactly):
 Rules for every question:
 - It asks for exactly 3 short items ("Name 3 ...", "Describe ... in 3 words"). Each answer should be 1-4 words.
 - Both people answer the same question, so it must make sense from both sides. Use [NEWCOMER] for the newcomer's name and [MEMBER] for the member's name. Write "dishes always on the table at [MEMBER]'s house", not "your grandmother's dishes".
-- Answerable in 20 seconds. At most 120 characters. In English.
+- Answerable in 30 seconds. At most 120 characters. In English.
 - Not yes/no. Nothing findable on social media (birthdays, schools, cities). Nothing hurtful or embarrassing.
 - All 5 questions must be different from each other and from the examples.
 
@@ -31,17 +31,17 @@ Answer types (pick the one that fits what the 3 answers will be):
 - topic: Must be the same subject, even if described differently: 'her new job' matches 'Ana's work drama'.
 
 Examples of good questions for this relation (do not copy them):
-- [culture, phrase] Name 3 things your family says or does before a meal.
-- [culture, thing] Name 3 dishes that are always on the table at Christmas or Easter in your family.
-- [culture, phrase] Name 3 things the older people in your family always warn you about.
-- [culture, thing] Name 3 home remedies your family swears by.
+- [history, place] Name 3 places you two have been together more than once.
+- [history, event] Name 3 things you two always end up doing when you're together.
+- [history, phrase] Name 3 nicknames people use for [NEWCOMER].
+- [history, topic] Name 3 things you two have joked or argued about more than once.
 
 Then, for each of your questions, give your own 3 guesses at the answers. Your guesses must be the most predictable, typical answers a person from this community would give: the answers an AI or a stranger could guess without knowing these two people. Do not try to be original.
 
 Reply with JSON only, in this format:
 {"questions": [{"text": "...", "level": "history", "answerType": "thing"}, ...5 items],
  "aiGuesses": [["guess 1", "guess 2", "guess 3"], ...one list per question, same order]}",
-  "system": "You write verification questions for a human-only network. To join, a newcomer and someone who knows them in real life answer the same questions separately, at the same time, with 20 seconds per question and 3 short answer slots each. If their answers overlap in a human way (similar, not identical), they share a real life. An AI can know everything about a culture, but it hasn't lived one and nobody remembers it, so the best questions ask for small, private, unposted details: smells, nicknames, objects, mistakes, inside jokes, what someone always says.",
+  "system": "You write verification questions for a human-only network. To join, a newcomer and someone who knows them in real life answer the same questions separately, at the same time, with 30 seconds per question and 3 short answer slots each. If their answers overlap in a human way (similar, not identical), they share a real life. An AI can know everything about a culture, but it hasn't lived one and nobody remembers it, so the best questions ask for small, private, unposted details: smells, nicknames, objects, mistakes, inside jokes, what someone always says.",
 }
 `;
 

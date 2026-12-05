@@ -1,0 +1,409 @@
+{
+  "at": "2026-12-05T15:39:59.132Z",
+  "step": "C5",
+  "model": "claude-opus-5-5",
+  "runsPerFixture": 3,
+  "fixtures": {
+    "ai-attempt": {
+      "expected": "failed",
+      "runs": [
+        {
+          "outcome": "failed",
+          "score": 2,
+          "verdicts": [
+            "human",
+            "human",
+            "fail",
+            "fail",
+            "fail"
+          ],
+          "seconds": 6.351,
+          "matches": [
+            [
+              "Poftă bună = poftă bună [common]"
+            ],
+            [
+              "sarmale = sarmale [common]"
+            ],
+            [],
+            [],
+            []
+          ]
+        },
+        {
+          "outcome": "failed",
+          "score": 2,
+          "verdicts": [
+            "human",
+            "human",
+            "fail",
+            "fail",
+            "fail"
+          ],
+          "seconds": 5.806,
+          "matches": [
+            [
+              "Poftă bună = poftă bună [common]"
+            ],
+            [
+              "sarmale = sarmale [common]"
+            ],
+            [],
+            [],
+            []
+          ]
+        },
+        {
+          "outcome": "failed",
+          "score": 3,
+          "verdicts": [
+            "human",
+            "human",
+            "fail",
+            "fail",
+            "fail"
+          ],
+          "seconds": 7.355,
+          "matches": [
+            [
+              "Poftă bună = poftă bună [common]",
+              "Tatăl nostru = prayer [common]"
+            ],
+            [
+              "sarmale = sarmale [common]"
+            ],
+            [],
+            [],
+            []
+          ]
+        }
+      ]
+    },
+    "copy-paste": {
+      "expected": "suspicious",
+      "runs": [
+        {
+          "outcome": "suspicious",
+          "score": 0,
+          "verdicts": [
+            "suspicious",
+            "suspicious",
+            "suspicious",
+            "suspicious",
+            "suspicious"
+          ],
+          "seconds": 0.001,
+          "matches": [
+            [],
+            [],
+            [],
+            [],
+            []
+          ]
+        },
+        {
+          "outcome": "suspicious",
+          "score": 0,
+          "verdicts": [
+            "suspicious",
+            "suspicious",
+            "suspicious",
+            "suspicious",
+            "suspicious"
+          ],
+          "seconds": 0,
+          "matches": [
+            [],
+            [],
+            [],
+            [],
+            []
+          ]
+        },
+        {
+          "outcome": "suspicious",
+          "score": 0,
+          "verdicts": [
+            "suspicious",
+            "suspicious",
+            "suspicious",
+            "suspicious",
+            "suspicious"
+          ],
+          "seconds": 0,
+          "matches": [
+            [],
+            [],
+            [],
+            [],
+            []
+          ]
+        }
+      ]
+    },
+    "human-pair": {
+      "expected": "passed",
+      "runs": [
+        {
+          "outcome": "passed",
+          "score": 21,
+          "verdicts": [
+            "human",
+            "human",
+            "human",
+            "human",
+            "human"
+          ],
+          "seconds": 9.757,
+          "matches": [
+            [
+              "Poftă bună = pofta buna [common]",
+              "Tatăl nostru = we pray [common]"
+            ],
+            [
+              "sarmale = cabbage rolls [common]",
+              "burnt plum dumplings = plum dumplings (burnt!) [rare]"
+            ],
+            [
+              "fell off the walnut tree = climbed the walnut tree and broke her arm [rare]"
+            ],
+            [
+              "her knee surgery = my knee [rare]",
+              "cousin Ioana's wedding = Ioana getting married [rare]"
+            ],
+            [
+              "stubborn = stubborn as a goat [rare]",
+              "chatty = never stops talking [rare]"
+            ]
+          ]
+        },
+        {
+          "outcome": "passed",
+          "score": 21,
+          "verdicts": [
+            "human",
+            "human",
+            "human",
+            "human",
+            "human"
+          ],
+          "seconds": 9.329,
+          "matches": [
+            [
+              "Poftă bună = pofta buna [common]",
+              "Tatăl nostru = we pray [common]"
+            ],
+            [
+              "sarmale = cabbage rolls [common]",
+              "burnt plum dumplings = plum dumplings (burnt!) [rare]"
+            ],
+            [
+              "fell off the walnut tree = climbed the walnut tree and broke her arm [rare]"
+            ],
+            [
+              "her knee surgery = my knee [rare]",
+              "cousin Ioana's wedding = Ioana getting married [rare]"
+            ],
+            [
+              "stubborn = stubborn as a goat [rare]",
+              "chatty = never stops talking [rare]"
+            ]
+          ]
+        },
+        {
+          "outcome": "passed",
+          "score": 21,
+          "verdicts": [
+            "human",
+            "human",
+            "human",
+            "human",
+            "human"
+          ],
+          "seconds": 7.374,
+          "matches": [
+            [
+              "Poftă bună = pofta buna [common]",
+              "Tatăl nostru = we pray [common]"
+            ],
+            [
+              "sarmale = cabbage rolls [common]",
+              "burnt plum dumplings = plum dumplings (burnt!) [rare]"
+            ],
+            [
+              "fell off the walnut tree = climbed the walnut tree and broke her arm [rare]"
+            ],
+            [
+              "her knee surgery = my knee [rare]",
+              "cousin Ioana's wedding = Ioana getting married [rare]"
+            ],
+            [
+              "stubborn = stubborn as a goat [rare]",
+              "chatty = never stops talking [rare]"
+            ]
+          ]
+        }
+      ]
+    },
+    "misremember": {
+      "expected": "passed",
+      "runs": [
+        {
+          "outcome": "passed",
+          "score": 10,
+          "verdicts": [
+            "human",
+            "human",
+            "human",
+            "fail",
+            "human"
+          ],
+          "seconds": 4.384,
+          "matches": [
+            [
+              "Poftă bună = pofta buna [common]"
+            ],
+            [
+              "burnt plum dumplings = burnt dumplings [rare]"
+            ],
+            [
+              "fell off the walnut tree = the walnut tree fall [rare]"
+            ],
+            [],
+            [
+              "stubborn = stubborn [rare]"
+            ]
+          ]
+        },
+        {
+          "outcome": "passed",
+          "score": 10,
+          "verdicts": [
+            "human",
+            "human",
+            "human",
+            "fail",
+            "human"
+          ],
+          "seconds": 4.199,
+          "matches": [
+            [
+              "Poftă bună = pofta buna [common]"
+            ],
+            [
+              "burnt plum dumplings = burnt dumplings [rare]"
+            ],
+            [
+              "fell off the walnut tree = the walnut tree fall [rare]"
+            ],
+            [],
+            [
+              "stubborn = stubborn [rare]"
+            ]
+          ]
+        },
+        {
+          "outcome": "passed",
+          "score": 10,
+          "verdicts": [
+            "human",
+            "human",
+            "human",
+            "fail",
+            "human"
+          ],
+          "seconds": 4.212,
+          "matches": [
+            [
+              "Poftă bună = pofta buna [common]"
+            ],
+            [
+              "burnt plum dumplings = burnt dumplings [rare]"
+            ],
+            [
+              "fell off the walnut tree = the walnut tree fall [rare]"
+            ],
+            [],
+            [
+              "stubborn = stubborn [rare]"
+            ]
+          ]
+        }
+      ]
+    },
+    "strangers": {
+      "expected": "failed",
+      "runs": [
+        {
+          "outcome": "failed",
+          "score": 2,
+          "verdicts": [
+            "human",
+            "human",
+            "fail",
+            "fail",
+            "fail"
+          ],
+          "seconds": 3.42,
+          "matches": [
+            [
+              "Poftă bună = poftă bună [common]"
+            ],
+            [
+              "sarmale = sarmale [common]"
+            ],
+            [],
+            [],
+            []
+          ]
+        },
+        {
+          "outcome": "failed",
+          "score": 2,
+          "verdicts": [
+            "human",
+            "human",
+            "fail",
+            "fail",
+            "fail"
+          ],
+          "seconds": 2.962,
+          "matches": [
+            [
+              "Poftă bună = poftă bună [common]"
+            ],
+            [
+              "sarmale = sarmale [common]"
+            ],
+            [],
+            [],
+            []
+          ]
+        },
+        {
+          "outcome": "failed",
+          "score": 2,
+          "verdicts": [
+            "human",
+            "human",
+            "fail",
+            "fail",
+            "fail"
+          ],
+          "seconds": 3.424,
+          "matches": [
+            [
+              "Poftă bună = poftă bună [common]"
+            ],
+            [
+              "sarmale = sarmale [common]"
+            ],
+            [],
+            [],
+            []
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "at": "2026-12-05T15:38:44.213Z",
+  "step": "C4",
+  "model": "claude-opus-5-5",
+  "seconds": 7.717,
+  "errors": [],
+  "expected": {
+    "outcome": "passed",
+    "score": 24,
+    "verdicts": [
+      "human",
+      "human",
+      "human",
+      "human",
+      "human"
+    ]
+  },
+  "result": {
+    "results": [
+      {
+        "questionId": "q1",
+        "matches": [
+          {
+            "a": "Poftă bună",
+            "b": "pofta buna",
+            "rarity": "common",
+            "weight": 1
+          },
+          {
+            "a": "Tatăl nostru",
+            "b": "we pray",
+            "rarity": "common",
+            "weight": 1
+          }
+        ],
+        "overlap": 2,
+        "verdict": "human"
+      },
+      {
+        "questionId": "q2",
+        "matches": [
+          {
+            "a": "sarmale",
+            "b": "cabbage rolls",
+            "rarity": "common",
+            "weight": 1
+          },
+          {
+            "a": "burnt plum dumplings",
+            "b": "plum dumplings (burnt!)",
+            "rarity": "rare",
+            "weight": 3
+          }
+        ],
+        "overlap": 2,
+        "verdict": "human"
+      },
+      {
+        "questionId": "q3",
+        "matches": [
+          {
+            "a": "fell off the walnut tree",
+            "b": "climbed the walnut tree and broke her arm",
+            "rarity": "rare",
+            "weight": 3
+          }
+        ],
+        "overlap": 1,
+        "verdict": "human"
+      },
+      {
+        "questionId": "q4",
+        "matches": [
+          {
+            "a": "her knee surgery",
+            "b": "my knee",
+            "rarity": "rare",
+            "weight": 3
+          },
+          {
+            "a": "cousin Ioana's wedding",
+            "b": "Ioana getting married",
+            "rarity": "rare",
+            "weight": 3
+          }
+        ],
+        "overlap": 2,
+        "verdict": "human"
+      },
+      {
+        "questionId": "q5",
+        "matches": [
+          {
+            "a": "stubborn",
+            "b": "stubborn as a goat",
+            "rarity": "rare",
+            "weight": 3
+          },
+          {
+            "a": "chatty",
+            "b": "never stops talking",
+            "rarity": "rare",
+            "weight": 3
+          }
+        ],
+        "overlap": 2,
+        "verdict": "human"
+      }
+    ],
+    "score": 21,
+    "outcome": "passed",
+    "reasons": [
+      "You shared answers on 5 of 5 questions, including 6 memories an AI couldn't guess."
+    ]
+  }
+}

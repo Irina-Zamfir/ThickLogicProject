@@ -2,7 +2,7 @@
 // /admin/network: see the trust network, everyone's risk, and drive the defense step by step.
 // Dev/admin tool: every call carries the admin token, which stays in this browser's localStorage.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Graph from "./Graph";
+import Graph, { VouchIcon } from "./Graph";
 import { MarkerIcon } from "./Marker";
 import { TrustRiskBar } from "./TrustRiskBar";
 import styles from "./network.module.css";
@@ -313,8 +313,8 @@ function UserCard({ user, data, busy, onSelect, onPass }: {
         <dt>Vouches</dt><dd className={styles.num}>{user.vouch_count} received · {vouchedFor.length} given</dd>
         <dt>Strikes</dt><dd className={styles.num}>{user.strikes}</dd>
         <dt>Can vouch</dt><dd>{user.can_vouch ? "Yes" : "No"}{user.is_root ? ` · direct adds ${user.can_add_directly ? "on" : "revoked"}` : ""}</dd>
-        <dt>Vouched by</dt><dd>{people(vouchedBy, "source")}</dd>
-        <dt>Vouched for</dt><dd>{people(vouchedFor, "target")}</dd>
+        <dt><VouchIcon dir="in" /> Vouched by</dt><dd>{people(vouchedBy, "source")}</dd>
+        <dt><VouchIcon dir="out" /> Vouched for</dt><dd>{people(vouchedFor, "target")}</dd>
       </dl>
       {user.status === "flagged" && (
         <div className={styles.row} style={{ marginTop: 8 }}>

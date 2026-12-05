@@ -1,0 +1,223 @@
+# Proposal: the gateway API (how other apps use our network)
+
+**Status: proposal, not agreed yet.** It changes [backend-contract.md](backend-contract.md), so per the contract Irina, Raisa and Alin approve it together before anyone builds against it. Section 9 lists the exact contract edits; section 10 lists the decisions we need.
+
+## 1. Why
+Our network proves someone is human. To be a **gateway**, other apps need to ask us about a user: *is this a real human, and how much should I trust them?* Each app then decides what to allow. Example: a video site lets low-risk users watch freely, limits medium-risk users, and blocks high-risk ones.
+
+This is also the answer to the open question in [project-brief.md](project-brief.md) section 10 ("what does membership give people?"): **access to apps that only want humans.**
+
+## 2. Principles
+1. **Apps get a verdict, never the evidence.** An app learns *human yes/no* and a *risk level*. It never sees who vouched for you, your relations, challenge answers, your raw trust score or your place in the graph. Those are the private details the whole system rests on.
+2. **The user decides.** An app gets nothing until the user approves it on a consent screen, and the user can disconnect it at any time.
+3. **No tracking across apps.** Each app gets a different ID for the same person, so two apps can't compare notes. Pitch line: *"proves you're human without telling anyone who you are."*
+4. **Always current.** Risk changes when the network finds fakes. Apps ask again instead of caching, and a removed user stops being human everywhere at once.
+
+## 3. Trust and the risk factor
+Two functions in `web/lib/risk.ts`, used by every route that shows trust or risk: `computeTrust(user, activity)` and `computeRisk(user, activity)`.
+
+### Trust (0–100) has three parts
+Trust answers *"how sure are we this is a real, well-behaved human?"*. It is the sum of three parts, each with its own cap, so no single signal can carry someone:
+
+| part | range | comes from |
+|---|---|---|
+| **network** | 0–50 | SybilRank score minus `trust_penalty`. Full 50 at a score of 1.2 (the median member scores 1.0). Fake clusters get almost nothing here, because trust from the roots can't flow into them. |
+| **vouches** | 0–30 | How many humans vouch for you: 3 vouches (the minimum) = 10, each extra vouch +5, up to 30. Roots get 30. |
+| **activity** | −30 to +20 | What other apps report about you over the last 90 days (see "Activity" below). Good behaviour raises it slowly; abuse lowers it fast. |
+
+**Why not the old percentile (`displayed_trust`):** a percentile always puts a third of members in the bottom third, and after a reseed (all scores 0) every member landed on the same value. The three parts give a real spread (on the demo network: 51 different values between 17 and 94) and each part can be explained to the user ("get one more vouch" / "take part in apps").
+
+### Risk (0–100) is what apps see
+| status | human | risk | apps see status |
+|---|---|---|---|
+| `member` | true | `100 - trust` + `strikes * RISK_PER_STRIKE` + `RISK_RESTRICTED` if vouching was restricted as a penalty, capped at 100 | `member` |
+| `flagged` | true | at least `RISK_FLAGGED_MIN` | `under_review` |
+| `pending` | false | 100 | `pending` |
+| `removed` | false | 100 | `removed` |
+
+**Bands** (what most apps will actually use): `low` below 45, `medium` 45–69, `high` 70 and up.
+
+**Why flagged users stay `human: true`:** a flag means "suspicious, re-verifying", not "AI". The remote village is the honest case. Their risk goes high so apps can be careful for the 48h review, but we don't declare them non-human until they fail. Passing re-verification adds a `reverified` activity event (+15), so honest but thinly connected people can climb out of "high".
+
+### Activity: apps report what happened, the gateway decides what it's worth
+Apps send an **event name**, never a number. The gateway owns the weights and a daily cap per event, so no single app can push someone's trust around:
+
+| event | trust | max per day | who can report it |
+|---|---|---|---|
+| `active_day` | +1 | 1 | apps |
+| `positive_contribution` | +2 | 3 | apps |
+| `abuse_report_upheld` | −10 | 2 | apps |
+| `spam_detected` | −15 | 1 | apps |
+| `reverified` | +15 | 1 | gateway only |
+
+Events are stored in the existing `trust_events` table with `reason = "app:<appId>:<event>"`, next to the penalty log, so this needs **no schema change**. A real version would add a per-app weight (new apps count less) and let a user see which app reported what.
+
+Farming activity doesn't help a fake cluster much: an AI ring that maxes out activity (+20) still has almost no network trust, so it stays medium at best and is still found by SybilRank.
+
+Values (tuned on the demo network, `web/lib/risk.ts`):
+```ts
+export const TRUST_NETWORK_MAX = 50;  export const TRUST_NETWORK_FULL_SCORE = 1.2;
+export const TRUST_VOUCHES_AT_REQUIRED = 10;  export const TRUST_PER_EXTRA_VOUCH = 5;  export const TRUST_VOUCHES_MAX = 30;
+export const TRUST_ACTIVITY_MIN = -30;  export const TRUST_ACTIVITY_MAX = 20;   // ACTIVITY_WINDOW_DAYS = 90
+export const RISK_PER_STRIKE = 10;      // each person you vouched for who was removed
+export const RISK_RESTRICTED = 15;      // lost vouching rights as a penalty
+export const RISK_FLAGGED_MIN = 80;     // floor while under review
+export const RISK_BAND_MEDIUM_MIN = 45;
+export const RISK_BAND_HIGH_MIN = 70;
+```
+
+## 4. The flow (a simplified "Sign in with Google")
+```
+App                         Our gateway                         User
+ │ 1. redirect user ────────▶ /connect?app_id&redirect_uri&scope&state
+ │                           │ 2. login (Irina's auth) + consent screen ◀──▶ Allow / Deny
+ │ ◀─── 3. redirect_uri?code=…&state=…
+ │ 4. POST /api/v1/token (code + app secret, server to server)
+ │ ◀─── access_token
+ │ 5. GET /api/v1/me (Bearer token), whenever it needs a fresh verdict
+ │ ◀─── { sub, human, status, risk, risk_band, name? }
+```
+
+### Endpoints
+**`GET /connect?app_id&redirect_uri&scope&state`** (page)
+- `redirect_uri` must **exactly** match one of the app's registered URIs, otherwise show an error page and **don't redirect** (stops codes being sent to an attacker's site).
+- If not logged in, send the user through login and back.
+- Shows: *"VideoApp wants to know: that you're human and your risk level"* (+ *"your first name"* if `scope` includes `name`). Buttons: Allow / Deny.
+
+**`POST /api/connect/approve`** `{ appId, redirectUri, scope, state }` (logged-in user)
+- Re-check `redirectUri`. Upsert the `app_grants` row (new random `pairwise_id` on first grant).
+- Return the redirect URL: `redirectUri?code=<code>&state=<state>`.
+- The code is a JWT signed with `GATEWAY_JWT_SECRET`: `{ grant_id, app_id, exp: now + GATEWAY_CODE_TTL_SECONDS }`.
+
+**`POST /api/connect/deny`**: returns `redirectUri?error=access_denied&state=<state>`.
+
+**`POST /api/v1/token`** `{ code, app_id, app_secret, redirect_uri }` (app server only; `redirect_uri` must match the one the code was issued for)
+- Check the app secret against `apps.client_secret_hash`, the code signature and expiry, and that `code.app_id = appId` and the grant isn't revoked.
+- Return `{ access_token, token_type: "Bearer", expires_in, sub }`. The token is a JWT `{ grant_id, app_id, sub: pairwise_id, scope, exp: now + GATEWAY_TOKEN_TTL_SECONDS }`.
+
+**`GET /api/v1/me`** (Bearer token)
+- Verify the JWT, then **load the grant and the user from the database on every call** (so revocation and removal apply immediately, even with a valid token).
+- Grant revoked or missing → `401`. Otherwise:
+```json
+{
+  "sub": "pairwise id, different for every app",
+  "human": true,
+  "status": "member",
+  "risk": 18,
+  "risk_band": "low",
+  "name": "Ana",
+  "checked_at": "2026-12-05T14:03:00Z"
+}
+```
+- `name` only if the grant's scopes include `name`. Never: user id, public_id, trust_score, vouchers, relations, flags.
+- A removed user still gets `200` with `human: false, status: "removed"`, so the app can react instead of just seeing an error.
+
+**`POST /api/v1/activity`** (app server only) `{ "event": "positive_contribution" }`
+- Needs both the user's Bearer token **and** the app's secret (header `x-app-secret`), so a user can't report good things about themselves.
+- Only the four app events above; anything else → `400` with the allowed list. Over the daily cap → `200 { accepted: false, delta: 0 }`.
+
+**`GET /api/me/apps`** and **`POST /api/me/apps/:appId/revoke`** (logged-in user): list connected apps and disconnect one. Small, and it makes principle 2 real.
+
+### Scopes
+- `human` (always included): `sub`, `human`, `status`, `risk`, `risk_band`, `checked_at`
+- `name` (optional): first name
+
+## 5. Schema additions (Irina's migration)
+**apps**: id uuid pk, name text, client_secret_hash text, redirect_uris text[], created_at.
+
+**app_grants**: id uuid pk, user_id → users, app_id → apps, scopes text[], pairwise_id uuid unique, revoked bool default false, created_at, revoked_at. Unique: one active grant per (user_id, app_id).
+
+No change to `users`: risk reads the existing `users_with_trust` view.
+
+Secrets in `/web/.env.local`: `GATEWAY_JWT_SECRET` (random 32+ bytes).
+
+Tokens are signed JWTs, so there is no token table. Accepted for the hackathon: a code can be replayed within its 60 seconds (a real version stores codes and makes them single-use, and adds PKCE).
+
+### What is built today without these tables (branch `alin`, a stand-in)
+So the flow could be built and tested before the migration, `web/lib/gateway.ts` runs with **no new tables**:
+- VideoApp is registered in code (id, name, redirect URI); its secret is `VIDEOAPP_CLIENT_SECRET` in `.env.local`.
+- Codes and access tokens are sealed with AES-256-GCM (key derived from `GATEWAY_SECRET`) instead of signed JWTs, so apps can't read what's inside.
+- `sub` = HMAC(app id, user id): stable per app, different across apps, no `pairwise_id` column needed.
+- `/connect` has a **demo login** (pick an account or type a public ID) in place of Irina's auth; `/api/connect/approve` refuses it in production.
+- Missing until the tables exist: grants, revoking an app, `/api/me/apps`.
+
+When `apps` and `app_grants` land, only `gateway.ts` changes; the routes, the consent page and VideoApp stay as they are.
+
+## 6. The demo app: "VideoApp"
+**Built** at `/demo/videoapp` (same Next.js project), acting like an outside app. It only talks to us through `/connect`, `/api/v1/token`, `/api/v1/me` and `/api/v1/activity`, exactly as a real app would. Its own server keeps the access token in an httpOnly cookie and checks `state` on the way back.
+
+| what ThickLogic says | what VideoApp allows |
+|---|---|
+| `low` | everything: watch, comment, upload |
+| `medium` | 3 videos, comments read-only, no upload |
+| `high` | nothing: "trust grows as more people vouch for you and as you take part in apps" |
+| `under_review` | nothing: "your account is being re-verified" |
+| `human: false` (pending) | nothing: "finish verifying" |
+| `removed` | nothing |
+
+It reports `active_day` when you open it and `positive_contribution` when you post a comment. A "moderator tools (demo)" box reports `abuse_report_upheld` and `spam_detected`, so you can watch risk move live with **Re-check with ThickLogic**. A "What ThickLogic told VideoApp" box shows the raw `/api/v1/me` response, to prove nothing private is sent.
+
+**Demo story addition.** It plugs straight into the Sybil part of the video:
+1. An AI-ring account signs into VideoApp and gets in (medium risk: the ring hasn't been caught yet).
+2. Run trust → the ring is flagged → refresh VideoApp: **blocked, under review**.
+3. Force resolve → the ring is removed → VideoApp: **"Only verified humans can watch."**
+4. Meanwhile a real human stays `low` throughout, and the bridge human visibly moves up in risk.
+
+That shows the whole product in one minute: the network finds fakes, and every app that trusts it reacts at once.
+
+## 7. Who builds what
+| who | what |
+|---|---|
+| **Irina** | migration for `apps` and `app_grants`; types; making login redirect back to `/connect` |
+| **Alin** | `computeTrust()`/`computeRisk()`, activity (done); `/api/connect/*`, `/api/v1/*` (done, stand-in); switch to real tables, `/api/me/apps*`; tests |
+| **Raisa** | restyle the consent screen and VideoApp (both work already, with plain styling) during the frontend phase |
+
+## 8. Alin's plan
+**Progress (2026-12-05):** everything below except step 5 is built on branch `alin`, with the gateway on the stand-in from section 5. `npm run test:defense` passes 32/32 checks against Supabase; `web/scripts/demo-story.ps1` plays the demo story. Also built: `/admin/network`, a live view of the graph with each account's risk (green circle = low, amber square = medium, red triangle = high; colours checked for colour-blind readers, shape as a second cue). Waiting on: approval, then the `apps`/`app_grants` tables and Irina's `db.ts` (`web/lib/db-shim.ts` is a temporary stand-in to delete then).
+
+### Now, while the schema isn't on `main` (no database needed)
+1. **Demo network + SybilRank in memory.** Build the generator as a function returning a NetworkX graph, run SybilRank on it, and tune the cutoff and step count until the AI ring and the village are flagged and no family is. Export `graph.json`. *This is the biggest risk in the whole defense part, so it goes first.*
+2. **`notifications.ts`** against the contract types (with a local copy of the types until Irina's land): `notify`, `renderNotification`, all 14 templates, plus a check that no `{placeholder}` survives.
+3. **`computeRisk()`** as a pure function, with unit tests for each row of the table in section 3.
+4. **Gateway helpers** (pure): JWT sign/verify for codes and tokens, exact redirect URI matching, app secret hashing.
+5. **Get this proposal approved** and the contract updated.
+
+### After Irina's schema lands
+6. Wire the seed script and SybilRank to Supabase. Push `notify` and the notification routes to `main`.
+7. `defense.ts`: open flag → re-verify → resolve → remove → penalties.
+8. Gateway routes from section 4, once `apps` and `app_grants` exist. Seed VideoApp.
+9. Admin routes, `test_defense.py`, gateway tests, and a full dry run of the demo story.
+
+### If time runs short, keep these
+Seed → run trust → flag → force resolve → remove → notifications → `graph.json`, plus `/api/v1/me` and VideoApp gating on `risk_band`.
+Cut first: `/api/me/apps`, the `name` scope, re-verify edge cases.
+
+### Gateway tests
+1. A `redirect_uri` that isn't registered is refused, with no redirect.
+2. A wrong app secret, an expired code or another app's code is refused at `/api/v1/token`.
+3. `/api/v1/me` never returns user id, public_id, trust_score, vouchers or relations.
+4. The same user connected to two apps gets two different `sub` values.
+5. After the user revokes the app, `/api/v1/me` returns `401` with the old token.
+6. A flagged user shows `under_review`, `risk >= 80`, band `high`; a removed user shows `human: false`.
+7. More vouches = more trust; app activity raises trust, abuse lowers it; a restricted bridge is `high`.
+8. `/api/v1/activity` refuses a missing app secret, refuses `reverified` from an app, and caps each event per day.
+9. Demo story: one AI-ring account goes medium → high → `human: false` across seed, flag and resolve.
+
+Checked by hand through HTTP on 2026-12-05: 1, 2, 6 and 8 pass; 3 by reading the response; 4 is true by construction (HMAC per app); 5 waits for `app_grants`; 7 is in `test:defense`.
+
+## 9. Contract edits (to make in the same commit once approved)
+- **Constants:** add the `TRUST_*` and `RISK_*` constants from section 3, `ACTIVITY_WINDOW_DAYS = 90`, plus `GATEWAY_CODE_TTL_SECONDS = 60` and `GATEWAY_TOKEN_TTL_SECONDS = 3600`.
+- **Displayed trust:** the number users see becomes `computeTrust()` (three parts) instead of the `displayed_trust` percentile in `users_with_trust`. The view can stay; the UI stops using that column.
+- **`trust_events`:** document the `app:<appId>:<event>` reasons used for activity.
+- **Tables:** add `apps` and `app_grants`.
+- **Alin's functions:** add `computeTrust(user, activity)` and `computeRisk(user, activity): { human; status: "member" | "under_review" | "pending" | "removed"; risk; riskBand: "low" | "medium" | "high"; trust; parts }`, and `reportActivity(userId, appId, event)`.
+- **New section "Gateway API":** the endpoints from section 4, including `/api/v1/activity`.
+
+## 10. Decisions needed from the team
+1. Approve the framing: **we are a human-only gateway for other apps.**
+2. Approve the trust model (network + vouches + activity) and the risk bands (section 3), or propose another. This replaces the percentile as the trust number users see.
+3. Let apps report activity at all? (Proposed: yes, event names only, gateway-owned weights and daily caps.)
+4. Flagged users stay `human: true` with high risk (proposed), or become `human: false` while under review?
+5. Passing re-verification gives +15 trust (proposed, so the village can recover), or nothing?
+6. Include the optional `name` scope, or only the anonymous verdict?
+7. Product name for the "Sign in with ___" button (the demo says ThickLogic).

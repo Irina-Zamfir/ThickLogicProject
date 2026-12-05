@@ -1,0 +1,331 @@
+"use client";
+// /admin/network: see the trust network, everyone's risk, and drive the defense step by step.
+// Dev/admin tool: every call carries the admin token, which stays in this browser's localStorage.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Graph from "./Graph";
+import { MarkerIcon } from "./Marker";
+import styles from "./network.module.css";
+import {
+  BAND_LABEL, RELATION_LABEL, STATUS_LABEL, layout,
+  type NetFlag, type NetUser, type Network, type Point,
+} from "./model";
+
+const TOKEN_KEY = "thicklogic.adminToken";
+
+export default function NetworkPage() {
+  const [token, setToken] = useState("");
+  const [tokenInput, setTokenInput] = useState("");
+  const [data, setData] = useState<Network | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [log, setLog] = useState<string[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showRemoved, setShowRemoved] = useState(false);
+  const [search, setSearch] = useState("");
+  const positions = useRef(new Map<string, Point>());
+  const [layoutVersion, setLayoutVersion] = useState(0);
+
+  useEffect(() => {
+    // /admin/network#token=... signs in once; the fragment never reaches the server and is removed here
+    const fromHash = new URLSearchParams(location.hash.slice(1)).get("token");
+    if (fromHash) {
+      localStorage.setItem(TOKEN_KEY, fromHash);
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+    const saved = localStorage.getItem(TOKEN_KEY) ?? "";
+    setToken(saved);
+    setTokenInput(saved);
+  }, []);
+
+  const call = useCallback(async (method: "GET" | "POST", url: string, body?: unknown) => {
+    const res = await fetch(url, {
+      method,
+      headers: { "x-admin-token": token, ...(body ? { "content-type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+      cache: "no-store",
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error ?? `${res.status} ${res.statusText}`);
+    return json;
+  }, [token]);
+
+  const load = useCallback(async (relayout = false) => {
+    if (!token) return;
+    try {
+      const net: Network = await call("GET", "/api/admin/network");
+      if (relayout) positions.current.clear();
+      const before = positions.current.size;
+      layout(net.users, net.edges, positions.current);
+      if (relayout || before === 0) setLayoutVersion((v) => v + 1);
+      setData(net);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }, [call, token]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const act = useCallback(async (label: string, method: "POST", url: string, body?: unknown) => {
+    setBusy(label);
+    const stamp = new Date().toLocaleTimeString("en-GB");
+    try {
+      const res = await call(method, url, body);
+      const detail = res.log ?? (res.removed ? `removed ${res.removed.length}, flag ${res.status}` : res.status ?? "ok");
+      setLog((l) => [`${stamp}  ${label}\n${String(detail).trim()}`, ...l].slice(0, 30));
+      await load();
+    } catch (e) {
+      setLog((l) => [`${stamp}  ${label} FAILED: ${e instanceof Error ? e.message : e}`, ...l]);
+    } finally {
+      setBusy(null);
+    }
+  }, [call, load]);
+
+  const users = useMemo(
+    () => (data?.users ?? []).filter((u) => showRemoved || u.status !== "removed"),
+    [data, showRemoved],
+  );
+  const byId = useMemo(() => new Map((data?.users ?? []).map((u) => [u.id, u])), [data]);
+  const selected = selectedId ? byId.get(selectedId) ?? null : null;
+
+  if (!token) {
+    return (
+      <div className={styles.root} style={{ display: "grid", placeItems: "center", gridTemplateColumns: "1fr" }}>
+        <form
+          className={styles.card}
+          style={{ display: "grid", gap: 8, width: 360 }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            localStorage.setItem(TOKEN_KEY, tokenInput.trim());
+            setToken(tokenInput.trim());
+          }}
+        >
+          <strong>Network admin</strong>
+          <span className={styles.muted}>Paste ADMIN_TOKEN from web/.env.local. It stays in this browser only.</span>
+          <input className={styles.input} type="password" value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} autoFocus />
+          <button className={`${styles.button} ${styles.primary}`} type="submit">Open</button>
+        </form>
+      </div>
+    );
+  }
+
+  const live = (data?.users ?? []).filter((u) => u.status !== "removed");
+  const count = (f: (u: NetUser) => boolean) => live.filter(f).length;
+  const activeFlags = (data?.flags ?? []).filter((f) => f.status === "open" || f.status === "reverifying");
+  const pastFlags = (data?.flags ?? []).filter((f) => f.status === "confirmed_fake" || f.status === "cleared").slice(0, 5);
+
+  return (
+    <div className={styles.root}>
+      <div className={styles.toolbar}>
+        <span className={styles.title}>Trust network</span>
+        <button className={styles.button} disabled={!!busy} onClick={() => act("Reset demo network", "POST", "/api/admin/demo/reset")}>
+          Reset demo
+        </button>
+        <button className={`${styles.button} ${styles.primary}`} disabled={!!busy} onClick={() => act("Run trust (SybilRank)", "POST", "/api/admin/trust/run")}>
+          Run trust
+        </button>
+        <button className={styles.button} disabled={!!busy} onClick={() => load()}>Refresh</button>
+        <button className={styles.button} disabled={!!busy} onClick={() => load(true)}>Re-layout</button>
+        <label className={styles.check}>
+          <input type="checkbox" checked={showRemoved} onChange={(e) => setShowRemoved(e.target.checked)} /> Show removed
+        </label>
+        <span className={styles.spacer} />
+        {busy && <span className={styles.muted}>{busy}…</span>}
+        <button className={styles.button} onClick={() => { localStorage.removeItem(TOKEN_KEY); setToken(""); }}>Sign out</button>
+      </div>
+
+      {data ? (
+        <Graph
+          users={users}
+          edges={data.edges}
+          positions={positions.current}
+          layoutVersion={layoutVersion}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+        />
+      ) : (
+        <div className={styles.canvas}><div className={styles.empty}>{error ?? "Loading the network…"}</div></div>
+      )}
+
+      <aside className={styles.panel}>
+        {error && data && <div className={`${styles.card} ${styles.error}`}>{error}</div>}
+
+        <section className={styles.card}>
+          <h2>Accounts</h2>
+          <div className={styles.stats}>
+            <Stat label={BAND_LABEL.low} value={count((u) => u.risk_band === "low")} band="low" />
+            <Stat label={BAND_LABEL.medium} value={count((u) => u.risk_band === "medium")} band="medium" />
+            <Stat label={BAND_LABEL.high} value={count((u) => u.risk_band === "high")} band="high" />
+            <Stat label="Under review" value={count((u) => u.status === "flagged")} />
+            <Stat label="Pending" value={count((u) => u.status === "pending")} />
+            <Stat label="Removed" value={(data?.users ?? []).length - live.length} />
+          </div>
+        </section>
+
+        {selected && (
+          <UserCard
+            user={selected}
+            data={data!}
+            busy={!!busy}
+            onSelect={setSelectedId}
+            onPass={() => act(`Pass re-verification: ${selected.name}`, "POST", "/api/admin/reverify/pass", { userId: selected.id })}
+          />
+        )}
+
+        <section className={styles.card}>
+          <h2>Flags</h2>
+          {activeFlags.length === 0 && <div className={styles.muted}>No open flags. Press “Run trust”.</div>}
+          {activeFlags.map((f) => (
+            <FlagRow key={f.id} flag={f} byId={byId} onSelect={setSelectedId}>
+              {f.status === "open" && (
+                <button className={styles.button} disabled={!!busy} onClick={() => act("Open flag", "POST", `/api/admin/flags/${f.id}/open`)}>
+                  Open (ask to re-verify)
+                </button>
+              )}
+              <button className={styles.button} disabled={!!busy} onClick={() => act("Force resolve flag", "POST", `/api/admin/flags/${f.id}/resolve?force=1`)}>
+                Force resolve
+              </button>
+            </FlagRow>
+          ))}
+          {pastFlags.length > 0 && <div className={styles.muted} style={{ marginTop: 10 }}>Resolved</div>}
+          {pastFlags.map((f) => <FlagRow key={f.id} flag={f} byId={byId} onSelect={setSelectedId} />)}
+        </section>
+
+        <section className={styles.card}>
+          <h2>Everyone by risk</h2>
+          <input className={styles.input} style={{ width: "100%", marginBottom: 6 }} placeholder="Search name or ID"
+            value={search} onChange={(e) => setSearch(e.target.value)} />
+          <table className={styles.table}>
+            <thead><tr><th>Name</th><th>Status</th><th>Risk</th><th>Trust</th></tr></thead>
+            <tbody>
+              {[...users]
+                .filter((u) => !search || `${u.name} ${u.public_id}`.toLowerCase().includes(search.toLowerCase()))
+                .sort((a, b) => b.risk - a.risk || a.trust - b.trust)
+                .map((u) => (
+                  <tr key={u.id} className={u.id === selectedId ? styles.selectedRow : undefined} onClick={() => setSelectedId(u.id)}>
+                    <td>{u.name}{u.is_root ? " (root)" : ""}</td>
+                    <td className={styles.muted}>{STATUS_LABEL[u.gateway_status]}</td>
+                    <td className={styles.num}><Swatch band={u.risk_band} /> {u.risk}</td>
+                    <td className={styles.num}>{u.trust}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </section>
+
+        <section className={styles.card}>
+          <h2>Activity</h2>
+          {log.length === 0 ? <div className={styles.muted}>Actions you run show up here.</div> : <pre className={styles.log}>{log.join("\n\n")}</pre>}
+        </section>
+      </aside>
+    </div>
+  );
+}
+
+function Swatch({ band }: { band: NetUser["risk_band"] }) {
+  return <MarkerIcon band={band} size={11} />;
+}
+
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+
+function Stat({ label, value, band }: { label: string; value: number; band?: NetUser["risk_band"] }) {
+  return (
+    <div className={styles.stat}>
+      <span className={styles.statValue}>{value}</span>
+      <span className={styles.muted}>{band && <Swatch band={band} />} {label}</span>
+    </div>
+  );
+}
+
+function FlagRow({ flag, byId, onSelect, children }: {
+  flag: NetFlag; byId: Map<string, NetUser>; onSelect: (id: string) => void; children?: React.ReactNode;
+}) {
+  const members = flag.member_ids.map((id) => byId.get(id)).filter(Boolean) as NetUser[];
+  const removed = members.filter((m) => m.status === "removed").length;
+  const passed = members.filter((m) => m.status === "member" || m.status === "pending").length;
+  const statusText = {
+    open: "Flagged, not opened yet", reverifying: "Re-verifying",
+    confirmed_fake: "Confirmed fake", cleared: "Cleared",
+  }[flag.status];
+  return (
+    <div className={styles.flag}>
+      <div className={styles.row}>
+        <strong>{flag.member_ids.length} accounts</strong>
+        <span className={styles.muted}>· {statusText}</span>
+      </div>
+      <div className={styles.muted}>
+        {flag.status === "reverifying" && <>Passed {passed} · still flagged {members.length - passed - removed}</>}
+        {flag.status === "confirmed_fake" && <>Removed {removed} · passed {members.length - removed}</>}
+        {flag.deadline && flag.status === "reverifying" && <> · deadline {new Date(flag.deadline).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</>}
+      </div>
+      <div>
+        <span className={styles.muted}>Bridge: </span>
+        {flag.bridge_ids.length === 0 ? <span className={styles.muted}>none</span> : flag.bridge_ids.map((b, i) => (
+          <span key={b}>{i > 0 && ", "}<button className={styles.link} onClick={() => onSelect(b)}>{byId.get(b)?.name ?? "unknown"}</button></span>
+        ))}
+      </div>
+      <div>
+        <button className={styles.link} onClick={() => members[0] && onSelect(members[0].id)}>Show a member</button>
+      </div>
+      {children && <div className={styles.row}>{children}</div>}
+    </div>
+  );
+}
+
+function UserCard({ user, data, busy, onSelect, onPass }: {
+  user: NetUser; data: Network; busy: boolean; onSelect: (id: string | null) => void; onPass: () => void;
+}) {
+  const byId = new Map(data.users.map((u) => [u.id, u]));
+  const vouchedBy = data.edges.filter((e) => e.target === user.id);
+  const vouchedFor = data.edges.filter((e) => e.source === user.id);
+  const people = (list: typeof vouchedBy, key: "source" | "target") => list.length === 0
+    ? <span className={styles.muted}>nobody</span>
+    : list.map((e, i) => {
+      const other = byId.get(e[key]);
+      return (
+        <span key={e[key]}>
+          {i > 0 && ", "}
+          <button className={styles.link} onClick={() => onSelect(e[key])}>{other?.name ?? "unknown"}</button>
+          {e.bridge && <span className={styles.muted}> (bridge)</span>}
+          <span className={styles.muted}> {RELATION_LABEL(e.relation)}</span>
+        </span>
+      );
+    });
+
+  return (
+    <section className={styles.card}>
+      <h2>Selected</h2>
+      <div className={styles.row} style={{ marginBottom: 6 }}>
+        <Swatch band={user.risk_band} />
+        <strong>{user.name}</strong>
+        <span className={styles.muted}>{user.public_id}</span>
+        <span className={styles.spacer} />
+        <button className={styles.link} onClick={() => onSelect(null)}>Close</button>
+      </div>
+      <dl className={styles.kv}>
+        <dt>Status</dt><dd>{user.is_root ? "Root · " : ""}{STATUS_LABEL[user.gateway_status]}{user.human ? "" : " (not verified human)"}</dd>
+        <dt>Risk</dt><dd className={styles.num}><strong>{user.risk}</strong> / 100 · {BAND_LABEL[user.risk_band]}</dd>
+        <dt>Trust</dt>
+        <dd className={styles.num}>
+          <strong>{user.trust}</strong> / 100
+          <div className={styles.muted}>
+            network {user.parts.network}/50 · vouches {user.parts.vouches}/30 · activity {signed(user.parts.activity)}
+          </div>
+          <div className={styles.muted}>
+            SybilRank score {user.trust_score.toFixed(2)}{user.trust_penalty ? `, penalty −${user.trust_penalty.toFixed(1)}` : ""}
+          </div>
+        </dd>
+        <dt>Vouches</dt><dd className={styles.num}>{user.vouch_count} received · {vouchedFor.length} given</dd>
+        <dt>Strikes</dt><dd className={styles.num}>{user.strikes}</dd>
+        <dt>Can vouch</dt><dd>{user.can_vouch ? "Yes" : "No"}{user.is_root ? ` · direct adds ${user.can_add_directly ? "on" : "revoked"}` : ""}</dd>
+        <dt>Vouched by</dt><dd>{people(vouchedBy, "source")}</dd>
+        <dt>Vouched for</dt><dd>{people(vouchedFor, "target")}</dd>
+      </dl>
+      {user.status === "flagged" && (
+        <div className={styles.row} style={{ marginTop: 8 }}>
+          <button className={styles.button} disabled={busy} onClick={onPass}>Pass re-verification (demo)</button>
+        </div>
+      )}
+    </section>
+  );
+}

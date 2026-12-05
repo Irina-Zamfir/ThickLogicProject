@@ -1,86 +1,147 @@
-# Alin: the brain (LLM questions, scoring, trust graph)
+# Alin: network defense, penalties and notifications
 
-## The goal, in one line
-We're proving **what makes us human**: in 50 years AI can fake anything you say or do on a screen, but it can't fake **other people who remember you**. Our app lets a newcomer join a human-only network by answering questions together with someone who knows them in real life.
+**Read [backend-contract.md](backend-contract.md) first.** It holds the tables, constants and the functions the three of us call in each other's code. Background: [project-brief.md](project-brief.md), sections 6 and 7.
 
-Full context is in [project-brief.md](project-brief.md). Read sections 2, 5 and 6 at least.
-
-**Keep in mind:** the final product is a **demo video** (Raisa is making it). Your logic has to produce results that are *visibly* convincing on screen: a clear PASS for humans, a clear REJECT for the AI, and a graph where the fake cluster obviously lights up red.
+## The goal
+We're proving **what makes us human**: AI can fake anything on a screen, but not other people who remember you. Even with a good test, some fakes will get in, and once in they'll vouch for more fakes. You build what **keeps the network human over time**:
+1. **Detect** fake clusters by how they're connected (many links to each other, few to real humans).
+2. **Re-verify** before removing, because a real isolated village looks the same.
+3. **Remove** the confirmed fakes.
+4. **Punish** whoever let them in, so collusion is costly.
+5. **Tell everyone** what happened to them, through the notifications.
 
 ## What you own
-1. The **LLM endpoints**: generating questions and scoring answers.
-2. The **trust graph**: SybilRank scoring + the network visualization.
-3. The **demo data** that makes the video work.
+- `notify()` and every notification type (wording included)
+- `/graph/sybilrank.py`: trust scoring and flagging
+- `/graph/seed_demo_network.py`: the demo network
+- `/web/lib/defense.ts`: re-verification, flag resolution, removal, penalties
+- The admin routes that trigger these
 
-Irina owns the screens and the real-time flow. She calls your endpoints; agree on the contract below first so she can mock it.
+## What you use from the others
+- Irina's tables and helpers: `getVouchers`, `getVouchees`, `revokeVouches`, `recountVouches`, `updateUser`, `createJoinRequest` with `kind: "reverify"`.
+- Irina calls your `handleChallengeFinished()` when a re-verify challenge ends.
 
-## Stack
-- LLM endpoints as Next.js API routes in `/web/app/api/...` (TypeScript), using whichever LLM API key the team has.
-- Graph scoring in Python + NetworkX in `/graph`, outputting a JSON file the web app reads.
-- Graph visualization: a page in the web app (`/web/app/graph`) using vis.js, Cytoscape or D3.
+---
 
-## Part 1: Question generation, `POST /api/questions`
-Input: relation (mother, coworker, roommate...) + community (Romanian).
-Output: **5 fresh questions** mixing these levels:
-- **culture:** "What's said at your family table before eating?"
-- **history:** "What does grandma cook on Sundays?"
-- **recent:** "What's the last thing you gossiped about together?"
-- **perspective:** "Describe [newcomer] in 3 words." (a mother and a coworker should answer very differently)
-
-Prompt rules: favour small, private, **unposted** details (smells, nicknames, mistakes, inside jokes) over things visible on social media. Questions must make sense for the given relation and be answerable in about 20 seconds.
-
-## Part 2: Scoring, `POST /api/score` (the core idea)
-For each question, both people gave 3 answers.
-1. **AI baseline:** ask the LLM to *guess* the 3 most likely answers itself ("what does a Romanian grandma cook?").
-2. **Semantic matching:** match A's answers to B's **by meaning**, not exact words ("sarmale" = "the cabbage rolls"). Use the LLM or embeddings.
-3. **Rarity weighting:** a match the AI also guessed is **common** (low weight, it shows culture). A match the AI did *not* guess is **rare** (high weight, it shows a shared life).
-4. **Verdict per question:**
-   - 0 of 3 overlap → `fail` (no shared life)
-   - 1–2 of 3 overlap, different wording → `human` (the human zone)
-   - 3 of 3 identical words and order → `suspicious` (too perfect, coordination or the same AI)
-5. **Overall pass:** start with a simple threshold (e.g. at least one rare match plus most questions in the human zone) and tune it on the demo data.
-
-Bonus (only if there's time): **perspective score**. Check that "describe X" answers fit the relation (a mother is warm, a coworker is professional).
-
-## Contract with Irina (agree on this, don't change it silently)
+## Step 1: Notifications (do this first: the others call it from day one)
+`/web/lib/notifications.ts`:
 ```ts
-// POST /api/questions  { relation: string, community: string }
-type Question = { id: string; text: string; level: "culture" | "history" | "recent" | "perspective" };
-// → { questions: Question[] }   (5 questions)
+type NotificationType = "verification_request" | "request_declined" | "request_expired"
+  | "challenge_ready" | "challenge_result" | "vouch_confirmed" | "became_member"
+  | "reverification_required" | "reverification_passed" | "account_removed"
+  | "vouchee_removed" | "vouching_restricted" | "direct_add_revoked" | "vouch_revoked";
 
-// POST /api/score  { questions: Question[], relation: string,
-//                    answersA: string[][], answersB: string[][] }   // [5][3]
-type Match = { a: string; b: string; rarity: "common" | "rare"; weight: number };
-type QuestionResult = { questionId: string; matches: Match[]; overlap: number;
-                        verdict: "fail" | "human" | "suspicious" };
-// → { results: QuestionResult[]; score: number; pass: boolean }
+notify(userId: string, type: NotificationType, payload: object): Promise<void>
+renderNotification(n: Notification): { title: string; body: string; action?: { label: string; href: string } }
 ```
+- `notify` inserts a row in `notifications`. Supabase Realtime on that table makes it live, so there's nothing else to send.
+- `renderNotification` turns type + payload into text. Keep all wording here so the frontend never builds sentences itself. Suggested text:
 
-## Part 3: Trust graph (Sybil defense)
-- **Build a demo network:** ~100 humans (a few roots, realistic clusters like families, friend groups and coworkers, many links between them) plus an **AI ring of ~20 accounts**: densely connected to each other but attached to the real network through **one bridge human**.
-- **SybilRank** (`/graph/sybilrank.py`, ~50 lines): start trust at the roots, spread it with short random walks (about log(n) steps), normalize by node degree, rank everyone. The AI ring should land at the bottom.
-- **Don't** use a hop-count check: the fake cluster reaches everyone through its bridge, so hop counts look normal.
-- Output `graph.json`:
-  ```json
-  { "nodes": [{ "id": "u1", "label": "Ana", "type": "root|human|ai", "trust": 0.42, "flagged": false }],
-    "edges": [{ "source": "u1", "target": "u2", "bridge": false }] }
-  ```
-- **Visualization page:** nodes coloured by trust (green = high, red = low), roots marked, **bridge edge highlighted in red**, flagged cluster circled. Add a button "Run trust scoring" that animates from the normal view to the flagged view. This is a key shot in the video.
-- Message to show on screen: flagged accounts are **re-verified, not deleted** (real isolated communities can look like this too), and the bridge human **loses vouching rights**.
+| type | title | body |
+|---|---|---|
+| verification_request | "{newcomerName} wants you to vouch for them" | "They say you're their {relation}. Answer 5 questions together to confirm you share a life." |
+| request_declined | "Request declined" | "{memberName} didn't accept. Try someone else who knows you." |
+| request_expired | "Request expired" | "Your request wasn't answered in time." |
+| challenge_ready | "Your challenge is ready" | "Get ready: 5 questions, 20 seconds each, answered separately." |
+| challenge_result | "Passed" / "Not passed" | from `outcome` and Raisa's `reasons` |
+| vouch_confirmed | "{voucherName} vouched for you" | "{vouchCount} of {required} vouches." |
+| became_member | "Welcome. You're human." | "People who remember you vouched for you. You can now vouch for others." |
+| reverification_required | "Please re-verify your account" | "Your connections look unusual. Pass a challenge with someone outside your usual circle before {deadline}." |
+| reverification_passed | "You're verified again" | "Thanks. Your account is back to normal." |
+| account_removed | "Your account was removed" | "It couldn't be re-verified." |
+| vouchee_removed | "Someone you vouched for was removed" | "{voucheeName} turned out not to be who they claimed. Your trust went down by {trustDelta}." |
+| vouching_restricted | "You can't vouch for new people" | "{reason}" |
+| direct_add_revoked | "Direct adding paused" | "Several people you added were removed. You're still verified, but new people must go through vouching." |
+| vouch_revoked | "You lost a vouch" | "{voucherName} was removed, so their vouch no longer counts. You have {vouchCount} of {required}." |
 
-## Part 4: Demo data (in `/web/demo/`)
-Raisa is filming two real people answering the questions. She'll give you their answers. Use them to make:
-- `human-pair.json`: questions + both people's answers → must score **PASS** with at least one visible rare match.
-- `ai-attempt.json`: same questions; the "AI" answers are the LLM's own guesses → matches only common answers → **REJECTED**.
-- Cache the scoring results for these two files so the video never depends on a live LLM call.
+- `GET /api/me/notifications` (newest first, max 50) and `POST /api/me/notifications/read`.
+- Push to `main` early, even before the rendering is finished.
 
-## Defaults (unless the team decides otherwise)
-- 3 vouches to become a member. 5 questions, 3 slots each. Community: Romanian.
+## Step 2: Demo network (`/graph/seed_demo_network.py`)
+Insert into Supabase (users + vouches + relations), all tagged `name` prefix `demo_` so it can be wiped and re-seeded:
+- **5 roots.**
+- **~100 humans** in realistic clusters: families (4–6 people, densely linked), friend groups, coworkers, a dorm. Many links **between** clusters (cousins in other cities, coworkers who are also friends). Every human has ≥3 vouches.
+- **One "remote village"** of ~8 real humans attached by only 2 links. This is the honest hard case: it should get flagged but then **pass re-verification**.
+- **An AI ring of ~20 accounts:** densely vouched among themselves, attached to the human network through **one bridge human** who vouched for 2 of them.
+- Also a `--reset` flag that deletes all `demo_` rows.
+
+## Step 3: SybilRank (`/graph/sybilrank.py`)
+1. Load all users with status `member`, `pending` or `flagged`, and all **active** vouches. Build an **undirected** NetworkX graph (a vouch is a relationship).
+2. **Trust propagation** (SybilRank, Cao et al. NSDI 2012):
+   - Start: total trust `T = number of nodes`, split equally among roots; everyone else 0.
+   - Repeat `k = ceil(log2(n))` times: each node gives its trust **split equally to its neighbours** (`new[v] = sum(old[u] / deg(u) for u in neighbours(v))`).
+   - Stopping early matters: walks don't have time to cross the narrow bridge into the fake cluster, so it ends up with very little trust. Don't run it to convergence, because then everything evens out.
+   - Final score: `trust[v] / deg(v)` (degree-normalized so popular people aren't automatically trusted).
+3. Write `trust_score` back to `users` (batch update).
+4. **Flagging:**
+   - Rank by `trust_score - trust_penalty`. Candidates are the nodes below a cutoff: start with **trust < 20% of the median member trust**.
+   - Take the subgraph of candidates and find connected components with **≥ 3 nodes**. Each is a suspicious cluster. Lone low-trust nodes are usually just newcomers: ignore them.
+   - **Bridge** = nodes *outside* the cluster that have an active vouch edge *into* it.
+   - Skip clusters that already have an open flag with the same members.
+   - Insert a `flags` row (member_ids, bridge_ids, avg_trust, status `open`, `deadline = now + REVERIFY_DEADLINE_HOURS`).
+   - Never flag roots.
+5. Also write `/web/public/graph.json` (nodes with id, label, type, trust and flagged; edges with `bridge: true` on bridge edges) for the graph visualization later.
+6. Print a summary: `N nodes, M flags, cluster sizes, bridge ids`.
+
+**Check:** on the demo network, the AI ring should be flagged, the bridge human identified and the village flagged too. **No** normal family or friend group should be flagged. If one is, adjust the cutoff or the number of steps.
+
+## Step 4: Flag → re-verify (`/web/lib/defense.ts`)
+`POST /api/admin/flags/:id/open` (or automatically after sybilrank creates the flag):
+1. Set every member of the flag to status `flagged` and `can_vouch = false` (frozen while under review, so a suspected fake can't vouch in new fakes).
+2. `notify(each, "reverification_required", { flagId, deadline })`.
+3. Flag status `reverifying`.
+
+The flagged user then starts a re-verify through Irina's flow: `createJoinRequest({ kind: "reverify", ... })`. Irina already blocks members of the same flag from vouching for each other.
+
+`handleChallengeFinished(challenge)` (Irina calls it for `kind = "reverify"`):
+- `passed` → the user is cleared: status `member`, restore `can_vouch` (unless they're a bridge, see step 6), `notify(user, "reverification_passed")`. **No** new vouch is created; this only clears the flag for that person.
+- `failed` / `suspicious` → nothing yet. They can try again until the deadline.
+- If every member of the flag has been cleared → flag status `cleared`.
+
+## Step 5: Resolve and remove
+`resolveFlag(flagId, { force })` runs when the deadline has passed (lazy check from `/api/admin/flags`, or the admin button with `force: true` for the demo):
+1. Members who passed re-verification stay. Everyone else in the flag is **confirmed fake**.
+2. If nobody is left → flag `cleared`. Otherwise flag `confirmed_fake`, then `removeUsers(fakeIds, "failed re-verification")`.
+
+`removeUsers(ids, reason)`:
+1. Set status `removed`, `can_vouch = false`.
+2. `revokeVouches({ voucherId })` and `revokeVouches({ voucheeId })` for each removed user, with the reason.
+3. `notify(each, "account_removed", { reason })`.
+4. **Cascade:** everyone who had a vouch *from* a removed user (and isn't removed themselves) → `recountVouches(user)`. If they lost a vouch, `notify(user, "vouch_revoked", {...})`. If they drop below 3 vouches, Irina's `recountVouches` sets them back to `pending`, and they need a new vouch from a real member.
+5. Apply penalties (step 6).
+6. Re-run `sybilrank.py` (the graph changed).
+
+We set status `removed`; we don't delete rows. That keeps the history for the penalties and the audit log, and a removal can be undone if it was a mistake.
+
+## Step 6: Penalties (what makes collusion costly)
+For each removed user, look at who vouched for them (vouchers **outside** the removed set):
+- `strikes += 1`, `trust_penalty += 0.2` (tune), insert a `trust_events` row, and `notify(voucher, "vouchee_removed", { voucheeName, trustDelta })`.
+- **Bridge users** (in `flags.bridge_ids`): `can_vouch = false` right away, `notify(voucher, "vouching_restricted", { reason: "You vouched for accounts that turned out to be fake." })`. They stay human members: they just can't let anyone else in.
+- **2+ strikes** (any user): `can_vouch = false`, `notify("vouching_restricted", { reason: "Several people you vouched for were removed." })`.
+- **Roots:** never removed or demoted. If **2+ people they added directly** were removed → `can_add_directly = false`, `notify(root, "direct_add_revoked")`.
+- Don't send the same restriction notification twice.
+
+## Step 7: Admin routes (for testing and the demo)
+Protect them with an `ADMIN_TOKEN` header from `.env.local`.
+- `POST /api/admin/trust/run`: runs `sybilrank.py` (child process, locally only; fine for the hackathon).
+- `GET /api/admin/flags`: open flags with members, bridges and deadline.
+- `POST /api/admin/flags/:id/open`, `POST /api/admin/flags/:id/resolve?force=1`
+- `POST /api/admin/demo/reset`: reseeds the demo network.
+
+---
+
+## How to test your part
+`/graph/test_defense.py` (or a TS script), on a freshly seeded demo network:
+1. SybilRank flags the AI ring and identifies the bridge human. No normal family is flagged.
+2. The village is flagged; 6 of its 8 people pass re-verification → after resolve, only the 2 who didn't are removed (or everyone passes and the flag is `cleared`).
+3. Resolving the AI ring flag: all 20 are `removed`, all their vouches are revoked, the bridge human has `can_vouch = false` and got `vouchee_removed` plus `vouching_restricted`.
+4. A human vouched for by one AI account gets `vouch_revoked`, and drops to `pending` if below 3 vouches.
+5. A root whose 2 direct adds were removed gets `can_add_directly = false` but stays `member`.
+6. Running sybilrank again after removal creates **no** new flag for the same cluster.
+7. Every notification type renders with no `{placeholder}` left in the text.
 
 ## Done means
-- `/api/questions` and `/api/score` return the agreed shapes.
-- Human pair passes and the AI attempt fails, every time, in demo mode.
-- The graph page clearly shows the AI ring flagged behind a red bridge.
+From the admin routes alone, you can run the whole demo story: seed → run trust → AI ring flagged with the bridge marked → force resolve → ring removed → bridge restricted → notifications in everyone's inbox → `graph.json` updated.
 
 ## Don't spend time on
-Scaling, real-time graph updates, perfect prompt tuning for every culture, any edge case that won't be in the video.
+Email or push notifications (in-app only), a scheduler (lazy checks and admin buttons are fine), perfect cutoffs for large graphs.

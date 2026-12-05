@@ -9,11 +9,13 @@ export type NetUser = {
   is_root: boolean; strikes: number; can_vouch: boolean; can_add_directly: boolean;
   vouch_count: number; trust_score: number; trust_penalty: number; displayed_trust: number;
   risk: number; risk_band: RiskBand; human: boolean;
-  trust: number; parts: { network: number; vouches: number; activity: number };
+  trust: number; parts: { network: number; vouches: number; activity: number; vetted: number };
+  adds: { strikes: number; restricted: number; review: number; unverified: number };
   gateway_status: "member" | "under_review" | "pending" | "removed";
   flag_id: string | null; demo: boolean;
 };
-export type NetEdge = { source: string; target: string; relation: string; direct_add: boolean; bridge: boolean };
+/** weight: how much this vouch counts toward the vouchee's trust (0..1, the voucher's own standing). */
+export type NetEdge = { source: string; target: string; relation: string; direct_add: boolean; bridge: boolean; weight: number };
 export type NetFlag = {
   id: string; member_ids: string[]; bridge_ids: string[]; avg_trust: number | null;
   status: "open" | "reverifying" | "confirmed_fake" | "cleared";

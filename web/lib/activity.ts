@@ -4,6 +4,8 @@
 // reason "app:<appId>:<event>", next to the penalty log, so it needs no schema change.
 import "server-only";
 import { supabaseAdmin } from "./supabase";
+import { vouchWeights, type TrustExtras } from "./risk";
+import type { User } from "./types";
 
 export const ACTIVITY_WINDOW_DAYS = 90;
 
@@ -39,6 +41,34 @@ export async function reportActivity(userId: string, appId: string, event: Activ
   const { error: e2 } = await sb.from("trust_events").insert({ user_id: userId, delta: rule.delta, reason });
   if (e2) throw e2;
   return rule.delta;
+}
+
+/** Summed voucher weight per user (risk.ts voucherWeight), from active vouches. All users when ids is omitted. */
+export async function vouchWeightSums(userIds?: string[]): Promise<Map<string, number>> {
+  const sb = supabaseAdmin();
+  const vouches: { voucher_id: string; vouchee_id: string }[] = [];
+  for (let from = 0; ; from += 1000) {
+    let q = sb.from("vouches").select("voucher_id,vouchee_id").eq("revoked", false).range(from, from + 999);
+    if (userIds) q = q.in("vouchee_id", userIds);
+    const { data, error } = await q;
+    if (error) throw error;
+    vouches.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  const ids = [...new Set(vouches.map((v) => v.voucher_id))];
+  const byId = new Map<string, Pick<User, "is_root" | "trust_score" | "trust_penalty" | "status">>();
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await sb.from("users").select("id,is_root,trust_score,trust_penalty,status").in("id", ids.slice(i, i + 200));
+    if (error) throw error;
+    for (const u of data ?? []) byId.set(u.id, u);
+  }
+  return vouchWeights(vouches, byId);
+}
+
+/** Everything computeRisk needs besides the user row, for these users (or everyone). */
+export async function trustExtras(userIds?: string[]): Promise<(id: string) => TrustExtras> {
+  const [activity, weights] = await Promise.all([activitySums(userIds), vouchWeightSums(userIds)]);
+  return (id) => ({ activity: activity.get(id) ?? 0, vouchWeight: weights.get(id) ?? 0 });
 }
 
 /** Sum of app activity per user over the last ACTIVITY_WINDOW_DAYS (all users when ids is omitted). */

@@ -1,7 +1,7 @@
 // GET /api/admin/network: everything the network page needs in one call.
 // Users (with risk), active vouches (with bridge marks) and all flags.
 import { errorResponse, requireAdmin } from "@/lib/admin";
-import { computeRisk } from "@/lib/risk";
+import { computeRisk, voucherWeight, vouchWeights } from "@/lib/risk";
 import { activitySums } from "@/lib/activity";
 import { displayName } from "@/lib/notifications";
 import { supabaseAdmin } from "@/lib/supabase";
@@ -34,23 +34,26 @@ export async function GET(req: Request) {
     const flagOf = new Map<string, string>();
     for (const f of active) for (const m of f.member_ids) flagOf.set(m, f.id);
     const bridgeEdge = new Set(active.flatMap((f) => f.bridge_ids.flatMap((b) => f.member_ids.map((m) => `${b}>${m}`))));
+    const byId = new Map(users.map((u) => [u.id, u]));
+    const weights = vouchWeights(vouches, byId);
 
     return Response.json({
       generated_at: new Date().toISOString(),
       users: users.map((u) => {
-        const r = computeRisk(u, activity.get(u.id) ?? 0);
+        const r = computeRisk(u, { activity: activity.get(u.id) ?? 0, vouchWeight: weights.get(u.id) ?? 0 });
         return {
           id: u.id, name: displayName(u.name), public_id: u.public_id, status: u.status,
           is_root: u.is_root, strikes: u.strikes, can_vouch: u.can_vouch, can_add_directly: u.can_add_directly,
           vouch_count: u.vouch_count, trust_score: u.trust_score, trust_penalty: u.trust_penalty,
           displayed_trust: u.displayed_trust, risk: r.risk, risk_band: r.riskBand, human: r.human,
-          trust: r.trust, parts: r.parts,
+          trust: r.trust, parts: r.parts, adds: r.adds,
           gateway_status: r.status, flag_id: flagOf.get(u.id) ?? null, demo: u.name.startsWith("demo_"),
         };
       }),
       edges: vouches.map((v) => ({
         source: v.voucher_id, target: v.vouchee_id, relation: v.relation_type,
         direct_add: v.challenge_id === null, bridge: bridgeEdge.has(`${v.voucher_id}>${v.vouchee_id}`),
+        weight: (() => { const w = byId.get(v.voucher_id); return w ? Math.round(voucherWeight(w) * 100) / 100 : 0; })(),
       })),
       flags,
     });

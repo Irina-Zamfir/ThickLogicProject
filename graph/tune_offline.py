@@ -24,7 +24,7 @@ for seed in seeds:
     lowest = sorted((score[v], group(v), net.nodes[v]["cluster"]) for v in g
                     if group(v) in ("human", "bridge", "victim"))[:2]
     good = (len(clusters) == 2 and ring and len(ring["member_ids"]) == 20 and village
-            and len(village["member_ids"]) == 8
+            and len(village["member_ids"]) == len(net.keys("village"))
             and [group(b) for b in ring["bridge_ids"]] == ["bridge"])
     ok += bool(good)
     print(f"seed {seed:2}: {'OK ' if good else 'BAD'} flags={[sorted(s) for s in found]} "

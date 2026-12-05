@@ -13,8 +13,8 @@ const migration = readFileSync(
   new URL("../../supabase/migrations/20261205120000_question_bank.sql", import.meta.url), "utf8");
 
 describe("question bank content (A3)", () => {
-  test("has all 119 questions with unique ids", () => {
-    expect(bank).toHaveLength(119);
+  test("has all 156 questions with unique ids", () => {
+    expect(bank).toHaveLength(156);
     expect(new Set(bank.map((q) => q.id)).size).toBe(bank.length);
   });
 
@@ -27,8 +27,16 @@ describe("question bank content (A3)", () => {
     expect(ANSWER_TYPES).toContain(q.answerType);
   });
 
-  test("culture questions are shared by every relation", () => {
-    for (const q of bank.filter((q) => q.level === "culture")) expect(q.relation).toBeNull();
+  // Culture used to be one shared pool about "your family", which a friend or coworker pair
+  // can't match on. Each relation now has culture questions about the world the two share.
+  test("every relation has its own culture questions, none shared", () => {
+    expect(bank.filter((q) => q.level === "culture" && q.relation === null)).toHaveLength(0);
+    for (const r of RELATION_TYPES) expect(bank.filter((q) => q.level === "culture" && q.relation === r).length).toBeGreaterThanOrEqual(3);
+  });
+
+  test("only family relations get family-custom questions", () => {
+    const family = new Set(["mother", "father", "sibling", "grandparent", "cousin", "aunt_uncle"]);
+    for (const q of bank.filter((q) => /family/i.test(q.text) && q.level === "culture")) expect(family.has(q.relation!)).toBe(true);
   });
 
   test.each(RELATION_TYPES.flatMap((r) => CHALLENGE_KINDS.map((k) => [r, k] as const)))(

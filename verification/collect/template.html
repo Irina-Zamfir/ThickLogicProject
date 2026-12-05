@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory Pairs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;500;700&display=swap">
+<style>
+/* VOICE everyday, warm but careful: people share private memories here
+   IDEA a Romanian ie blouse: white linen, black and red cross-stitch bands
+   PICTURE the stitched band at the top, and the question card with its 20 s ring
+   COLOUR white linen ground, near-black ink, embroidery red accent, thread grey; night is black linen with the same red
+   TYPE Work Sans 700 for titles + Work Sans 400
+   LAYOUT one calm column for the task (join, answer); on home the task left and the network right, stacked below 760px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121110);--ink:light-dark(#161514,#f2efea);--mut:light-dark(#5f5a55,#aaa39b);--red:light-dark(#c4122f,#f0485e);--line:light-dark(#e3ded8,#34302c);--panel:light-dark(#faf8f5,#1b1917);--on:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Work Sans",system-ui,sans-serif;overflow-x:clip}
+.stitch{display:block;width:100%;height:44px;color:var(--ink)}
+.stitch .r{color:var(--red)}
+.wrap{max-width:1080px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px) 64px}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance;font-weight:700}
+h2{font-size:22px;line-height:1.2;margin:0 0 12px;font-weight:700}
+h3{font-size:17px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:66ch}
+.lede{color:var(--mut);margin-bottom:28px}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,28px)}
+.col{max-width:640px}
+label{display:block;font-weight:500;margin:16px 0 6px}
+input[type=text],select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;min-height:46px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid color-mix(in srgb,var(--red) 55%,transparent);outline-offset:2px}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:400;margin-top:18px}
+.check input{width:22px;height:22px;margin-top:2px;accent-color:var(--red);flex:none}
+.hint{font-size:14px;color:var(--mut);margin-top:6px}
+button{font:inherit;font-weight:700;min-height:46px;padding:10px 18px;border-radius:999px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.alt{background:transparent;color:var(--ink)}
+button.red{background:var(--red);border-color:var(--red);color:var(--on)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:20px}
+.notice{border-left:4px solid var(--red);padding:4px 0 4px 14px;margin:0 0 18px}
+.notice li{margin-bottom:4px}
+.err{color:var(--red);font-weight:500;margin-top:12px}
+ul.plain{list-style:none;padding:0;margin:0}
+.item{display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:space-between;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.item .who{font-weight:700}
+.item .meta{color:var(--mut);font-size:14px}
+.tag{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;border:1.5px solid currentColor;white-space:nowrap}
+.tag.ok{color:var(--ink)}
+.tag.wait{color:var(--mut)}
+.tag.you{color:var(--red)}
+.node{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.node:first-child{border-top:0}
+.dot{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;border:2px solid var(--ink)}
+.dot.root{background:var(--red);border-color:var(--red);color:var(--on)}
+.trust{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar{height:6px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ink)}
+.bar i.root{background:var(--red)}
+.quiz{max-width:640px;margin:0 auto}
+.qhead{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:14px}
+.step{color:var(--mut);font-weight:500;white-space:nowrap}
+.ring{width:84px;height:84px;flex:none;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:26px;font-variant-numeric:tabular-nums}
+.qtext{font-size:clamp(22px,3.4vw,30px);line-height:1.2;font-weight:700;letter-spacing:-.01em;margin:0 0 18px;text-wrap:balance}
+.slots input{margin-bottom:10px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:12px;margin-bottom:18px}
+.stats div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stats b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stats span{font-size:14px;color:var(--mut)}
+textarea{width:100%;min-height:160px;font:13px/1.4 ui-monospace,Consolas,monospace;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px}
+.scroll{overflow-x:auto}
+@media(prefers-reduced-motion:reduce){.ring circle{transition:none!important}}
+</style>
+</head>
+<body>
+<svg class="stitch" aria-hidden="true" preserveAspectRatio="none">
+  <defs>
+    <pattern id="xs" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></pattern>
+    <pattern id="motif" width="96" height="44" patternUnits="userSpaceOnUse">
+      <g fill="url(#xs)"><rect x="0" y="0" width="96" height="6"/><rect x="0" y="38" width="96" height="6"/></g>
+      <g class="r" fill="url(#xs)"><path d="M48 8l14 14-14 14-14-14z"/><rect x="12" y="18" width="12" height="8"/><rect x="72" y="18" width="12" height="8"/></g>
+    </pattern>
+  </defs>
+  <rect width="100%" height="44" fill="url(#motif)"/>
+</svg>
+<main class="wrap" id="app"><h1>Memory pairs</h1><p class="lede">Loading…</p></main>
+<script>
+const BANK = /*BANK*/;
+</script>
+<script>
+{
+const app = document.getElementById("app");
+const RELS = [["mother","my mother"],["father","my father"],["sibling","my brother or sister"],["grandparent","my grandparent"],["cousin","my cousin"],["aunt_uncle","my aunt or uncle"],["partner","my partner"],["friend","my friend"],["roommate","my roommate"],["classmate","my classmate"],["teacher","my teacher"],["coworker","my coworker"],["neighbor","my neighbour"]];
+const RELNAME = Object.fromEntries(RELS);
+const MIX = [["culture",1],["history",2],["recent",1],["perspective",1]];
+const SECONDS = 30, SLOTS = 3, NEED = 3;
+const S = {db:null,user:null,me:null,owner:false,rootId:null,people:{},loaded:false,slow:false,view:"home",err:"",busy:false,run:null,exportText:""};
+
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const initial = (n) => esc((String(n || "?").trim()[0] || "?").toUpperCase());
+const nameOf = (id) => S.people[id]?.name || "Someone";
+const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const fill = (t, n) => t.replaceAll("[NEWCOMER]", n.newcomer).replaceAll("[MEMBER]", n.member);
+
+function pool(rel, level) {
+  const ro = BANK.romanian, list = [];
+  for (const [key, slug] of [[rel, rel], ["_any", "any"]]) {
+    (ro[key]?.[level] || []).forEach((q, i) => list.push({ id: `ro-${slug}-${level}-${String(i + 1).padStart(2, "0")}`, level, answerType: q.answerType, tpl: q.text, own: key === rel }));
+  }
+  return list;
+}
+function pickQuestions(rel, names) {
+  const out = [];
+  for (const [level, need] of MIX) {
+    const p = pool(rel, level);
+    const chosen = [...shuffle(p.filter((q) => q.own)), ...shuffle(p.filter((q) => !q.own))].slice(0, need);
+    for (const q of chosen) out.push({ id: q.id, level, answerType: q.answerType, text: fill(q.tpl, names) });
+  }
+  return out;
+}
+
+function pairs() {
+  const out = [];
+  for (const [id, p] of Object.entries(S.people)) {
+    for (const [pid, r] of Object.entries(p.requests || {})) {
+      out.push({ pid, newcomer: id, member: r.member, relation: r.relation, questions: r.questions || [], at: r.at || "",
+        newcomerDone: !!p.done?.[pid], memberDone: !!S.people[r.member]?.done?.[pid] });
+    }
+  }
+  return out.sort((a, b) => (a.at < b.at ? 1 : -1));
+}
+const complete = (p) => p.newcomerDone && p.memberDone;
+function vouches(id) { return pairs().filter((p) => p.newcomer === id && complete(p)).length; }
+function inNetwork(id) { return id === S.rootId || pairs().some((p) => complete(p) && (p.newcomer === id)); }
+
+let queue = Promise.resolve();
+function saveMe(patch) {
+  const run = async () => {
+    const ref = S.db.doc("people/" + S.me);
+    const cur = JSON.parse(JSON.stringify(S.people[S.me] || {}));
+    const next = { ...cur, ...patch };
+    for (const k of ["requests", "done"]) if (patch[k]) next[k] = { ...(cur[k] || {}), ...patch[k] };
+    await ref.set(next);
+    S.people[S.me] = next;
+  };
+  queue = queue.then(run, run);
+  return queue;
+}
+function failText(e) {
+  if (e?.code === "invalid_argument") return "Your access lets you look but not save. Ask Raisa to invite you to this page as an Editor, then reload.";
+  if (e?.code === "quota_exceeded") return "The page's storage is full. Tell Raisa.";
+  return "Couldn't save just now. Check your connection and try again.";
+}
+
+function render() {
+  if (S.run) return renderQuiz();
+  if (!S.db) { app.innerHTML = `<h1>Memory pairs</h1><p class="lede">${S.loaded ? "Sign in to claude.ai to take part. Answers are saved to your account's access on this page." : "Connecting…"}</p>`; return; }
+  if (!S.loaded) { app.innerHTML = `<h1>Memory pairs</h1><p class="lede">${S.slow ? "The answers store can't be reached yet. Keep this page open; it will fill in when it connects." : "Loading the network…"}</p>`; return; }
+  if (!S.rootId) { app.innerHTML = S.owner ? setupRootView() : `<h1>Memory pairs</h1><p class="lede">This isn't open yet. Raisa needs to set herself up as the root first.</p>`; return; }
+  const meDoc = S.people[S.me];
+  if (!meDoc?.consentAt || S.view === "new") { app.innerHTML = joinView(meDoc); return; }
+  app.innerHTML = homeView();
+}
+
+function setupRootView() {
+  return `<div class="col"><h1>Start the network</h1>
+  <p class="lede">You're the owner, so you become the root: trusted at 100%, verified in real life. Everyone else joins by pairing with someone already in.</p>
+  <form id="rootForm" class="panel"><label for="rootName">Your name, as partners know you</label>
+  <input type="text" id="rootName" maxlength="40" value="Raisa" required>
+  <div class="row"><button class="red" ${S.busy ? "disabled" : ""}>Become the root</button></div>${S.err ? `<p class="err">${esc(S.err)}</p>` : ""}</form></div>`;
+}
+
+function joinView(meDoc) {
+  const again = !!meDoc?.consentAt;
+  const partners = Object.keys(S.people).filter((id) => id !== S.me && inNetwork(id));
+  const opts = partners.map((id) => `<option value="${esc(id)}">${esc(nameOf(id))}${id === S.rootId ? " (root)" : ""}</option>`).join("");
+  return `<div class="col"><h1>${again ? "Pair with someone else" : "Answer together, separately"}</h1>
+  <p class="lede">You and someone who knows you get the same 5 questions about your shared life. You each answer alone, with 30 seconds a question and up to 3 short answers. Nobody scores anything yet: answers are collected to test how well real pairs match.</p>
+  <form id="joinForm" class="panel">
+  ${again ? "" : `<div class="notice"><h3>Before you start</h3><ul>
+    <li>Saved: the name you type, your partner, your relationship, your answers and how long each took.</li>
+    <li>Only Raisa, who runs this page, can read the answers. Your partner never sees yours, and you never see theirs.</li>
+    <li>It's for the ThickLogic hackathon project, to test the verification step. Answers may be quoted, without names, in the demo.</li>
+    <li>Skip anything too private: a blank answer is fine. Ask Raisa to delete your answers at any time.</li></ul></div>
+  <label for="myName">Your first name or nickname</label>
+  <input type="text" id="myName" maxlength="40" autocomplete="given-name" required>
+  <p class="hint">It's put into the questions, so use the name your partner calls you.</p>`}
+  <label for="partner">Pair with</label>
+  ${partners.length ? `<select id="partner" required>${opts}</select>` : `<p class="hint">Nobody you can pair with yet.</p>`}
+  <label for="rel">They are…</label>
+  <select id="rel" required>${RELS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")}</select>
+  <p class="hint">Pick what they are to you. If none fits, pick the closest.</p>
+  ${again ? "" : `<label class="check"><input type="checkbox" id="consent" required> <span>I agree to my answers being saved and used as described above.</span></label>`}
+  <div class="row"><button class="red" ${S.busy || !partners.length ? "disabled" : ""}>Create the pair and answer</button>${again ? `<button type="button" class="alt" id="cancelNew">Back</button>` : ""}</div>
+  ${S.err ? `<p class="err">${esc(S.err)}</p>` : ""}</form></div>`;
+}
+
+function pairLine(p) {
+  const meNew = p.newcomer === S.me, other = meNew ? p.member : p.newcomer;
+  const myDone = meNew ? p.newcomerDone : p.memberDone, theirDone = meNew ? p.memberDone : p.newcomerDone;
+  const rel = meNew ? RELNAME[p.relation] : `you're their ${(RELNAME[p.relation] || "").replace("my ", "")}`;
+  let tag = `<span class="tag ok">Both answered</span>`;
+  if (!myDone) tag = `<button class="red" data-answer="${esc(p.pid)}">Answer now</button>`;
+  else if (!theirDone) tag = `<span class="tag wait">Waiting for ${esc(nameOf(other))}</span>`;
+  return `<li class="item"><div><div class="who">${esc(nameOf(other))}</div><div class="meta">${esc(rel)}</div></div>${tag}</li>`;
+}
+
+function homeView() {
+  const mine = pairs().filter((p) => p.newcomer === S.me || p.member === S.me);
+  const todo = mine.filter((p) => (p.newcomer === S.me ? !p.newcomerDone : !p.memberDone));
+  const v = S.me === S.rootId ? null : vouches(S.me);
+  const net = Object.keys(S.people).filter(inNetwork).sort((a, b) => (a === S.rootId ? -1 : b === S.rootId ? 1 : vouches(b) - vouches(a)));
+  const waiting = Object.keys(S.people).filter((id) => !inNetwork(id));
+  const netRow = (id) => {
+    const root = id === S.rootId, n = vouches(id), pct = root ? 100 : Math.round(Math.min(n, NEED) / NEED * 100);
+    return `<div class="node"><span class="dot ${root ? "root" : ""}">${initial(nameOf(id))}</span><div><div class="who">${esc(nameOf(id))}${id === S.me ? " (you)" : ""}</div><div class="bar"><i class="${root ? "root" : ""}" style="width:${pct}%"></i></div></div><span class="trust">${root ? "Root · 100%" : `${n} of ${NEED} vouches`}</span></div>`;
+  };
+  return `<h1>Hi ${esc(nameOf(S.me))}</h1>
+  <p class="lede">${todo.length ? `You have ${todo.length === 1 ? "a pair" : todo.length + " pairs"} to answer. Answer alone, and don't compare notes until you've both finished.` : v === null ? "You're the root. Share this page and invite people as Editors; they pair with you first." : `You have ${v} of ${NEED} vouches. Pair with more people already in the network.`}</p>
+  <div class="grid"><section class="panel"><h2>Your pairs</h2>
+    ${mine.length ? `<ul class="plain">${mine.map(pairLine).join("")}</ul>` : `<p class="hint">No pairs yet. Someone in the network can pair with you, or you can start one.</p>`}
+    <div class="row"><button class="alt" id="newPair">Pair with someone else</button></div></section>
+  <section class="panel"><h2>Who's in</h2>${net.map(netRow).join("")}
+    ${waiting.length ? `<p class="hint" style="margin-top:12px">Still finishing a first pair: ${waiting.map((id) => esc(nameOf(id))).join(", ")}.</p>` : ""}</section></div>
+  ${S.owner ? adminView() : ""}`;
+}
+
+function adminView() {
+  const all = pairs(), done = all.filter(complete);
+  return `<section class="panel" style="margin-top:28px"><h2>Collected answers</h2>
+  <div class="stats"><div><b>${Object.keys(S.people).length}</b><span>people</span></div><div><b>${all.length}</b><span>pairs started</span></div><div><b>${done.length}</b><span>pairs complete</span></div></div>
+  <p>Only you can read answers. Export the complete pairs in the shape <code>scoreChallenge</code> takes, then score them in a batch.</p>
+  <div class="row" style="margin-top:0"><button id="exportBtn" ${done.length ? "" : "disabled"}>Export complete pairs</button><button class="alt" id="copyBtn" ${S.exportText ? "" : "disabled"}>Copy</button></div>
+  ${S.exportText ? `<textarea id="exportBox" readonly aria-label="Exported answers">${esc(S.exportText)}</textarea>` : ""}
+  ${S.err ? `<p class="err">${esc(S.err)}</p>` : ""}
+  <div class="scroll" style="margin-top:16px"><ul class="plain">${all.map((p) => `<li class="item"><div><div class="who">${esc(nameOf(p.newcomer))} + ${esc(nameOf(p.member))}</div><div class="meta">${esc(nameOf(p.member))} is ${esc(nameOf(p.newcomer))}'s ${esc((RELNAME[p.relation] || p.relation).replace("my ", ""))} · ${esc(String(p.at).slice(0, 10))}</div></div><span class="tag ${complete(p) ? "ok" : "wait"}">${complete(p) ? "Complete" : `${(p.newcomerDone ? 1 : 0) + (p.memberDone ? 1 : 0)} of 2 answered`}</span></li>`).join("") || `<li class="item meta">No pairs yet.</li>`}</ul></div></section>`;
+}
+
+// ---- answering ----
+let tick = null;
+function startRun(pid) {
+  const p = pairs().find((x) => x.pid === pid);
+  if (!p) return;
+  S.run = { pid, p, qi: -1, answers: [], seconds: [] };
+  render();
+}
+function renderQuiz() {
+  const r = S.run, other = r.p.newcomer === S.me ? r.p.member : r.p.newcomer;
+  if (r.qi === -1) {
+    app.innerHTML = `<div class="quiz"><h1>Ready, ${esc(nameOf(S.me))}?</h1>
+    <div class="panel"><p>5 questions about you and <b>${esc(nameOf(other))}</b>. For each one you have <b>30 seconds</b> and up to <b>3 short answers</b>: a word or a few words each.</p>
+    <p>Answer alone. Don't ask ${esc(nameOf(other))} or look anything up. Messy is fine: you're not meant to match word for word.</p>
+    <p class="hint">Leaving the page restarts these questions from the beginning.</p>
+    <div class="row"><button class="red" id="go">Start</button><button class="alt" id="quit">Not now</button></div></div></div>`;
+    return;
+  }
+  if (r.qi >= r.p.questions.length) {
+    app.innerHTML = `<div class="quiz"><h1>${r.saved ? "Saved. Thank you." : "Saving…"}</h1><div class="panel">
+    ${r.error ? `<p class="err">${esc(r.error)}</p><div class="row"><button class="red" id="retry">Try again</button></div>` : r.saved ? `<p>Your answers are in. Once ${esc(nameOf(other))} answers too, the pair is complete.</p><div class="row"><button id="home">Back to your pairs</button></div>` : `<p>One moment.</p>`}</div></div>`;
+    return;
+  }
+  const q = r.p.questions[r.qi];
+  const C = 2 * Math.PI * 36;
+  app.innerHTML = `<div class="quiz"><div class="qhead"><span class="step">Question ${r.qi + 1} of ${r.p.questions.length}</span>
+    <div class="ring" role="timer" aria-label="Seconds left"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="36" fill="none" stroke="var(--line)" stroke-width="7"/><circle id="arc" cx="42" cy="42" r="36" fill="none" stroke="var(--red)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="0" style="transition:stroke-dashoffset .2s linear"/></svg><b id="secs">${SECONDS}</b></div></div>
+    <p class="qtext">${esc(q.text)}</p>
+    <form id="qForm" class="slots">${Array.from({ length: SLOTS }, (_, i) => `<input type="text" id="a${i}" maxlength="80" autocomplete="off" aria-label="Answer ${i + 1}" placeholder="Answer ${i + 1}">`).join("")}
+    <div class="row"><button class="red">${r.qi === r.p.questions.length - 1 ? "Finish" : "Next"}</button></div></form></div>`;
+  document.getElementById("a0").focus();
+  const started = performance.now(), arc = document.getElementById("arc"), secs = document.getElementById("secs");
+  clearInterval(tick);
+  tick = setInterval(() => {
+    const used = (performance.now() - started) / 1000, left = Math.max(0, SECONDS - used);
+    secs.textContent = Math.ceil(left);
+    arc.setAttribute("stroke-dashoffset", String(C * (1 - left / SECONDS)));
+    if (left <= 0) nextQuestion(SECONDS);
+  }, 200);
+  r.started = started;
+}
+function nextQuestion(usedOverride) {
+  const r = S.run;
+  if (!r || r.qi < 0 || r.qi >= r.p.questions.length) return;
+  clearInterval(tick);
+  const vals = Array.from({ length: SLOTS }, (_, i) => (document.getElementById("a" + i)?.value || "").trim().slice(0, 80));
+  r.answers.push(vals);
+  r.seconds.push(Math.round((usedOverride ?? Math.min(SECONDS, (performance.now() - r.started) / 1000)) * 10) / 10);
+  r.qi++;
+  render();
+  if (r.qi >= r.p.questions.length) saveRun();
+}
+async function saveRun() {
+  const r = S.run;
+  r.error = "";
+  render();
+  const role = r.p.newcomer === S.me ? "newcomer" : "member";
+  try {
+    const ref = S.db.doc("answers/" + S.me);
+    const cur = await ref.get();
+    const body = cur.exists ? JSON.parse(JSON.stringify(cur.data())) : {};
+    body[r.pid] = { role, answers: r.answers, seconds: r.seconds, at: new Date().toISOString() };
+    await ref.set(body);
+    await saveMe({ done: { [r.pid]: new Date().toISOString() } });
+    r.saved = true;
+  } catch (e) { r.error = failText(e); }
+  render();
+}
+
+// ---- export (owner only) ----
+async function exportPairs() {
+  S.err = "";
+  try {
+    const snap = await S.db.collection("answers").get();
+    const ans = {};
+    snap.docs.forEach((d) => { if (d.exists) ans[d.id] = d.data(); });
+    const out = pairs().filter(complete).map((p) => {
+      const a = ans[p.newcomer]?.[p.pid], b = ans[p.member]?.[p.pid];
+      if (!a || !b) return null;
+      return { pairId: p.pid, relation: p.relation, names: { newcomer: nameOf(p.newcomer), member: nameOf(p.member) },
+        questions: p.questions, aiGuesses: p.questions.map(() => ["", "", ""]), answersA: a.answers, answersB: b.answers,
+        secondsA: a.seconds, secondsB: b.seconds, collectedAt: p.at };
+    }).filter(Boolean);
+    S.exportText = JSON.stringify(out, null, 2);
+  } catch (e) { S.err = "Couldn't read the answers. Try again."; }
+  render();
+}
+
+// ---- events ----
+app.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const f = ev.target;
+  if (f.id === "qForm") return nextQuestion();
+  if (S.busy) return;
+  S.err = "";
+  if (f.id === "rootForm") {
+    const name = document.getElementById("rootName").value.trim();
+    if (!name) return;
+    S.busy = true; render();
+    try {
+      await saveMe({ name, root: true, consentAt: new Date().toISOString() });
+      await S.db.doc("config/root").set({ id: S.me });
+      S.rootId = S.me;
+    } catch (e) { S.err = failText(e); }
+    S.busy = false; render();
+  }
+  if (f.id === "joinForm") {
+    const meDoc = S.people[S.me];
+    const name = meDoc?.consentAt ? meDoc.name : document.getElementById("myName").value.trim();
+    const member = document.getElementById("partner")?.value, relation = document.getElementById("rel").value;
+    if (!name || !member || !RELNAME[relation]) return;
+    const pid = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    const questions = pickQuestions(relation, { newcomer: name, member: nameOf(member) });
+    S.busy = true; render();
+    try {
+      await saveMe({ name, consentAt: meDoc?.consentAt || new Date().toISOString(), requests: { [pid]: { member, relation, questions, at: new Date().toISOString() } } });
+      S.busy = false; S.view = "home"; startRun(pid);
+    } catch (e) { S.err = failText(e); S.busy = false; render(); }
+  }
+});
+app.addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  if (b.dataset.answer) return startRun(b.dataset.answer);
+  if (b.id === "newPair") { S.view = "new"; S.err = ""; render(); }
+  if (b.id === "cancelNew") { S.view = "home"; S.err = ""; render(); }
+  if (b.id === "go") { S.run.qi = 0; render(); }
+  if (b.id === "quit" || b.id === "home") { clearInterval(tick); S.run = null; render(); }
+  if (b.id === "retry") saveRun();
+  if (b.id === "exportBtn") exportPairs();
+  if (b.id === "copyBtn") {
+    try { await navigator.clipboard.writeText(S.exportText); b.textContent = "Copied"; }
+    catch { const t = document.getElementById("exportBox"); t?.select(); b.textContent = "Press Ctrl+C"; }
+  }
+});
+app.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Enter" || !/^a[01]$/.test(ev.target.id || "")) return;
+  ev.preventDefault();
+  document.getElementById("a" + (Number(ev.target.id[1]) + 1))?.focus();
+});
+
+// ---- boot ----
+async function boot() {
+  render();
+  const [db, user] = await Promise.all([window.claude?.use?.("db") ?? null, window.claude?.use?.("user") ?? null]);
+  S.db = db; S.user = user;
+  if (!db || !user) { S.loaded = true; render(); return; }
+  S.me = await user.id();
+  S.owner = (await user.isOwner()) ?? false;
+  if (!S.me) { S.db = null; S.loaded = true; render(); return; }
+  let gotPeople = false, gotRoot = false;
+  const slowTimer = setTimeout(() => { S.slow = true; if (!S.run) render(); }, 10000);
+  const ready = () => { if (gotPeople && gotRoot) { clearTimeout(slowTimer); S.loaded = true; } if (!S.run) render(); };
+  const onErr = () => { clearTimeout(slowTimer); S.loaded = true; S.err = "Lost the connection to the answers store. Reload the page later."; if (!S.run) render(); };
+  const unsubPeople = db.collection("people").onSnapshot((snap) => {
+    const next = {};
+    snap.docs.forEach((d) => { if (d.exists) next[d.id] = d.data(); });
+    S.people = next;
+    if (!snap.metadata.fromCache) gotPeople = true;
+    ready();
+  }, onErr);
+  const unsubRoot = db.doc("config/root").onSnapshot((d) => {
+    S.rootId = d.exists ? String(d.data().id || "") || null : null;
+    if (!d.metadata.fromCache) gotRoot = true;
+    ready();
+  }, onErr);
+  window.addEventListener("pagehide", () => { unsubPeople(); unsubRoot(); });
+}
+boot();
+}
+</script>
+</body>
+</html>

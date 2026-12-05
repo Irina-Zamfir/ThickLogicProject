@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory Pairs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;500;700&display=swap">
+<style>
+/* VOICE everyday, warm but careful: people share private memories here
+   IDEA a Romanian ie blouse: white linen, black and red cross-stitch bands
+   PICTURE the stitched band at the top, and the question card with its 20 s ring
+   COLOUR white linen ground, near-black ink, embroidery red accent, thread grey; night is black linen with the same red
+   TYPE Work Sans 700 for titles + Work Sans 400
+   LAYOUT one calm column for the task (join, answer); on home the task left and the network right, stacked below 760px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121110);--ink:light-dark(#161514,#f2efea);--mut:light-dark(#5f5a55,#aaa39b);--red:light-dark(#c4122f,#f0485e);--line:light-dark(#e3ded8,#34302c);--panel:light-dark(#faf8f5,#1b1917);--on:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Work Sans",system-ui,sans-serif;overflow-x:clip}
+.stitch{display:block;width:100%;height:44px;color:var(--ink)}
+.stitch .r{color:var(--red)}
+.wrap{max-width:1080px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px) 64px}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance;font-weight:700}
+h2{font-size:22px;line-height:1.2;margin:0 0 12px;font-weight:700}
+h3{font-size:17px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:66ch}
+.lede{color:var(--mut);margin-bottom:28px}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,28px)}
+.col{max-width:640px}
+label{display:block;font-weight:500;margin:16px 0 6px}
+input[type=text],select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;min-height:46px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid color-mix(in srgb,var(--red) 55%,transparent);outline-offset:2px}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:400;margin-top:18px}
+.check input{width:22px;height:22px;margin-top:2px;accent-color:var(--red);flex:none}
+.hint{font-size:14px;color:var(--mut);margin-top:6px}
+button{font:inherit;font-weight:700;min-height:46px;padding:10px 18px;border-radius:999px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.alt{background:transparent;color:var(--ink)}
+button.red{background:var(--red);border-color:var(--red);color:var(--on)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:20px}
+.notice{border-left:4px solid var(--red);padding:4px 0 4px 14px;margin:0 0 18px}
+.notice li{margin-bottom:4px}
+.err{color:var(--red);font-weight:500;margin-top:12px}
+ul.plain{list-style:none;padding:0;margin:0}
+.item{display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:space-between;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.item .who{font-weight:700}
+.item .meta{color:var(--mut);font-size:14px}
+.tag{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;border:1.5px solid currentColor;white-space:nowrap}
+.tag.ok{color:var(--ink)}
+.tag.wait{color:var(--mut)}
+.tag.you{color:var(--red)}
+.tag.bad{color:var(--red)}
+.why{font-size:14px;color:var(--mut);margin-top:4px;max-width:52ch}
+.node{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.node:first-child{border-top:0}
+.dot{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;border:2px solid var(--ink)}
+.dot.root{background:var(--red);border-color:var(--red);color:var(--on)}
+.trust{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar{height:6px;border-radius:3px;background:var(--line);margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ink)}
+.bar i.root{background:var(--red)}
+.quiz{max-width:640px;margin:0 auto}
+.qhead{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:14px}
+.step{color:var(--mut);font-weight:500;white-space:nowrap}
+.ring{width:84px;height:84px;flex:none;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:26px;font-variant-numeric:tabular-nums}
+.qtext{font-size:clamp(22px,3.4vw,30px);line-height:1.2;font-weight:700;letter-spacing:-.01em;margin:0 0 18px;text-wrap:balance}
+.slots input{margin-bottom:10px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:12px;margin-bottom:18px}
+.stats div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stats b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stats span{font-size:14px;color:var(--mut)}
+textarea{width:100%;min-height:160px;font:13px/1.4 ui-monospace,Consolas,monospace;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px}
+.scroll{overflow-x:auto}
+.map{position:relative;height:clamp(300px,42vw,420px);margin:4px 0 8px}
+.map>svg{position:absolute;inset:0;width:100%;height:100%}
+.map text{font:600 13px "Work Sans",system-ui,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
+.map .pop{animation:pop .5s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mut)}
+.legend i{display:inline-block;width:22px;border-top:2px solid var(--ink);vertical-align:middle;margin-right:6px}
+.legend i.p{border-top:2px dashed var(--mut)}
+.toast{background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;margin:0 0 20px;font-weight:500;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.toast button{background:var(--bg);color:var(--ink);border-color:var(--bg);min-height:38px;padding:6px 14px}
+.wait-banner{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;border:2px solid var(--red);border-radius:14px;padding:16px 20px;margin:0 0 24px}
+.wait-banner b{font-size:20px;line-height:1.2}
+.topbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;margin:-8px 0 16px}
+.topbar button{min-height:40px;padding:6px 14px;font-size:15px}
+.topbar span{font-size:14px;color:var(--mut);margin-right:4px}
+.live{font-size:13px;color:var(--mut);display:inline-flex;align-items:center;gap:6px}
+.live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--red);animation:blink 2s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.ring circle{transition:none!important}.map .pop,.live::before{animation:none}}
+</style>
+</head>
+<body>
+<svg class="stitch" aria-hidden="true" preserveAspectRatio="none">
+  <defs>
+    <pattern id="xs" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></pattern>
+    <pattern id="motif" width="96" height="44" patternUnits="userSpaceOnUse">
+      <g fill="url(#xs)"><rect x="0" y="0" width="96" height="6"/><rect x="0" y="38" width="96" height="6"/></g>
+      <g class="r" fill="url(#xs)"><path d="M48 8l14 14-14 14-14-14z"/><rect x="12" y="18" width="12" height="8"/><rect x="72" y="18" width="12" height="8"/></g>
+    </pattern>
+  </defs>
+  <rect width="100%" height="44" fill="url(#motif)"/>
+</svg>
+<main class="wrap" id="app"><h1>Memory pairs</h1><p class="lede">Loading…</p></main>
+<script>
+{
+const API = "/*API*/";
+const app = document.getElementById("app");
+const RELS = [["mother","my mother"],["father","my father"],["sibling","my brother or sister"],["grandparent","my grandparent"],["cousin","my cousin"],["aunt_uncle","my aunt or uncle"],["partner","my partner"],["friend","my friend"],["roommate","my roommate"],["classmate","my classmate"],["teacher","my teacher"],["coworker","my coworker"],["neighbor","my neighbour"]];
+const RELNAME = Object.fromEntries(RELS);
+const SECONDS = 30, SLOTS = 3, NEED = 3;
+const S = { v: -1, toast: "", confirmDecline: null, open: null, me: null, people: [], pairs: [], edges: [], tab: "new", err: "", busy: false, run: null, admin: null, adminKey: "", exportText: "", fatal: "" };
+
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const nameId = (n) => String(n ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30).replace(/-+$/, "");
+const initial = (n) => esc((String(n || "?").trim()[0] || "?").toUpperCase());
+const nameOf = (id) => S.people.find((p) => p.id === id)?.name || id;
+const isAdmin = () => location.hash === "#admin";
+const relOpts = RELS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("");
+const errLine = () => (S.err ? `<p class="err" role="alert">${esc(S.err)}</p>` : "");
+
+const session = {
+  get() { try { return JSON.parse(localStorage.getItem("mp-session") || "null"); } catch { return null; } },
+  set(v) { try { v ? localStorage.setItem("mp-session", JSON.stringify(v)) : localStorage.removeItem("mp-session"); } catch {} },
+};
+let creds = session.get();
+const accounts = {
+  all() { try { return JSON.parse(localStorage.getItem("mp-accounts") || "[]"); } catch { return []; } },
+  remember(c, name) { try { const list = this.all().filter((a) => a.id !== c.id); list.unshift({ ...c, name }); localStorage.setItem("mp-accounts", JSON.stringify(list.slice(0, 12))); } catch {} },
+  forget(id) { try { localStorage.setItem("mp-accounts", JSON.stringify(this.all().filter((a) => a.id !== id))); } catch {} },
+};
+async function switchTo(acc) {
+  S.busy = true; S.err = ""; render();
+  try {
+    S.me = null; S.pairs = []; S.toast = "";
+    take(await call("login", { id: acc.id }));
+    creds = { id: acc.id }; session.set(creds); accounts.remember(creds, S.me.name);
+  } catch (e) { accounts.forget(acc.id); creds = null; session.set(null); S.me = null; S.err = e.message; }
+  S.busy = false; render();
+}
+
+async function call(action, data = {}) {
+  let res;
+  try {
+    res = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, ...data }) });
+  } catch { throw new Error("Can't reach the server. Check your connection and try again."); }
+  let body = null;
+  try { body = await res.json(); } catch {}
+  if (!body?.ok) throw Object.assign(new Error(body?.error || "Something went wrong. Try again."), { code: body?.code });
+  return body;
+}
+function take(view) {
+  const known = new Set(S.pairs.map((p) => p.pid)), first = !S.me;
+  S.me = view.me; S.people = view.people || []; S.pairs = view.pairs || []; S.edges = view.edges || []; S.v = view.v ?? S.v;
+  const asked = first ? [] : S.pairs.filter((p) => p.role === "member" && !p.myDone && !known.has(p.pid));
+  if (asked.length) S.toast = asked.length === 1 ? `${nameOf(asked[0].partner)} (${asked[0].partner}) just asked you to vouch for them.` : `${asked.length} people just asked you to vouch for them.`;
+}
+
+// ---- views ----
+function render() {
+  if (S.run) return renderQuiz();
+  if (S.fatal) { app.innerHTML = `<h1>Memory pairs</h1><p class="lede">${esc(S.fatal)}</p>`; return; }
+  if (isAdmin()) { app.innerHTML = adminView(); afterRender(); return; }
+  if (S.open === null) { app.innerHTML = `<h1>Memory pairs</h1><p class="lede">Loading…</p>`; return; }
+  if (!S.open) { app.innerHTML = `<h1>Memory pairs</h1><p class="lede">This isn't open yet. Check back soon.</p>`; return; }
+  app.innerHTML = S.me ? homeView() : startView();
+  afterRender();
+}
+function afterRender() {
+  mapRO.disconnect();
+  const svg = document.getElementById("mapSvg");
+  if (svg) { mapRO.observe(svg); drawMap(); }
+}
+
+function startView() {
+  const saved = accounts.all();
+  const tabs = `${saved.length ? `<div class="topbar" style="justify-content:flex-start;margin:0 0 14px"><span>Continue as</span>${saved.map((a) => `<button class="alt" data-switch="${esc(a.id)}">${esc(a.id)}</button>`).join("")}</div>` : ""}<div class="row" style="margin:0 0 4px"><button class="${S.tab === "new" ? "" : "alt"}" data-tab="new">New person</button><button class="${S.tab === "login" ? "" : "alt"}" data-tab="login">I've been here before</button></div>`;
+  if (S.tab === "login") return `<div class="col"><h1>Welcome back</h1><p class="lede">Type your ID to see the pairs waiting for you.</p>${tabs}
+    <form id="loginForm" class="panel"><label for="lid">Your ID</label><input type="text" id="lid" autocomplete="username" autocapitalize="none" required>
+    <div class="row"><button class="red" ${S.busy ? "disabled" : ""}>Log in</button></div>${errLine()}</form></div>`;
+  return `<div class="col"><h1>Answer together, separately</h1>
+  <p class="lede">Someone who knows you vouches for you. You both get the same 5 questions about your shared life and answer alone: 30 seconds a question, up to 3 short answers. Nothing is scored yet. Answers are collected to test how well real pairs match.</p>${tabs}
+  <form id="joinForm" class="panel">
+  <div class="notice"><h3>Before you start</h3><ul>
+    <li>Saved: your name, who vouched for you, your relationship, your answers and how long each took.</li>
+    <li>Only Raisa, who runs this, can read answers. The person vouching for you never sees yours, and you never see theirs.</li>
+    <li>It's for the ThickLogic hackathon project, to test the verification step. Answers may be quoted, without names, in the demo.</li>
+    <li>Skip anything too private: a blank answer is fine. Ask Raisa to delete your answers at any time.</li></ul></div>
+  <label for="name">Your name</label><input type="text" id="name" maxlength="40" autocomplete="given-name" required>
+  <p class="hint" id="idPreview">Use the name the person vouching for you calls you. It becomes your ID.</p>
+  <label for="voucher">ID of the person vouching for you</label><input type="text" id="voucher" autocapitalize="none" placeholder="e.g. raisa" required>
+  <label for="rel">They are…</label><select id="rel" required>${relOpts}</select>
+  <p class="hint">Pick what they are to you. If none fits, pick the closest.</p>
+  <label class="check"><input type="checkbox" id="consent" required> <span>I agree to my answers being saved and used as described above.</span></label>
+  <div class="row"><button class="red" ${S.busy ? "disabled" : ""}>Join and answer</button></div>${errLine()}</form></div>`;
+}
+
+// A vouch request: vouch (answer the questions) or say you don't know them, with one inline confirm.
+function declineButtons(p) {
+  const who = esc(nameOf(p.partner));
+  if (S.confirmDecline === p.pid) return `<span class="row" style="margin:0"><span class="meta">Tell ${who} you don't know them? This can't be undone.</span>
+    <button class="red" data-decline-yes="${esc(p.pid)}">Yes, I don't know them</button><button class="alt" data-decline-no="1">Cancel</button></span>`;
+  return `<span class="row" style="margin:0"><button class="red" data-answer="${esc(p.pid)}">Vouch for ${who}</button><button class="alt" data-decline="${esc(p.pid)}">I don't know them</button></span>`;
+}
+
+// Both answered: the AI check runs. A vouch counts only if it passed.
+function checkTag(p) {
+  if (p.scoring === "checking") return `<span class="tag wait">Checking answers…</span>`;
+  if (p.scoring !== "done") return `<span class="tag wait">Both answered · check pending</span>`;
+  if (p.outcome === "passed") return `<span class="tag ok">${p.role === "newcomer" ? "Vouched for" : "You vouched"} · score ${esc(p.score)}</span>`;
+  if (p.outcome === "suspicious") return `<span class="tag bad">Flagged for review</span>`;
+  return `<span class="tag bad">Not enough in common · score ${esc(p.score)}</span>`;
+}
+
+function pairLine(p) {
+  const rel = p.role === "newcomer" ? RELNAME[p.relation] : `vouching for them, as their ${(RELNAME[p.relation] || "").replace("my ", "")}`;
+  let tag = `<span class="tag ok">Both answered</span>`;
+  if (p.declined) tag = p.role === "newcomer"
+    ? `<span class="tag wait">${esc(p.partner)} says they don't know you</span>`
+    : `<span class="tag wait">You said you don't know them</span>`;
+  else if (!p.myDone) tag = p.role === "member" ? declineButtons(p) : `<button class="red" data-answer="${esc(p.pid)}">Answer now</button>`;
+  else if (!p.theirDone) tag = p.role === "newcomer"
+    ? `<span class="tag wait">Waiting to be vouched for by ${esc(p.partner)}</span>`
+    : `<span class="tag wait">Waiting for ${esc(nameOf(p.partner))}</span>`;
+  else tag = checkTag(p);
+  const why = p.scoring === "done" && p.reasons?.length ? `<div class="why">${esc(p.reasons.join(" "))}</div>` : "";
+  return `<li class="item"><div><div class="who">${esc(nameOf(p.partner))} <span class="meta">(${esc(p.partner)})</span></div><div class="meta">${esc(rel)}</div>${why}</div>${tag}</li>`;
+}
+
+function homeView() {
+  const me = S.me, todo = S.pairs.filter((p) => !p.myDone && !p.declined);
+  const inNet = me.root || me.vouches > 0;
+  const net = S.people.filter((p) => p.inNetwork).sort((a, b) => (a.root ? -1 : b.root ? 1 : b.vouches - a.vouches));
+  const row = (p) => {
+    const pct = p.human ? 100 : Math.round(Math.min(p.vouches, NEED) / NEED * 100);
+    return `<div class="node"><span class="dot ${p.root ? "root" : ""}">${initial(p.name)}</span><div><div class="who">${esc(p.name)} <span class="meta">(${esc(p.id)})</span></div><div class="bar"><i class="${p.root ? "root" : ""}" style="width:${pct}%"></i></div></div><span class="trust">${trustLabel(p)}</span></div>`;
+  };
+  const others = accounts.all().filter((a) => a.id !== me.id);
+  const toVouch = todo.filter((p) => p.role === "member"), myTurn = todo.filter((p) => p.role === "newcomer");
+  const banner = toVouch.length
+    ? `<div class="wait-banner" role="status"><div><b>${toVouch.length === 1 ? "1 person is" : toVouch.length + " people are"} waiting to be vouched for</b><div class="meta">${toVouch.map((p) => esc(nameOf(p.partner)) + " (" + esc(p.partner) + ")").join(", ")}</div></div>${declineButtons(toVouch[0])}</div>`
+    : myTurn.length ? `<div class="wait-banner" role="status"><b>Your questions are ready</b><button class="red" data-answer="${esc(myTurn[0].pid)}">Answer now</button></div>` : "";
+  return `<div class="topbar">${others.length ? `<span>Switch to</span>${others.map((a) => `<button class="alt" data-switch="${esc(a.id)}">${esc(a.id)}</button>`).join("")}` : ""}<button id="newPerson">New person</button></div>
+  ${S.toast && !toVouch.length ? `<div class="toast" role="status"><span>${esc(S.toast)}</span><button id="toastOk">OK</button></div>` : ""}${banner}<h1>Hi ${esc(me.name)}</h1>
+  <p class="lede">Your ID is <b>${esc(me.id)}</b>. ${me.root ? "You're the root. " : me.byRoot ? "You're verified human: the root vouched for you. " : me.human ? "You're verified human: 3 people vouched for you. " : inNet ? `You have ${me.vouches} of ${NEED} vouches. ` : ""}${inNet ? "Give your ID to people you know so they can join through you." : "Once you and your voucher have both answered, others can use it to join through you."}
+  ${todo.length ? ` You have ${todo.length === 1 ? "a pair" : todo.length + " pairs"} to answer. Answer alone, and don't compare notes until you've both finished.` : ""}</p>
+  <div class="grid"><section class="panel"><h2>Your pairs</h2>
+    ${S.pairs.length ? `<ul class="plain">${S.pairs.map(pairLine).join("")}</ul>` : `<p class="hint">No pairs yet.</p>`}
+    ${me.root ? "" : `<form id="moreForm"><h3 style="margin-top:22px">Get another vouch</h3>
+      <label for="voucher2">Their ID</label><input type="text" id="voucher2" autocapitalize="none" required>
+      <label for="rel2">They are…</label><select id="rel2">${relOpts}</select>
+      <div class="row"><button class="alt" ${S.busy ? "disabled" : ""}>Start the pair</button></div></form>`}
+    ${errLine()}
+    <div class="row"><button class="alt" id="refresh">Refresh</button><button class="alt" id="logout">Log out</button></div></section>
+  <section class="panel"><h2>The network <span class="live">live</span></h2>${mapBox()}${net.map(row).join("") || `<p class="hint">Nobody yet.</p>`}</section></div>`;
+}
+
+function adminStatus(p) {
+  if (p.declined) return `<span class="tag wait">Declined</span>`;
+  if (!(p.newcomerDone && p.memberDone)) return `<span class="tag wait">${(p.newcomerDone ? 1 : 0) + (p.memberDone ? 1 : 0)} of 2 answered</span>`;
+  if (p.scoring === "checking") return `<span class="tag wait">Checking…</span>`;
+  if (p.scoring === "done") return `<span class="tag ${p.outcome === "passed" ? "ok" : "bad"}">${p.outcome === "passed" ? "Passed" : p.outcome === "suspicious" ? "Suspicious" : "Failed"} · ${esc(p.score)}</span>`;
+  return `<span class="row" style="margin:0"><span class="tag bad">${p.scoring === "error" ? "Check failed" : "Not checked"}</span><button class="alt" data-recheck="${esc(p.pid)}">Run check</button></span>`;
+}
+
+function adminView() {
+  if (S.open === false) return `<div class="col"><h1>Start the network</h1>
+    <p class="lede">You become the root: trusted at 100%, verified in real life. Everyone else joins with your ID, then with the IDs of people already in.</p>
+    <form id="rootForm" class="panel"><label for="akey">Admin key</label><input type="password" id="akey" autocomplete="off" required>
+    <label for="rname">Your name</label><input type="text" id="rname" maxlength="40" value="Raisa" required>
+    <div class="row"><button class="red" ${S.busy ? "disabled" : ""}>Become the root</button></div>${errLine()}</form></div>`;
+  if (!S.admin) return `<div class="col"><h1>Collected answers</h1><form id="adminForm" class="panel"><label for="akey">Admin key</label><input type="password" id="akey" autocomplete="off" required>
+    <div class="row"><button ${S.busy ? "disabled" : ""}>Open</button></div>${errLine()}</form></div>`;
+  const a = S.admin, done = a.pairs.filter((p) => p.scoring === "done" && p.outcome === "passed" && !p.declined).length, declined = a.pairs.filter((p) => p.declined).length;
+  return `<h1>Collected answers</h1>
+  <div class="stats"><div><b>${a.people.length}</b><span>people</span></div><div><b>${a.pairs.length}</b><span>pairs started</span></div><div><b>${done}</b><span>passed</span></div><div><b>${declined}</b><span>declined</span></div></div>
+  <section class="panel" style="margin-bottom:24px"><h2>The network <span class="live">live</span></h2>${mapBox()}</section>
+  <section class="panel"><p>Each pair is checked by the AI as soon as both have answered. Export gives the passed pairs with their answers, the AI's guesses and the check.</p>
+  <div class="row" style="margin-top:0"><button id="exportBtn" ${a.export.length ? "" : "disabled"}>Show export</button><button class="alt" id="copyBtn" ${S.exportText ? "" : "disabled"}>Copy</button><button class="alt" id="adminRefresh">Refresh</button></div>
+  ${S.exportText ? `<textarea id="exportBox" readonly aria-label="Exported answers">${esc(S.exportText)}</textarea>` : ""}${errLine()}
+  <ul class="plain" style="margin-top:16px">${a.pairs.map((p) => `<li class="item"><div><div class="who">${esc(p.newcomer)} ← ${esc(p.member)}</div><div class="meta">${esc(p.member)} is ${esc(p.newcomer)}'s ${esc((RELNAME[p.relation] || p.relation).replace("my ", ""))} · ${esc(String(p.at).slice(0, 10))}</div></div>${adminStatus(p)}</li>`).join("") || `<li class="item meta">No pairs yet.</li>`}</ul></section>`;
+}
+
+function trustLabel(p) {
+  if (p.root) return "Root · 100%";
+  if (p.byRoot) return "Human · vouched by root";
+  if (p.human) return `Human · ${p.vouches} vouches`;
+  return `${p.vouches} of ${NEED} vouches`;
+}
+
+// ---- live network map ----
+// Root in the middle; everyone sits on a ring by how many vouches away from the root they are.
+// Solid line: both answered (a real vouch). Dashed: still waiting for answers.
+const seen = new Set();
+let firstDraw = true;
+const mapBox = () => `<div class="map"><svg id="mapSvg" role="img" aria-label="Map of who vouched for whom"></svg></div>
+  <div class="legend"><span><i></i>vouched</span><span><i class="p"></i>waiting for answers</span><span>filled dot: human</span><span>empty dot: needs more vouches</span></div>`;
+function layout(people, edges, rootId) {
+  const byId = Object.fromEntries(people.map((p) => [p.id, p]));
+  const sorted = edges.slice().sort((a, b) => (a.done === b.done ? (a.at < b.at ? -1 : 1) : a.done ? -1 : 1));
+  const parent = {};
+  for (const e of sorted) if (!(e.from in parent) && e.from !== rootId && byId[e.to]) parent[e.from] = e.to;
+  const kids = {};
+  for (const [c, p] of Object.entries(parent)) (kids[p] ||= []).push(c);
+  const pos = {}, leaves = {}, seenL = new Set();
+  const count = (id) => { if (seenL.has(id)) return 0; seenL.add(id); return (leaves[id] = (kids[id] || []).reduce((n, k) => n + count(k), 0) || 1); };
+  count(rootId);
+  let maxD = 0;
+  const place = (id, d, a0, a1) => {
+    if (pos[id]) return;
+    pos[id] = { d, a: (a0 + a1) / 2 }; maxD = Math.max(maxD, d);
+    let a = a0;
+    for (const k of kids[id] || []) { const span = (a1 - a0) * (leaves[k] || 1) / (leaves[id] || 1); place(k, d + 1, a, a + span); a += span; }
+  };
+  place(rootId, 0, -Math.PI / 2, Math.PI * 1.5);
+  return { pos, maxD, byId };
+}
+const mapRO = new ResizeObserver(() => drawMap());
+function drawMap() {
+  const svg = document.getElementById("mapSvg");
+  if (!svg) return;
+  const adm = isAdmin() && S.admin, people = adm ? S.admin.people : S.people, edges = adm ? S.admin.edges : S.edges;
+  const root = people.find((p) => p.root);
+  if (!root) { svg.innerHTML = ""; return; }
+  const W = svg.clientWidth, H = svg.clientHeight, cx = W / 2, cy = H / 2;
+  const { pos, maxD, byId } = layout(people, edges || [], root.id);
+  const step = maxD ? (Math.min(W, H) / 2 - 34) / maxD : 0;
+  const xy = (id) => { const p = pos[id]; return p ? [cx + Math.cos(p.a) * p.d * step, cy + Math.sin(p.a) * p.d * step] : null; };
+  const rad = (id) => (id === root.id ? 20 : 14);
+  let g = "";
+  for (let d = 1; d <= maxD; d++) g += `<circle cx="${cx}" cy="${cy}" r="${d * step}" fill="none" stroke="var(--line)" stroke-width="1"/>`;
+  for (const e of edges || []) {
+    const a = xy(e.from), b = xy(e.to);
+    if (!a || !b) continue;
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, ra = rad(e.from) + 3, rb = rad(e.to) + 3;
+    if (L <= ra + rb) continue;
+    g += `<line x1="${a[0] + dx / L * ra}" y1="${a[1] + dy / L * ra}" x2="${b[0] - dx / L * rb}" y2="${b[1] - dy / L * rb}" stroke="${e.done ? "var(--ink)" : "var(--mut)"}" stroke-width="2" ${e.done ? "" : 'stroke-dasharray="5 5"'}/>`;
+  }
+  const meId = adm ? null : S.me?.id;
+  for (const id of Object.keys(pos)) {
+    const [x, y] = xy(id), p = byId[id], r = rad(id), isRoot = id === root.id, fresh = !firstDraw && !seen.has(id);
+    seen.add(id);
+    const fill = isRoot ? "var(--red)" : p.human ? "var(--ink)" : "var(--panel)";
+    const stroke = isRoot ? "var(--red)" : p.inNetwork ? "var(--ink)" : "var(--mut)";
+    const label = W < 520 ? p.id.slice(0, 10) : p.name;
+    g += `<g transform="translate(${x} ${y})"><g class="${fresh ? "pop" : ""}">${id === meId ? `<circle r="${r + 6}" fill="none" stroke="var(--red)" stroke-width="2"/>` : ""}<circle r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="2" ${p.inNetwork ? "" : 'stroke-dasharray="4 3"'}/></g>
+      <text y="${r + 17}" text-anchor="middle">${esc(label)}</text></g>`;
+  }
+  svg.innerHTML = g;
+  firstDraw = false;
+}
+
+// Keep what someone is typing when a live update re-renders the page.
+function renderKeep() {
+  const vals = {}, focus = document.activeElement?.id;
+  app.querySelectorAll("input[id],select[id]").forEach((el) => { vals[el.id] = el.type === "checkbox" ? el.checked : el.value; });
+  render();
+  for (const [id, v] of Object.entries(vals)) { const el = document.getElementById(id); if (el) el.type === "checkbox" ? (el.checked = v) : (el.value = v); }
+  if (focus) document.getElementById(focus)?.focus();
+}
+let polling = false;
+setInterval(async () => {
+  if (polling || S.busy || S.run || document.hidden || !S.open) return;
+  const asAdmin = isAdmin() && S.admin;
+  if (!asAdmin && !(S.me && creds)) return;
+  polling = true;
+  try {
+    const { v } = await call("ping");
+    const have = asAdmin ? S.admin.v : S.v;
+    if (v !== have) {
+      if (asAdmin) S.admin = await call("admin", { adminKey: S.adminKey }); else take(await call("login", creds));
+      if (!S.run) renderKeep();
+    }
+  } catch {}
+  polling = false;
+}, 5000);
+
+// ---- answering ----
+let tick = null;
+function startRun(pid) {
+  const p = S.pairs.find((x) => x.pid === pid);
+  if (!p?.questions) return;
+  S.run = { p, qi: -1, answers: [], seconds: [] };
+  render();
+}
+function renderQuiz() {
+  const r = S.run, other = nameOf(r.p.partner), n = r.p.questions.length;
+  if (r.qi === -1) {
+    app.innerHTML = `<div class="quiz"><h1>Ready, ${esc(S.me.name)}?</h1>
+    <div class="panel"><p>5 questions about you and <b>${esc(other)}</b>. For each one you have <b>30 seconds</b> and up to <b>3 short answers</b>: a word or a few words each.</p>
+    <p>Answer alone. Don't ask ${esc(other)} or look anything up. Messy is fine: you're not meant to match word for word.</p>
+    <p class="hint">Leaving the page restarts these questions from the beginning.</p>
+    <div class="row"><button class="red" id="go">Start</button><button class="alt" id="quit">Not now</button></div></div></div>`;
+    return;
+  }
+  if (r.qi >= n) {
+    const res = r.saved ? S.pairs.find((x) => x.pid === r.p.pid) : null;
+    const title = !r.saved ? (r.p.theirDone ? "Checking your answers…" : "Saving…")
+      : res?.scoring === "done" ? (res.outcome === "passed" ? "It's a match" : res.outcome === "suspicious" ? "Flagged for review" : "Not enough in common")
+      : "Saved. Thank you.";
+    const body = r.error ? `<p class="err">${esc(r.error)}</p><div class="row"><button class="red" id="retry">Try again</button></div>`
+      : !r.saved ? `<p>${r.p.theirDone ? `You're the second to answer, so your answers and ${esc(other)}'s are being compared now. This takes about 15 seconds.` : "One moment."}</p>`
+      : res?.scoring === "done" ? `<p>${res.outcome === "passed" ? (r.p.role === "member" ? `You vouched for ${esc(other)}.` : `${esc(other)} vouched for you.`) : res.outcome === "suspicious" ? "Some answers look copied, so Raisa will look at this pair." : `The answers didn't overlap enough for a vouch. ${r.p.role === "newcomer" ? `You can ask ${esc(other)} again with new questions.` : ""}`}</p>
+          <p class="hint">Score ${esc(res.score)}. ${esc((res.reasons || []).join(" "))}</p><div class="row"><button id="home">Back to your pairs</button></div>`
+      : res?.scoring === "error" || res?.scoring === "unavailable" ? `<p>Your answers are in, but the check couldn't run right now. Raisa can run it again.</p><div class="row"><button id="home">Back to your pairs</button></div>`
+      : `<p>Your answers are in. Once ${esc(other)} answers too, they're compared and the result shows up here.</p><div class="row"><button id="home">Back to your pairs</button></div>`;
+    app.innerHTML = `<div class="quiz"><h1>${title}</h1><div class="panel">${body}</div></div>`;
+    return;
+  }
+  const q = r.p.questions[r.qi], C = 2 * Math.PI * 36;
+  app.innerHTML = `<div class="quiz"><div class="qhead"><span class="step">Question ${r.qi + 1} of ${n}</span>
+    <div class="ring" role="timer" aria-label="Seconds left"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="36" fill="none" stroke="var(--line)" stroke-width="7"/><circle id="arc" cx="42" cy="42" r="36" fill="none" stroke="var(--red)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="0" style="transition:stroke-dashoffset .2s linear"/></svg><b id="secs">${SECONDS}</b></div></div>
+    <p class="qtext">${esc(q.text)}</p>
+    <form id="qForm" class="slots">${Array.from({ length: SLOTS }, (_, i) => `<input type="text" id="a${i}" maxlength="80" autocomplete="off" aria-label="Answer ${i + 1}" placeholder="Answer ${i + 1}">`).join("")}
+    <div class="row"><button class="red">${r.qi === n - 1 ? "Finish" : "Next"}</button></div></form></div>`;
+  document.getElementById("a0").focus();
+  const started = performance.now(), arc = document.getElementById("arc"), secs = document.getElementById("secs");
+  r.started = started;
+  clearInterval(tick);
+  tick = setInterval(() => {
+    const left = Math.max(0, SECONDS - (performance.now() - started) / 1000);
+    secs.textContent = Math.ceil(left);
+    arc.setAttribute("stroke-dashoffset", String(C * (1 - left / SECONDS)));
+    if (left <= 0) nextQuestion(SECONDS);
+  }, 200);
+}
+function nextQuestion(usedOverride) {
+  const r = S.run;
+  if (!r || r.qi < 0 || r.qi >= r.p.questions.length) return;
+  clearInterval(tick);
+  r.answers.push(Array.from({ length: SLOTS }, (_, i) => (document.getElementById("a" + i)?.value || "").trim().slice(0, 80)));
+  r.seconds.push(Math.round((usedOverride ?? Math.min(SECONDS, (performance.now() - r.started) / 1000)) * 10) / 10);
+  r.qi++;
+  render();
+  if (r.qi >= r.p.questions.length) saveRun();
+}
+async function saveRun() {
+  const r = S.run;
+  r.error = ""; render();
+  try {
+    take(await call("answer", { ...creds, pid: r.p.pid, answers: r.answers, seconds: r.seconds }));
+    r.saved = true;
+  } catch (e) {
+    if (e.code === "already_answered") r.saved = true; else r.error = e.message;
+  }
+  render();
+}
+
+// ---- events ----
+async function busy(fn) {
+  if (S.busy) return;
+  S.busy = true; S.err = ""; render();
+  try { await fn(); } catch (e) { S.err = e.message; }
+  S.busy = false; render();
+}
+const val = (id) => document.getElementById(id)?.value.trim() ?? "";
+
+app.addEventListener("input", (ev) => {
+  if (ev.target.id !== "name") return;
+  const id = nameId(ev.target.value);
+  document.getElementById("idPreview").textContent = id ? `Your ID will be: ${id}` : "Use the name the person vouching for you calls you. It becomes your ID.";
+});
+app.addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const f = ev.target.id;
+  if (f === "qForm") return nextQuestion();
+  if (f === "joinForm") {
+    const c = { id: nameId(val("name")) };
+    const data = { name: val("name"), member: val("voucher"), relation: val("rel"), consent: document.getElementById("consent").checked };
+    return busy(async () => {
+      take(await call("join", data)); creds = c; session.set(c); accounts.remember(c, S.me.name);
+      const first = S.pairs.find((p) => !p.myDone); if (first) startRun(first.pid);
+    });
+  }
+  if (f === "loginForm") {
+    const c = { id: nameId(val("lid")) };
+    return busy(async () => { take(await call("login", c)); creds = c; session.set(c); accounts.remember(c, S.me.name); });
+  }
+  if (f === "moreForm") {
+    const data = { ...creds, member: val("voucher2"), relation: val("rel2") };
+    return busy(async () => {
+      const before = new Set(S.pairs.map((p) => p.pid));
+      take(await call("newPair", data));
+      const fresh = S.pairs.find((p) => !before.has(p.pid)); if (fresh) startRun(fresh.pid);
+    });
+  }
+  if (f === "rootForm") {
+    const key = val("akey"), c = { id: nameId(val("rname")) };
+    return busy(async () => {
+      take(await call("setupRoot", { adminKey: key, name: val("rname") }));
+      creds = c; session.set(c); accounts.remember(c, S.me.name); S.open = true; S.adminKey = key;
+      S.admin = await call("admin", { adminKey: key });
+    });
+  }
+  if (f === "adminForm") {
+    const key = val("akey");
+    return busy(async () => { S.admin = await call("admin", { adminKey: key }); S.adminKey = key; });
+  }
+});
+app.addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button");
+  if (!b || b.type === "submit" && b.form && !b.id) return;
+  if (b.dataset.tab) { S.tab = b.dataset.tab; S.err = ""; render(); }
+  if (b.dataset.answer) startRun(b.dataset.answer);
+  if (b.id === "go") { S.run.qi = 0; render(); }
+  if (b.id === "quit" || b.id === "home") { clearInterval(tick); S.run = null; render(); }
+  if (b.id === "retry") saveRun();
+  if (b.dataset.switch) { const acc = accounts.all().find((a) => a.id === b.dataset.switch); if (acc) switchTo(acc); }
+  if (b.id === "newPerson") { creds = null; session.set(null); S.me = null; S.pairs = []; S.toast = ""; S.tab = "new"; S.err = ""; if (isAdmin()) history.replaceState(null, "", location.pathname); render(); }
+  if (b.dataset.recheck) { const pid = b.dataset.recheck; busy(async () => { S.admin = await call("recheck", { adminKey: S.adminKey, pid }); }); }
+  if (b.dataset.decline) { S.confirmDecline = b.dataset.decline; render(); }
+  if (b.dataset.declineNo) { S.confirmDecline = null; render(); }
+  if (b.dataset.declineYes) { const pid = b.dataset.declineYes; busy(async () => { take(await call("decline", { ...creds, pid })); S.confirmDecline = null; }); }
+  if (b.id === "toastOk") { S.toast = ""; render(); }
+  if (b.id === "logout") { if (creds) accounts.forget(creds.id); creds = null; session.set(null); S.me = null; S.pairs = []; S.people = []; render(); }
+  if (b.id === "refresh") busy(async () => take(await call("login", creds)));
+  if (b.id === "adminRefresh") busy(async () => { S.admin = await call("admin", { adminKey: S.adminKey }); S.exportText = ""; });
+  if (b.id === "exportBtn") { S.exportText = JSON.stringify(S.admin.export, null, 2); render(); }
+  if (b.id === "copyBtn") {
+    try { await navigator.clipboard.writeText(S.exportText); b.textContent = "Copied"; }
+    catch { document.getElementById("exportBox")?.select(); b.textContent = "Press Ctrl+C"; }
+  }
+});
+app.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Enter" || !/^a[01]$/.test(ev.target.id || "")) return;
+  ev.preventDefault();
+  document.getElementById("a" + (Number(ev.target.id[1]) + 1))?.focus();
+});
+window.addEventListener("hashchange", () => { S.err = ""; render(); });
+
+async function boot() {
+  render();
+  if (API.includes("*API*")) { S.fatal = "This page isn't connected to its server yet."; return render(); }
+  try {
+    S.open = (await call("state")).open;
+    if (S.open && creds) { try { take(await call("login", creds)); } catch { creds = null; session.set(null); } }
+  } catch (e) { S.fatal = e.message; }
+  render();
+}
+boot();
+}
+</script>
+</body>
+</html>

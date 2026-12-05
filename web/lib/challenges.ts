@@ -5,7 +5,8 @@ import { getUser, getUserByPublicId } from "./db";
 import { HttpError } from "./http";
 import { displayName, notify } from "./notifications";
 import {
-  ANSWER_SLOTS, GRACE_SECONDS, REQUEST_TTL_HOURS, SECONDS_PER_QUESTION, START_COUNTDOWN_SECONDS,
+  ANSWER_SLOTS, GRACE_SECONDS, INVITES_PER_MEMBER, REQUEST_TTL_HOURS, SECONDS_PER_QUESTION,
+  START_COUNTDOWN_SECONDS, VOUCHES_REQUIRED,
 } from "./constants";
 import { handleChallengeFinished } from "./defense";
 import { isRelationType } from "./validate";
@@ -585,4 +586,50 @@ async function maybeFinish(c: Challenge): Promise<Challenge> {
   if (finished.kind === "reverify") await handleChallengeFinished(finished); // Alin takes it from here
 
   return finished;
+}
+
+// ---------------------------------------------------------------------------
+// Step 5: the member confirms the vouch (a pass is evidence, not an obligation)
+// ---------------------------------------------------------------------------
+
+export type VouchConfirmation = { vouchCount: number; required: number; becameMember: boolean };
+
+const CONFIRM_ERRORS: Record<string, [number, string]> = {
+  NOT_YOUR_CHALLENGE: [403, "Only the member who was asked can confirm this vouch"],
+  NOT_CONFIRMABLE: [409, "Only a passed join challenge can be confirmed"],
+  CANNOT_VOUCH: [403, "You can't vouch for anyone right now"],
+  NO_INVITES_LEFT: [403, "You have no invites left"],
+  ALREADY_VOUCHED: [409, "You already vouched for this person"],
+};
+
+/**
+ * One transaction in Postgres (confirm_vouch): vouch + relation + invite - 1 + recount
+ * + promotion at VOUCHES_REQUIRED + request completed. Then the newcomer is notified.
+ */
+export async function confirmVouch(challengeId: string, member: User): Promise<VouchConfirmation> {
+  const c = await getChallengeFor(challengeId, member); // 404 for outsiders
+  if (c.user_b !== member.id) throw new HttpError(403, CONFIRM_ERRORS.NOT_YOUR_CHALLENGE[1]);
+
+  const { data, error } = await supabaseAdmin().rpc("confirm_vouch", {
+    p_challenge_id: c.id,
+    p_member_id: member.id,
+    p_vouches_required: VOUCHES_REQUIRED,
+    p_invites_per_member: INVITES_PER_MEMBER,
+  });
+  if (error) {
+    const known = Object.keys(CONFIRM_ERRORS).find((code) => error.message.includes(code));
+    if (known) throw new HttpError(...CONFIRM_ERRORS[known]);
+    if (error.code === "23505") throw new HttpError(409, CONFIRM_ERRORS.ALREADY_VOUCHED[1]); // parallel confirm
+    fail("confirmVouch", error);
+  }
+
+  const r = data as { newcomer_id: string; vouch_count: number; became_member: boolean };
+  await notify(r.newcomer_id, "vouch_confirmed", {
+    voucherName: displayName(member.name),
+    vouchCount: r.vouch_count,
+    required: VOUCHES_REQUIRED,
+  });
+  if (r.became_member) await notify(r.newcomer_id, "became_member", {});
+
+  return { vouchCount: r.vouch_count, required: VOUCHES_REQUIRED, becameMember: r.became_member };
 }

@@ -236,7 +236,7 @@ export async function recountVouches(userId: string): Promise<number> {
     .eq("vouchee_id", userId)
     .eq("revoked", false);
   if (error) fail("recountVouches", error);
-  const active = data ?? [];
+  const active = (data ?? []) as { challenge_id: string | null }[];
   const vouchCount = active.length;
   const addedDirectly = active.some((v) => v.challenge_id === null);
 

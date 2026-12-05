@@ -3,7 +3,7 @@ import "server-only";
 import { supabaseAdmin } from "./supabase";
 import { getUser, getUserByPublicId } from "./db";
 import { HttpError } from "./http";
-import { notify } from "./notify-shim";
+import { notify } from "./notifications";
 import { REQUEST_TTL_HOURS } from "./constants";
 import { isRelationType } from "./validate";
 import type { JoinRequest, RelationType, RequestKind, User } from "./types";

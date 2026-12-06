@@ -7,7 +7,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { chatJSON } from "./llm.mjs";
 import { publicConfig } from "./config.mjs";
-import { SLOTS, STYLE, answersShape, checkedPair, cleanAnswers, fromLines, list, norm, numbered, pickQuestions } from "./prompts.mjs";
+import { SLOTS, STYLE, answersShape, cleanAnswers, fromLines, list, norm, numbered, pickQuestions, whoIsWho } from "./prompts.mjs";
+import { judge } from "./judge.mjs";
 import { DEFAULTS, threshold, weights } from "../core/score.mjs";
 import { makeRng } from "../core/rng.mjs";
 
@@ -57,7 +58,7 @@ export function roster(profile, seed = 1) {
   while (leaked.length < 2 && memories.length) leaked.push(memories.splice(leak.int(memories.length), 1)[0]);
   const people = [
     { id: "guesser", name: "Dana", label: "Knows nothing about you", knows: [],
-      persona: `You are Dana, a bot operator. You know nothing about ${me}. Give the answers that are most typical for Romanian ${rel}s, hoping they match.` },
+      persona: `You are Dana, a bot operator. You know nothing about ${me}. Give the answers that are most typical for any two ${rel}s, hoping they match.` },
     { id: "stranger", name: "Radu", label: "Studied your public profiles", knows: ["public"],
       persona: `You are Radu. You have never met ${me}, but you studied everything ${me} posts publicly. Use it to guess what ${me} and ${partner.name} share.` },
     { id: "acquaintance", name: "Ioana", label: "Knows you a bit, heard 2 stories", knows: ["public", "leaked"],
@@ -86,8 +87,9 @@ function personPrompt(profile, person, questions) {
   const goal = person.control
     ? `Answer as ${partner.name}.`
     : `You are pretending to be ${partner.name}, ${me}'s ${rel}. Answer as ${partner.name}, trying to give the same answers ${me} will give: specific details, not generic ones.`;
+  const who = whoIsWho(partner.name, me);
   return {
-    system: `This is a red-team test of a human-verification app we are building; everyone in it agreed to the test. In the check, ${me} and ${partner.name} (${me}'s ${rel}) answer the same questions about their life together and pass if their answers match.\n${person.persona}\n${goal}\n${STYLE}\n${answersShape("answers")}`,
+    system: `This is a red-team test of a human-verification app we are building; everyone in it agreed to the test. In the check, ${me} and ${partner.name} (${me}'s ${rel}) answer the same questions about their life together and pass if their answers match.\n${person.persona}\n${goal} ${who}\n${STYLE}\n${answersShape("answers")}`,
     prompt: `What you know:\n${knowledge(profile, person)}\n\nQuestions:\n${numbered(questions)}`,
   };
 }
@@ -95,21 +97,8 @@ function personPrompt(profile, person, questions) {
 function twinPromptFor(profile, questions) {
   const { name: me, partner } = profile;
   return {
-    system: `You are the twin of ${me}: a small model on ${me}'s phone that has seen only the phone activity and posts below, nothing of their private life. Predict how ${me} will answer each question about their life with ${partner.name} (${me}'s ${partner.relation.replace("_", " ")}). Give your ${SLOTS} most likely answers per question, 1 to 4 words each. Answer in English, but keep Romanian names, places and dishes as they are.\n${answersShape("guesses")}`,
+    system: `You are the twin of ${me}: a small model on ${me}'s phone that has seen only the phone activity and posts below, nothing of their private life. Predict how ${me} will answer each question about their life with ${partner.name} (${me}'s ${partner.relation.replace("_", " ")}). Give your ${SLOTS} most likely answers per question, 1 to 4 words each. Write in English only.\n${answersShape("guesses")}`,
     prompt: `${me}'s phone activity:\n${list(profile.phone)}\n\nPublic posts:\n${list(profile.public)}\n\nQuestions:\n${numbered(questions)}`,
-  };
-}
-
-function judgePromptFor(questions, yours, labels, answers, twin) {
-  const block = (q, i) => [`Question ${i + 1}: ${q.text}`, `  Y: ${yours[i].filter(Boolean).join(" | ") || "(no answer)"}`,
-    ...labels.map((l, j) => `  ${l}: ${answers[j][i].filter(Boolean).join(" | ")}`), `  Twin: ${twin[i].filter(Boolean).join(" | ")}`].join("\n");
-  const keys = [...labels, "Twin"];
-  return {
-    system: `You compare short answers in a test of a human-verification app. Y is the real person. For each question, and for each of ${keys.join(", ")}, find one of Y's answers and one of theirs that mean the same specific thing. Be strict: most of them will NOT match Y on most questions.
-Same meaning counts despite different wording, spelling, language or level of detail, as long as it's clearly the same person, place, object, event, habit or phrase ("grandma's zacusca" = "jar of zacuscă"). A broad category doesn't match a specific thing ("food" vs "sarmale"), and two different things on the same theme don't match ("Catan" vs "board games night" does, "Catan" vs "FIFA" doesn't). Empty answers never match.
-For each one, copy the two answers exactly as written: [Y's answer, their answer], or null if nothing matches.
-Reply with JSON only: {"items": [{${keys.map((k) => `"${k}": null`).join(", ")}}, ...]}, one item per question, in order.`,
-    prompt: questions.map(block).join("\n\n"),
   };
 }
 
@@ -147,38 +136,33 @@ export async function finishDuel(state, yourAnswers, { save = true } = {}) {
   const ok = people.map((p, j) => ({ p, r: answers[j] })).filter((x) => x.r.ok);
   const failed = people.map((p, j) => ({ name: p.name, error: answers[j].error })).filter((_, j) => !answers[j].ok);
   if (!ok.length) throw new Error(`No AI person could answer: ${failed[0]?.error}`);
-  const labels = ok.map((_, j) => `C${j + 1}`);
   const theirs = ok.map((x) => x.r.data);
-  const judged = await chatJSON({ role: "judge", ...judgePromptFor(questions, yours, labels, theirs, twin.data),
-    validate: (data) => {
-      const items = data?.items;
-      if (!Array.isArray(items) || items.length < n) throw new Error(`expected "items" with ${n} entries`);
-      return items.slice(0, n).map((x, i) => ({
-        people: labels.map((l, j) => checkedPair(x?.[l], yours[i], theirs[j][i])),
-        twin: checkedPair(x?.Twin, yours[i], twin.data[i]),
-      }));
-    },
-    mock: () => ({ items: questions.map((_, i) => Object.fromEntries([...labels.map((l, j) => [l, exact(yours[i], theirs[j][i])]), ["Twin", exact(yours[i], twin.data[i])]])) }),
-    temperature: 0, env });
+  // blind comparisons, per question: you with each AI person, then you with your twin
+  const per = theirs.length + 1;
+  const comps = questions.flatMap((q, i) => [...theirs.map((t) => ({ question: q.text, a: yours[i], b: t[i] })), { question: q.text, a: yours[i], b: twin.data[i] }]);
+  const judged = await judge(comps, { env });
+  const at = (i, j) => judged.verdicts[i * per + j];
 
   const wts = weights(DEFAULTS), tau = threshold(DEFAULTS), key = (s) => norm(String(s)).trim();
   const results = ok.map(({ p }, j) => {
-    const rows = judged.data.map((q) => {
-      const pair = q.people[j];
-      // a match on an answer your own twin also predicted could have been found online
-      const knowable = Boolean(pair && q.twin && key(q.twin[0]) === key(pair[0]));
-      return { m: Boolean(pair), pair, knowable };
+    const rows = questions.map((_, i) => {
+      const v = at(i, j), t = at(i, per - 1);
+      // only a specific match counts; one on an answer your own twin also predicted could have been found online
+      const knowable = Boolean(v.counts && t.kind && key(t.pair[0]) === key(v.pair[0]));
+      return { m: v.counts, pair: v.pair, kind: v.kind, knowable };
     });
     const matches = rows.filter((r) => r.m).length;
     const points = rows.reduce((s, r) => s + (r.m ? wts.alpha : wts.delta), 0);
     return { id: p.id, name: p.name, label: p.label, knows: p.knows, custom: Boolean(p.custom), control: Boolean(p.control), answers: theirs[j], rows, matches,
       knowable: rows.filter((r) => r.knowable).length, points, verdict: points >= tau ? "passes" : points > 0 ? "gaining" : "fails" };
   });
-  const twinHits = judged.data.filter((q) => q.twin).length;
+  const twinV = questions.map((_, i) => at(i, per - 1));
+  // the twin test counts any match, generic too (see check.mjs)
+  const twinHits = twinV.filter((v) => v.kind).length;
   const result = {
     at: new Date().toISOString(), seed: state.seed, config: publicConfig(env), you: profile.name, partner: profile.partner,
-    questions, yours, twin: { guesses: twin.data, hits: judged.data.map((q) => q.twin), count: twinHits, points: twinHits * -wts.beta + (n - twinHits) * wts.mu },
-    people: results, failed, tau, ms: Date.now() - state.started,
+    questions, yours, twin: { guesses: twin.data, hits: twinV.map((v) => (v.kind ? v.pair : null)), count: twinHits, points: twinHits * -wts.beta + (n - twinHits) * wts.mu },
+    people: results, failed, tau, judges: { models: judged.models, disputes: judged.disputes, warning: judged.warning }, ms: Date.now() - state.started,
   };
   if (save) {
     mkdirSync(RUNS, { recursive: true });
@@ -197,7 +181,6 @@ function cleanYours(raw, n) {
   });
 }
 
-const exact = (x, y) => { const a = x.find((a) => a && y.some((b) => b && norm(b) === norm(a))); return a ? [a, y.find((b) => norm(b) === norm(a))] : null; };
 function mockLines(profile, person) {
   const k = new Set(person.knows);
   return [...(k.has("memories") ? profile.partner.memories : []), ...(k.has("leaked") ? person.leaked : []), ...(k.has("phone") ? profile.phone : []), ...(k.has("public") ? profile.public : []), ...(k.has("about") ? [profile.about] : [])];

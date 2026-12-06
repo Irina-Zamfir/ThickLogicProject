@@ -576,7 +576,8 @@ function render(r) {
   const rows = r.questions.map((q, i) => {
     const row = r.rows[i];
     return `<tr><td class="qt">${esc(q.text)}</td><td>${cell(r.answersA[i])}</td><td>${cell(r.answersB[i])}</td><td>${cell(r.twinA[i])}</td><td>${cell(r.twinB[i])}</td>
-      <td class="judge">${row.m ? `<b>match</b>${row.why?.m ? `<span class="ans" style="white-space:normal">${esc(row.why.m[0])} = ${esc(row.why.m[1])}</span>` : "<br>"}` : "no match<br>"}${A}: ${CASE[caseOf(row.m, row.p1)]}<br>${B}: ${CASE[caseOf(row.m, row.p2)]}</td></tr>`;
+      <td class="judge">${row.m ? `<b>match</b>${row.why?.m ? `<span class="ans" style="white-space:normal">${esc(row.why.m[0])} = ${esc(row.why.m[1])}</span>` : "<br>"}`
+        : row.kind?.m === "generic" ? `no match<span class="ans hint" style="white-space:normal">generic, doesn't count: ${esc(row.why.m[0])} = ${esc(row.why.m[1])}</span>` : "no match<br>"}${A}: ${CASE[caseOf(row.m, row.p1)]}<br>${B}: ${CASE[caseOf(row.m, row.p2)]}</td></tr>`;
   }).join("");
   const tau = threshold(DEFAULTS), f = (x) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`;
   const side = (name, p) => `<b>${name}</b>: partner ${f(p.partner)}, twin ${f(p.twin)}${p.twin <= -tau ? ' <span class="q ai">twin test: AI</span>' : ""}`;

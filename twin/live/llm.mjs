@@ -22,7 +22,7 @@ export function extractJson(text) {
  *   validate(data): returns the cleaned data, or throws if it's wrong
  *   mock(): what the mock provider answers
  */
-export async function chatJSON({ role, system, prompt, validate, mock, temperature = 0.7, timeoutMs, env }) {
+export async function chatJSON({ role, system, prompt, validate, mock, temperature = 0.7, timeoutMs, env, reasoning }) {
   const cfg = roleConfig(role, env);
   // local models on a CPU are slow, and Ollama may queue parallel calls: give them longer
   timeoutMs ??= Number((env ?? currentEnv()).TWIN_TIMEOUT) * 1000 || (cfg.provider === "ollama" ? 600_000 : 90_000);
@@ -31,9 +31,18 @@ export async function chatJSON({ role, system, prompt, validate, mock, temperatu
   if (cfg.problem) throw new LlmError(cfg.problem);
 
   const messages = [{ role: "system", content: system }, { role: "user", content: prompt }];
-  let lastError;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const content = await postWithWaits(cfg, messages, temperature, timeoutMs);
+  let lastError, jsonMode = true;
+  const opts = { temperature, timeoutMs, reasoning };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let content;
+    try {
+      content = await postWithWaits(cfg, messages, { ...opts, jsonMode });
+    } catch (e) {
+      // Groq checks JSON mode itself and answers 400 when the model's JSON was broken: try again without
+      // JSON mode and pull the JSON out of the reply ourselves
+      if (e.status === 400 && /(validate|generate) JSON|json_validate/i.test(e.message) && attempt < 2) { lastError = e; jsonMode = false; continue; }
+      throw e;
+    }
     try {
       return { data: validate(extractJson(content)), ms: Date.now() - started, model: cfg.model };
     } catch (e) {
@@ -41,7 +50,7 @@ export async function chatJSON({ role, system, prompt, validate, mock, temperatu
       messages.push({ role: "assistant", content }, { role: "user", content: `That reply couldn't be used (${e.message}). Reply again with the JSON object only, exactly in the requested shape.` });
     }
   }
-  throw new LlmError(`${role}: ${cfg.provider} gave an unusable reply twice (${lastError.message})`);
+  throw new LlmError(`${role}: ${cfg.provider} gave an unusable reply 3 times (${lastError.message})`);
 }
 
 /** The models a provider offers with this key (GET /models). */
@@ -54,25 +63,28 @@ export async function listModels(role = "judge", env) {
 }
 
 // Free tiers limit requests and tokens per minute: on a 429 that asks for a short wait, wait and try again.
-async function postWithWaits(cfg, messages, temperature, timeoutMs) {
+async function postWithWaits(cfg, messages, opts) {
   for (let tries = 0; ; tries++) {
     try {
-      return await post(cfg, messages, temperature, timeoutMs);
+      return await post(cfg, messages, opts);
     } catch (e) {
       const wait = Number(e.retryAfter) || (e.status === 429 ? 10 : 0);
-      if (e.status !== 429 || tries >= 3 || wait > 65) throw e;
+      if (e.status !== 429 || tries >= 6 || wait > 65) throw e;
       await new Promise((r) => setTimeout(r, (wait + 1) * 1000));
     }
   }
 }
 
-async function post(cfg, messages, temperature, timeoutMs) {
+async function post(cfg, messages, { temperature, timeoutMs, reasoning, jsonMode = true }) {
   const headers = { "content-type": "application/json" };
   if (cfg.key) headers.authorization = `Bearer ${cfg.key}`;
   if (cfg.provider === "openrouter") headers["x-title"] = "Twin check (local test)";
-  const body = { model: cfg.model, messages, temperature, response_format: { type: "json_object" } };
+  const body = { model: cfg.model, messages, temperature };
+  if (jsonMode) body.response_format = { type: "json_object" };
   // gpt-oss models think before answering: little for the people and twins, more for the judge
-  if (/gpt-oss/.test(cfg.model) && cfg.provider !== "ollama") body.reasoning_effort = cfg.role === "judge" ? "medium" : "low";
+  if (/gpt-oss/.test(cfg.model) && cfg.provider !== "ollama") body.reasoning_effort = reasoning ?? (cfg.role === "judge" ? "medium" : "low");
+  // Qwen 3 thinks out loud: keep the thinking out of the reply on Groq
+  if (/qwen3/.test(cfg.model) && cfg.provider === "groq") body.reasoning_format = "hidden";
   let res;
   try {
     res = await fetch(`${cfg.base}/chat/completions`, {
@@ -85,7 +97,7 @@ async function post(cfg, messages, temperature, timeoutMs) {
   }
   if (!res.ok) {
     let detail = "";
-    try { detail = (await res.json())?.error?.message ?? ""; } catch {}
+    try { detail = String((await res.json())?.error?.message ?? "").replace(/\s*in organization `?org_[A-Za-z0-9]+`?/g, "").replace(/org_[A-Za-z0-9]+/g, "your organization"); } catch {}
     const retryAfter = res.headers.get("retry-after");
     const what = res.status === 429 ? "rate limit reached" : res.status === 401 ? "the key was refused" : res.status === 404 ? `model "${cfg.model}" not found` : `HTTP ${res.status}`;
     throw new LlmError(`${cfg.provider}: ${what}${detail ? ` (${detail.slice(0, 200)})` : ""}${retryAfter ? `, retry after ${retryAfter}s` : ""}`, { status: res.status, retryAfter });

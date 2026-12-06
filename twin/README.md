@@ -24,7 +24,7 @@ Each role only gets what it would really have:
 | a farm phone | the operator's shared script |
 | the twin | the person's phone data |
 
-The scenarios are friends, family and coworkers, which should pass, and agent, strangers and farm, which should fail.
+The scenarios are friends, family, coworkers and siblings, which should pass, and agent, agent-sibling, strangers and farm, which should fail. Everything is in English: models answer worse in Romanian.
 
 ```bash
 node twin/check.mjs                  # scenarios, and which AI answers each role
@@ -35,10 +35,54 @@ node twin/check.mjs measure 3        # every scenario 3 times: measures a, b, c,
 `measure` prints the rates it saw and a command to rerun the simulation with them (`node twin/sim.mjs 50 a=.. b=.. c=.. d=..`). The page has a **Live check** panel too, served by `node twin/server.mjs`. Every check is saved in `twin/runs/`, which is git-ignored.
 
 **Setup.** Copy `twin/.env.example` to `twin/.env`, which is git-ignored. Without that file, everything runs on `mock`, which only tests the plumbing.
-- **Ollama** (free, runs on this computer, no limits): install it from ollama.com, run `ollama pull qwen3:4b-instruct`, then set `TWIN_PROVIDER=ollama`. It is slow without a good GPU. Use instruct (non-thinking) models: a thinking model writes long hidden reasoning before every answer.
+- **Ollama** (free, runs on this computer, no limits): install it from ollama.com, run `ollama pull qwen3:4b-instruct`, then set `TWIN_PROVIDER=ollama`. It is slow without a good GPU. Use instruct (non-thinking) models: a thinking model writes long hidden reasoning before every answer. A 4B model is fine for the people but too weak to judge (it called "drink coffee" = "play board games" a match), so keep the judge on Groq.
 - **Groq** (free key at console.groq.com, about 1,000 requests a day per model): set `TWIN_PROVIDER=groq` and `GROQ_API_KEY=...`. The default model is `openai/gpt-oss-120b`. One `measure 3` makes 90 calls.
 - **OpenRouter** (`:free` models, 50 requests a day): set `TWIN_PROVIDER=openrouter`, `OPENROUTER_API_KEY` and `TWIN_MODEL`.
 - **Mixing:** you can choose a provider per role with `TWIN_PLAYER_*`, `TWIN_TWIN_*` and `TWIN_JUDGE_*`. A good mix is a small local model for the people and twins, with a strong judge on Groq.
+
+## The judge
+`live/judge.mjs` decides, for two lists of answers to the same question, whether they name the same thing. If they do, it also decides whether that thing is **specific** to these people or **generic**, meaning something many unrelated people would say: "cake", "the pub", well-known brands and places.
+
+Every comparison is judged blind, so the judge never learns which side is a person, an AI or a twin. It points at answers by number, so copying mistakes can't break anything.
+
+**Two judges and a referee.** `gpt-oss-120b` and `qwen3.8-27b` judge in parallel. They come from different model families, make different mistakes, and each has its own rate limit. Where they disagree on whether a match counts, `gpt-oss-120b` decides again with more reasoning. If one judge is unavailable, the other decides alone. If the referee is unavailable, a disputed match doesn't count.
+
+**What counts, as measured with `node twin/check.mjs measure`:**
+
+| | partner matching | twin test |
+|---|---|---|
+| specific matches only | **2.55** | 0.41 |
+| generic matches too | 1.06 | **1.05** |
+
+The numbers are how well one question tells people from AI, as a log-ratio. So:
+- **Matching counts only specific matches.** A generic answer is just as easy for an AI to guess.
+- **The twin test counts generic matches too.** An AI is just as predictable when its answers are generic.
+
+**Tested** with `node twin/judge-eval.mjs` on hand-labelled cases in `live/judge-cases.json`:
+
+| | main cases (36) | held-out cases (20) |
+|---|---|---|
+| the first judge prompt (quotes, "be strict") | 75% | – |
+| new prompt, one judge | 98–99% | 82% |
+| plus the rule that brands and chains are generic | 96% | 98% |
+| two judges and a referee | 100% | 93% |
+
+The held-out cases led to the brand rule, so they are no longer truly unseen. Write fresh ones before trusting the last row completely. The remaining misses are borderline cases, such as "Mrs P next door" vs "Mrs Patel".
+
+**Free tier:** `gpt-oss-120b` allows 200,000 tokens a day, which is about 50 checks. When it runs out, qwen judges alone until it frees up again.
+
+## The cast
+`live/personas.json` holds 8 made-up people, in English, in 4 real pairs: friends, mother and daughter, coworkers, and siblings. Each person has:
+- a profile;
+- an internet-activity profile: posts, check-ins, apps, purchases, searches. Their twin and an AI on their phone see this.
+
+Each pair also has a **shared life** that covers every kind of question the question bank can ask that relation, with several options per question. With too few memories, the simulated people had to invent answers and real pairs barely matched.
+
+The scenarios that should fail are:
+- an AI answering on Jack's phone;
+- an AI answering on Dev's phone;
+- a stranger who studied Emma's public posts;
+- two farm phones sharing a script.
 
 ## You vs AI
 You answer a bond check yourself, about you and a real person in your life. AI people made from prompts pretend to be that person and try to give the same answers as you. Your twin guesses your answers from your phone data, and the judge decides who matched you.
@@ -84,6 +128,7 @@ Things to keep in mind:
 | `page.html`, `server.mjs` | the page: network over time, a person's checks, proven share per group, a live check |
 | `live/` | live checks: `personas.json` (people, memories, phone data), `prompts.mjs` (questions, prompts, mock answers), `llm.mjs` (one client for Ollama, Groq and OpenRouter), `config.mjs` (`twin/.env`), `check.mjs` (one check, and `measure`) |
 | `check.mjs` | the live-check command line |
+| `live/judge.mjs`, `live/judge-cases.json`, `judge-eval.mjs` | the judge, its labelled test cases, and its test |
 | `live/duel.mjs`, `duel.mjs`, `me.example.json` | You vs AI: your profile, the AI people, a round, and its command line |
 
 ## The formula

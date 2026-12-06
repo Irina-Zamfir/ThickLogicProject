@@ -6,7 +6,8 @@ import { SCENARIOS, runScenario } from "./sim.mjs";
 import { createServer } from "node:http";
 import { SCENARIOS as LIVE, measure, runCheck } from "./live/check.mjs";
 import { chatJSON, extractJson } from "./live/llm.mjs";
-import { cleanAnswers, cleanJudgement } from "./live/prompts.mjs";
+import { cleanAnswers } from "./live/prompts.mjs";
+import { cleanVerdicts, judge } from "./live/judge.mjs";
 import { publicConfig } from "./live/config.mjs";
 import { cleanProfile, finishDuel, startDuel } from "./live/duel.mjs";
 import { readFileSync } from "node:fs";
@@ -97,13 +98,42 @@ test("live: replies are cleaned and checked", () => {
   assert.deepEqual(cleanAnswers("answers", 2)({ answers: [["a", " b ", "c", "d"], "solo"] }), [["a", "b", "c"], ["solo", "", ""]]);
   assert.deepEqual(cleanAnswers("answers", 1)({ answers: [["drink, laugh, eat", "Catan"]] }), [["drink", "laugh", "eat"]], "packed answers are split");
   assert.throws(() => cleanAnswers("answers", 3)({ answers: [["a"]] }));
-  // the judge must quote a real pair: "true" or made-up quotes don't count
-  const seen = { answersA: [["jar of zacuscă", "Catan", ""]], answersB: [["Zacusca", "blue couch", ""]], twinA: [["hike", "", ""]], twinB: [["coffee", "", ""]] };
-  const j = cleanJudgement(1, seen)({ items: [{ m: ["jar of zacuscă", "zacusca"], pA: true, pB: ["coffee", "board games"] }] })[0];
-  assert.deepEqual([j.m, j.pA, j.pB], [true, false, false]);
-  // identical answers count even if the judge missed them
-  const k = cleanJudgement(1, { ...seen, twinA: [["Hike", "CATAN", ""]] })({ items: [{ m: null, pA: null, pB: null }] })[0];
-  assert.deepEqual([k.m, k.pA, k.pB], [false, true, false]);
+  // the judge points at answers by number; only a specific match counts; pointing at nothing doesn't count
+  const items = [
+    { id: "c1", a: ["jar of lemon curd", "Catan", ""], b: ["gran's lemon curd", "blue couch", ""] },
+    { id: "c2", a: ["cake", "", ""], b: ["birthday cake", "", ""] },
+    { id: "c3", a: ["kebab", "", ""], b: ["chips", "", ""] },
+    { id: "c4", a: ["x", "", ""], b: ["y", "", ""] },
+  ];
+  const v = cleanVerdicts(items)({ results: [{ id: "c1", a: 1, b: 1, kind: "specific" }, { id: "c2", a: 1, b: 1, kind: "generic" }, { id: "c3", a: 1, b: 3, kind: "specific" }, { id: "c4", a: null, b: null, kind: null }] });
+  assert.deepEqual(v.map((x) => x.counts), [true, false, false, false]);
+  assert.deepEqual(v[0].pair, ["jar of lemon curd", "gran's lemon curd"]);
+  assert.equal(v[1].kind, "generic");
+  assert.throws(() => cleanVerdicts(items)({ results: [] }), /missing/);
+});
+
+test("live: two judges, and a referee where they disagree", async () => {
+  const server = createServer(async (req, res) => {
+    let body = ""; for await (const c of req) body += c;
+    const { model, messages } = JSON.parse(body);
+    const ids = [...messages[1].content.matchAll(/^(c\d+)\./gm)].map((m) => m[1]);
+    // judge-1 says everything matches, judge-2 says nothing does; the referee is judge-1 again
+    const pick = () => model === "judge-1";
+    const results = ids.map((id) => (pick(id) ? { id, a: 1, b: 1, kind: "specific" } : { id, a: null, b: null, kind: null }));
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ results }) } }] }));
+  });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  try {
+    const env = { TWIN_PROVIDER: "ollama", TWIN_JUDGE_MODEL: "judge-1", TWIN_JUDGE2_MODEL: "judge-2", OLLAMA_URL: `http://127.0.0.1:${server.address().port}` };
+    const comps = [1, 2, 3].map((i) => ({ question: "q", a: [`a${i}`, "", ""], b: [`b${i}`, "", ""] }));
+    const r = await judge(comps, { env });
+    assert.deepEqual(r.models, ["judge-1", "judge-2"]);
+    assert.equal(r.disputes, 3);
+    assert.ok(r.verdicts.every((v) => v.counts && v.disputed), "the referee decided every dispute");
+  } finally {
+    server.close();
+  }
 });
 
 test("live: talks the OpenAI chat format and retries once on an unusable reply", async () => {

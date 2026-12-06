@@ -36,11 +36,12 @@ function printCheck(r) {
     console.log(`     twin A  ${r.twinA[i].filter(Boolean).join(" | ")}`);
     console.log(`     twin B  ${r.twinB[i].filter(Boolean).join(" | ")}`);
     const why = (p) => (p ? ` ("${p[0]}" = "${p[1]}")` : "");
-    console.log(`     ${row.m ? "MATCH" : "no match"}${why(row.why?.m)}, twin A ${row.p1 ? "hit" : "miss"}, twin B ${row.p2 ? "hit" : "miss"}   -> A: ${caseOf(row.m, row.p1)}, B: ${caseOf(row.m, row.p2)}`);
+    const said = (counts, kind, pair, yes, no) => (counts ? `${yes}${why(pair)}` : kind === "generic" ? `${no}, generic${why(pair)}` : no);
+    console.log(`     ${said(row.m, row.kind?.m, row.why?.m, "MATCH", "no match")}; twin A ${said(row.p1, null, row.why?.pA, "hit", "miss")}; twin B ${said(row.p2, null, row.why?.pB, "hit", "miss")}   -> A: ${caseOf(row.m, row.p1)}, B: ${caseOf(row.m, row.p2)}`);
   });
   const side = (label, p) => `${label}: partner ${p.partner >= 0 ? "+" : ""}${p.partner.toFixed(2)}, twin ${p.twin >= 0 ? "+" : ""}${p.twin.toFixed(2)}`;
   console.log(`\n  ${side(first(sc.a), r.pointsA)}   ${side(first(sc.b), r.pointsB)}   (proof needs ${tau.toFixed(2)} in total, over several checks; twin ≤ -${tau.toFixed(2)} means AI)`);
-  console.log(`  ${(r.ms.total / 1000).toFixed(1)}s`);
+  console.log(`  ${(r.ms.total / 1000).toFixed(1)}s; judges ${r.judges.models.join(" + ")}${r.judges.disputes ? `, ${r.judges.disputes} disputes settled by the referee` : ""}${r.judges.warning ? `  ! ${r.judges.warning}` : ""}`);
 }
 
 async function main() {
@@ -61,9 +62,9 @@ async function main() {
     console.log("");
     const res = await measure(rounds, {
       onCheck: (r, err, sc) => {
-        if (err) return console.log(`  ${sc.id.padEnd(10)}FAILED  ${err.message}`);
+        if (err) return console.log(`  ${sc.id.padEnd(14)}FAILED  ${err.message}`);
         const m = r.rows.filter((x) => x.m).length, p1 = r.rows.filter((x) => x.p1).length, p2 = r.rows.filter((x) => x.p2).length;
-        console.log(`  ${r.scenario.id.padEnd(10)}match ${m}/5   twin A ${p1}/5   twin B ${p2}/5   ${(r.ms.total / 1000).toFixed(1)}s`);
+        console.log(`  ${r.scenario.id.padEnd(14)}match ${m}/5   twin A ${p1}/5   twin B ${p2}/5   ${(r.ms.total / 1000).toFixed(1)}s${r.judges.warning ? `   (${r.judges.models.length === 1 ? "one judge" : "no referee"})` : ""}`);
       },
     });
     const R = res.raw;
@@ -72,6 +73,12 @@ async function main() {
     console.log(`  c  AI/stranger matches a person ${pct(R.c.rate)}  (${R.c.yes}/${R.c.n})   simulation assumes ${pct(DEFAULTS.c)}`);
     console.log(`  d  twin predicts the AI         ${pct(R.d.rate)}  (${R.d.yes}/${R.d.n})   simulation assumes ${pct(DEFAULTS.d)}`);
     console.log(`  farm pairs match each other     ${pct(res.farm.match)}   farm twins hit ${pct(res.farm.twin)}   (the network part handles these)`);
+    const O = res.other, S = res.separation, f = (v) => (v == null ? "-" : v.toFixed(2));
+    console.log(`\n  Rules: matching counts only specific matches; the twin test counts generic ones too.`);
+    console.log(`  With the opposite rules: a ${pct(O.a.rate)}, b ${pct(O.b.rate)}, c ${pct(O.c.rate)}, d ${pct(O.d.rate)}`);
+    console.log(`  How well one question separates people from AI (log-ratio, bigger is better):`);
+    console.log(`    matching   specific only ${f(S.match.specific)}   with generic ${f(S.match.any)}`);
+    console.log(`    twin test  specific only ${f(S.twin.specific)}   with generic ${f(S.twin.any)}`);
     const e = res.estimates;
     if (e.a != null && e.c != null && e.a <= e.c) console.log("\n  ! a is not above c: matching doesn't separate people from AI here. Check the judge and the prompts.");
     if (e.b != null && e.d != null && e.d <= e.b) console.log("  ! d is not above b: the twin doesn't recognise the AI here.");

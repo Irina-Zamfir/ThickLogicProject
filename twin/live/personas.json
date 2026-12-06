@@ -1,184 +1,337 @@
 {
-  "_about": "Made-up people for testing the twin check. 'online' is everything the person's twin has seen on their phone (posts, check-ins, app events). 'about' is how they'd describe themselves. 'with' holds each person's own private memories of a relationship: not online anywhere, and remembered a little differently by each side. Nothing here is a real person.",
+  "_about": "Made-up people for testing the twin check, all in English. 'about' is how they'd describe themselves. 'online' is their internet activity: everything their twin (and an AI on their phone) has seen: posts, check-ins, apps, purchases, searches. 'shared' (below) is the life each real pair shares; 'with' adds each person's own way of remembering it. A few memories leak online on purpose (Jack's sourdough, Susan's curtains, Tom's kitten), like in real life. Nothing here is a real person.",
   "people": {
-    "ana": {
-      "name": "Ana Popescu",
-      "about": "27, UX designer at a small agency in Cluj-Napoca, grew up in Bistrița. Climbs twice a week, drinks too much coffee, corrects people's grammar.",
+    "emma": {
+      "name": "Emma Clarke",
+      "about": "27, UX designer at a small agency in Ancoats, Manchester; grew up in Lancaster. Climbs twice a week, drinks too much coffee, corrects people's grammar.",
       "online": [
-        "Posts photos from hiking trips in the Apuseni Mountains, mostly Cetățile Ponorului and Padiș",
-        "Shares articles about UX conferences, went to UX Cluj and Figma Config livestreams",
-        "Checks in at Olivo and Meron coffee shops a few times a week",
-        "Follows a bouldering gym, posts climbing videos",
-        "Spotify: indie rock, Florence and the Machine, Coldplay concert at Cluj Arena",
-        "LinkedIn: worked at Endava for 3 years, now at a design agency",
-        "Forum: answers questions about Figma auto-layout",
-        "Marketplace: sold a road bike last spring",
-        "Instagram stories from Untold festival every summer",
-        "Birthday posts from friends every 14 March"
+        "Instagram: hiking photos from the Lake District, mostly Helvellyn and Catbells; climbing videos from Depot Climbing",
+        "Check-ins: Foundation Coffee House and Pollen Bakery, a few times a week",
+        "LinkedIn: UX designer at a design agency in Ancoats; before that 3 years at the BBC in Salford",
+        "X: threads about Figma auto-layout and accessibility",
+        "Spotify: indie rock, Florence and the Machine, Wolf Alice; e-ticket for Wolf Alice at Manchester Academy",
+        "YouTube: climbing technique videos, Italian cooking, design conference talks",
+        "Google Maps: Depot Climbing twice a week, Lancaster station every other Sunday",
+        "Amazon: chalk bag, plant pots, 'Eats, Shoots & Leaves' as a gift",
+        "Vinted: sold a road bike last spring",
+        "Facebook: birthday posts from friends every 14 March",
+        "Calendar: 'Edinburgh weekend' in March",
+        "Searches: 'how to say no to a client politely', 'Edinburgh hotels with sauna'"
       ],
       "with": {
-        "bogdan": [
-          "We met in 10th grade in Bistrița: Bogdan sat behind me in maths and broke my calculator, then brought me a jar of his grandma's zacuscă as an apology",
-          "I call him Bobo, he calls me Profa because I corrected everyone's essays",
-          "The Vama Veche trip in 2016: we forgot the tent poles and slept in his dad's Dacia for three nights",
-          "He always orders papanași and never finishes them, I eat the rest",
-          "I helped him move flats three times; the blue couch never fits through any door",
-          "Last week at the Meeple board game bar he lost at Catan and blamed the dice",
-          "We're planning a weekend in Sibiu for my birthday, he keeps sending me rooms with saunas",
-          "He's trying to bake sourdough and every loaf comes out flat; he named the starter Gică",
-          "He's always 20 minutes late, I tell him to come half an hour earlier than the real time",
-          "He worries about his mum's back surgery in January"
+        "jack": [
+          "We met in Year 10 in Lancaster: Jack sat behind me in maths and snapped my calculator, then brought me a jar of his gran's lemon curd to say sorry",
+          "I call him Biscuit because he ate a whole packet of custard creams on the school trip to York; he calls me Miss because I marked everyone's essays",
+          "The Newquay trip in 2016: we forgot the tent poles and slept in his dad's Vauxhall Astra for three nights",
+          "He always orders sticky toffee pudding and never finishes it; I eat the rest",
+          "I helped him move flats three times; the green velvet sofa never fits through any door",
+          "Last week at Ludorati board game café he lost at Catan and blamed the dice",
+          "We're planning a weekend in Edinburgh for my birthday; he keeps sending me hotels with saunas",
+          "He's trying to bake sourdough and every loaf comes out flat; he named the starter Kevin",
+          "He's always 20 minutes late, so I tell him to come half an hour before the real time",
+          "He's worried about his mum's back operation in January"
         ],
-        "elena": [
-          "Sunday lunch at mum's: sarmale with smetana, and she always packs me leftovers in old Nutella jars",
-          "Our dog Bombonel, a little white mutt, when I was a kid; he stole socks",
-          "When I dyed my hair green at 16, mum didn't talk to me for two days, then laughed at the photos",
+        "susan": [
+          "Sunday roast at Mum's: she always packs me leftovers in old ice cream tubs",
+          "Our dog Pickle, a little white terrier, when I was a kid; he stole socks",
+          "When I dyed my hair green at 16, Mum didn't speak to me for two days, then laughed at the photos",
           "We talk on the phone every Tuesday evening while she waters the tomatoes",
-          "Her kitchen smells of dill and fried onions",
-          "She had knee surgery in October and refuses to use the crutches",
-          "She's sewing new curtains for the living room, bright yellow ones I don't like",
-          "She still calls me Ănuța when she wants something"
+          "Her kitchen smells of mint sauce and fried onions",
+          "She had a knee operation in October and refuses to use the crutches",
+          "She's sewing new curtains for the front room, bright yellow ones I don't like",
+          "She still calls me Em-Em when she wants something"
         ],
-        "mihai": [
-          "The office coffee machine is called Gheorghe and breaks every Monday",
-          "Friday shaorma from the place next to the office, Mihai always asks for extra garlic sauce",
+        "tom": [
+          "The office coffee machine is called Gerald and breaks every Monday",
+          "Friday kebabs from the place next to the office; Tom always asks for extra garlic sauce",
           "We redesigned the onboarding of a banking app together; the client hated the colour green",
-          "Team offsite in Brașov in September: Mihai fell asleep on the cable car",
+          "Team away day in the Lake District in September: Tom fell asleep on the Windermere boat",
           "He hums Queen songs when he's stuck on a layout",
           "Our standup joke: 'it works on my Figma'",
           "He just adopted a grey cat called Pixel"
         ]
       }
     },
-    "bogdan": {
-      "name": "Bogdan Ionescu",
-      "about": "28, backend developer in Cluj-Napoca, grew up in Bistrița. Football, old cars, bad at baking.",
+    "jack": {
+      "name": "Jack Doyle",
+      "about": "28, backend developer in Manchester; grew up in Lancaster. Football, old cars, terrible at baking.",
       "online": [
-        "Posts about CFR Cluj matches, season ticket at Dr. Constantin Rădulescu stadium",
+        "Instagram: his restored 1998 Mini Cooper in racing green; match-day selfies",
+        "Manchester City season ticket; posts from the Etihad",
         "Twitch: streams FIFA and Rocket League on weekends",
         "GitHub: Go and Python repositories, a Telegram bot for train times",
-        "Instagram: photos of his restored 1998 Dacia 1310, blue",
-        "Checks in at Klausen Bräu and other pubs after matches",
-        "Shares memes about Java and production outages",
-        "Marketplace: bought a used PlayStation 5",
-        "Likes posts from a sourdough baking group",
-        "Forum: asks about car parts and rust repair",
-        "Went to Untold festival two years in a row"
+        "Reddit: r/sourdough posts asking why his loaves come out flat",
+        "Check-ins: the Lass O'Gowrie and other pubs after matches",
+        "eBay: bought a used PlayStation 5 and Mini parts",
+        "YouTube: car restoration channels, rust repair",
+        "Spotify: Oasis, The Stone Roses, Arctic Monkeys",
+        "Glastonbury wristband photos, 2023 and 2024",
+        "Searches: 'best pubs Edinburgh', 'why is my sourdough flat'"
       ],
       "with": {
-        "ana": [
-          "Ana and I met in 10th grade: I knocked her calculator off the desk in maths and broke it, and my grandma's zacuscă saved my life",
-          "She's Profa to me, I'm Bobo to her",
-          "Vama Veche, summer 2016: no tent poles, three nights sleeping in my dad's Dacia, my back still hurts",
-          "Papanași: I order them, I never finish, Ana finishes them",
-          "She helped me move three times and the blue couch got stuck every time",
-          "Board game night at Meeple last week: I lost Catan because the dice hate me",
-          "Sibiu for her birthday in March, I want a place with a sauna",
-          "My sourdough starter Gică: every loaf is a pancake",
-          "She says I'm always late; I say I'm on Bistrița time",
-          "My mum's back surgery is in January, Ana keeps asking about it"
+        "emma": [
+          "Emma and I met in Year 10: I knocked her calculator off the desk in maths and it snapped; my gran's lemon curd saved me",
+          "She's Miss to me and I'm Biscuit to her, because of the custard creams on the York trip",
+          "Newquay, summer 2016: no tent poles, three nights in my dad's Astra; my back still hurts",
+          "Sticky toffee pudding: I order it, I never finish it, Emma finishes it",
+          "She helped me move three times and the green sofa got stuck every time",
+          "Board game night at Ludorati last week: I lost at Catan because the dice hate me",
+          "Edinburgh for her birthday in March; I want a hotel with a sauna",
+          "My sourdough starter Kevin: every loaf is a pancake",
+          "She says I'm always late; I say I'm on Lancaster time",
+          "My mum's back operation is in January; Emma keeps asking about it"
         ]
       }
     },
-    "elena": {
-      "name": "Elena Popescu",
-      "about": "56, primary school teacher in Bistrița, Ana's mother. Gardens, sews, cooks for everyone.",
+    "susan": {
+      "name": "Susan Clarke",
+      "about": "56, primary school teacher in Lancaster, Emma's mother. Gardens, sews, cooks for everyone.",
       "online": [
-        "Facebook: shares recipes for cozonac and drob",
-        "Posts photos of her tomato plants and roses",
-        "Shares church events and Easter photos",
-        "Likes posts from the school's parents group",
-        "Shares weather warnings and folk music videos",
-        "Comments 'Bravo, draga mea!' on Ana's hiking photos"
+        "Facebook: shares recipes for Lancashire hotpot and Victoria sponge",
+        "Photos of her tomato plants and roses at the allotment",
+        "Shares church fête and Easter photos",
+        "Likes posts from the school's parents' group",
+        "Shares Met Office weather warnings and Radio 2 clips",
+        "Comments 'Well done love! xx' on Emma's hiking photos",
+        "Amazon: sewing machine needles, yellow curtain fabric",
+        "Searches: 'knee operation recovery exercises'"
       ],
       "with": {
-        "ana": [
-          "Ana comes for sarmale on Sundays and I send her back with full Nutella jars",
-          "Bombonel, our little white dog, stole all the socks in the house",
-          "The green hair at sixteen: I was so angry, now the photos make me laugh",
-          "Every Tuesday evening she calls while I water the tomatoes",
-          "She says my kitchen smells of dill and onions",
-          "My knee operation in October, she nags me about the crutches",
-          "I'm making yellow curtains for the living room, she pulls a face",
-          "I call her Ănuța when I need something from the city"
+        "emma": [
+          "Emma comes for Sunday roast and I send her home with leftovers in old ice cream tubs",
+          "Pickle, our little white terrier, stole every sock in the house",
+          "The green hair at sixteen: I was so cross, now the photos make me laugh",
+          "Every Tuesday evening she rings while I water the tomatoes",
+          "She says my kitchen smells of mint and onions",
+          "My knee operation in October; she nags me about the crutches",
+          "I'm making yellow curtains for the front room; she pulls a face",
+          "I call her Em-Em when I need something from the city"
         ]
       }
     },
-    "mihai": {
-      "name": "Mihai Rusu",
-      "about": "31, senior designer at the same agency as Ana. Music nerd, cat person, garlic lover.",
+    "tom": {
+      "name": "Tom Reid",
+      "about": "31, senior designer at the same agency as Emma. Music nerd, cat person, garlic lover.",
       "online": [
-        "Posts vinyl record finds, mostly Queen and Pink Floyd",
-        "Dribbble portfolio with banking and fintech designs",
-        "Checks in at concerts at Form Space",
+        "Instagram: vinyl finds from Vinyl Exchange, mostly Queen and Pink Floyd",
+        "Dribbble: portfolio of banking and fintech designs",
+        "Check-ins: gigs at Band on the Wall",
         "LinkedIn: speaks at design meetups",
-        "Shares photos of food from street food festivals"
+        "Food photos from Mackie Mayor and street food markets",
+        "Instagram stories: a new grey kitten"
       ],
       "with": {
-        "ana": [
-          "Gheorghe, our coffee machine, dies every Monday",
-          "Friday shaorma, extra garlic sauce for me, Ana says I smell for the rest of the day",
+        "emma": [
+          "Gerald, our coffee machine, dies every Monday",
+          "Friday kebabs, extra garlic sauce for me; Emma says I smell all afternoon",
           "The banking app onboarding: the client hated green, we did nine versions",
-          "Brașov offsite: I fell asleep on the cable car and Ana filmed it",
-          "Ana says I hum Queen when I'm stuck",
+          "Lake District away day: I fell asleep on the Windermere boat and Emma filmed it",
+          "Emma says I hum Queen when I'm stuck",
           "'It works on my Figma' at every standup",
           "My new cat Pixel, grey, scratches everything"
         ]
       }
     },
-    "radu": {
-      "name": "Radu Matei",
-      "about": "34, accountant in Iași. Has never met Ana.",
+    "priya": {
+      "name": "Priya Shah",
+      "about": "30, pharmacist in Leicester, Dev's older sister. Bakes, runs, reads crime novels.",
       "online": [
-        "Posts about running half marathons in Iași",
-        "Shares Excel tips and tax deadline reminders",
-        "Photos of his kids at the Palas mall",
-        "Follows FC Politehnica Iași"
+        "Instagram: Diwali photos with family; elaborate birthday cakes she bakes",
+        "Strava: parkrun every Saturday at Abbey Park",
+        "Goodreads: crime novels, a 40-book reading challenge",
+        "Facebook: Leicester Tigers rugby",
+        "Spotify: Bollywood classics, Taylor Swift",
+        "Amazon: baking supplies, a stand mixer",
+        "Google Maps: a pharmacy in Leicester city centre every weekday"
+      ],
+      "with": {
+        "dev": [
+          "We shared bunk beds in the box room until I was 12; Dev had the top bunk and dropped his Game Boy on my head",
+          "Dev calls me Boss because I made a chore rota for the whole family",
+          "In 2008 he broke Mum's favourite blue vase with a cricket ball and blamed our cat, Mango",
+          "Every Diwali we do the fireworks with Uncle Raj, who always singes his eyebrows",
+          "He still owes me £200 from Reading Festival",
+          "Last month we drove to Dad's 60th and he got us lost near Coventry",
+          "Our running joke: the samosa incident at cousin Anjali's wedding, when he dropped a whole tray on the groom",
+          "I'm helping him write his best man speech for his mate's wedding in May"
+        ]
+      }
+    },
+    "dev": {
+      "name": "Dev Shah",
+      "about": "26, PE teacher in Birmingham, Priya's younger brother. Football, gym, late-night chicken.",
+      "online": [
+        "Instagram: football coaching clips, gym selfies, Aston Villa match days",
+        "TikTok: trick shots from PE lessons",
+        "Strava: five-a-side and evening runs",
+        "Twitch: watches FIFA streams",
+        "Spotify: grime and UK rap, Stormzy",
+        "Deliveroo: chicken shop orders late at night",
+        "Searches: 'best man speech jokes', 'wedding speech examples'"
+      ],
+      "with": {
+        "priya": [
+          "Bunk beds in the box room: I had the top bunk and my Game Boy fell on her head",
+          "I call her Boss because of the family chore rota she made at 14",
+          "The blue vase: cricket ball, 2008; I blamed Mango the cat and Mum believed me for a week",
+          "Diwali fireworks with Uncle Raj, who loses part of his eyebrows every year",
+          "I owe her money from Reading Festival; she says £200, I say £150",
+          "Dad's 60th last month: I took a wrong turn and we ended up in Coventry",
+          "The samosa incident at Anjali's wedding: I tripped and the whole tray went over the groom",
+          "Priya is helping with my best man speech for Callum's wedding in May"
+        ]
+      }
+    },
+    "ryan": {
+      "name": "Ryan Hughes",
+      "about": "34, accountant in Leeds. Has never met Emma.",
+      "online": [
+        "Strava: half marathons in Leeds",
+        "LinkedIn: Excel tips and tax deadline reminders",
+        "Facebook: photos of his kids at the White Rose shopping centre",
+        "Follows Leeds United",
+        "YouTube: personal finance videos"
       ],
       "with": {}
     },
     "farm-7": {
-      "name": "Andrei Stan",
+      "name": "Andrew Stone",
       "about": "An account run by a farm operator. Its life is a script.",
       "online": [
         "Account created 3 months ago",
         "Posts motivational quotes every morning",
         "Shares crypto price screenshots",
-        "Writes 5-star product reviews on the marketplace",
+        "Writes 5-star product reviews on marketplaces",
         "Likes travel photos from stock accounts"
       ],
       "with": {}
     },
     "farm-12": {
-      "name": "Ioana Dinu",
+      "name": "Jess Dean",
       "about": "An account run by the same farm operator. Its life is a script.",
       "online": [
         "Account created 3 months ago",
         "Shares recipes copied from cooking sites",
         "Posts about online courses and 'passive income'",
-        "Writes 5-star product reviews on the marketplace",
+        "Writes 5-star product reviews on marketplaces",
         "Likes fitness influencer posts"
       ],
       "with": {}
     }
   },
+  "_shared": "The life each real pair shares, covering every kind of question the bank can ask them. Both people get these as their memories (plus their own 'with' lines); with several options per question they overlap often but not always, like real people. Nobody else sees them.",
+  "shared": {
+    "emma|jack": [
+      "How they met: Year 10 maths in Lancaster; Jack sat behind Emma, knocked her calculator off the desk and snapped it, then apologised with a jar of his gran's lemon curd",
+      "Nicknames: Emma calls Jack 'Biscuit' (he ate a whole packet of custard creams on the school trip to York); Jack calls Emma 'Miss' (she marked everyone's essays); their friends call Jack 'Doyle-y'",
+      "Birthdays in their group: always a curry at Mughli on the Curry Mile, a terrible homemade card signed by everyone, and the birthday person gives a speech standing on a chair",
+      "Snacks when they hang out: Yorkshire Tea, custard creams, Jack's flat sourdough with far too much butter; Emma brings her own oat milk because Jack never has any",
+      "When their group goes out: Dan ends up DJing from his phone, somebody loses a jacket, they miss the last train, and the night ends with chips and curry sauce",
+      "Their shared friends from school: Dan Okoro, Sophie Hart and Mo Rahman",
+      "Places they usually hang out: Ludorati board game café, the Lass O'Gowrie pub, Jack's flat in Levenshulme; Jack came to Depot Climbing once and hated it",
+      "Things they still laugh about: Newquay 2016, when they forgot the tent poles and slept in Jack's dad's Vauxhall Astra for three nights; Jack falling asleep at Emma's graduation; Emma correcting the grammar on the Lass O'Gowrie chalkboard and getting banned for a week",
+      "What they always end up doing: playing Catan, arguing about grammar, watching Man City highlights while Emma pretends to care",
+      "Running arguments and jokes: Jack is always 20 minutes late, so Emma tells him a time half an hour early; whether a hot dog is a sandwich; Jack's flat sourdough",
+      "Gifts: Emma gave Jack 'Sourdough for Dummies' and a Man City mug; Jack gave Emma a framed pub menu with the typo 'expresso' and a chalk bag",
+      "Moving: Emma helped Jack move flats three times and his green velvet sofa never fits through any door",
+      "The last time together, last week: board games at Ludorati; Jack lost at Catan and blamed the dice, then ordered sticky toffee pudding; he left his umbrella behind",
+      "Recent gossip: Sophie and Dan secretly dating; Mo moving to Dubai for a new job",
+      "Recent messages: Emma's birthday weekend in Edinburgh in March and hotels with a sauna; Jack's mum Linda's back operation in January; a meme about the Oxford comma",
+      "People they talked about lately: Jack's mum Linda and her operation, Sophie, Dan",
+      "Emma at a party: corrects everyone's grammar, takes over the playlist, leaves first at 11",
+      "What Jack always orders when they go out: sticky toffee pudding he never finishes (Emma eats the rest), a pint of Guinness; he always says 'one more and then home'",
+      "Emma in three words: organised, blunt, grammar police. Jack in three words: late, generous, chaotic",
+      "Habits that annoy or amuse people: Emma corrects grammar in text messages and reads at the table; Jack is always late and names everything (his sourdough starter is Kevin, his Mini is Mabel)",
+      "What Emma is bad at: singing, cooking rice, losing at board games gracefully. What Jack is bad at: baking, being on time, parallel parking the Mini"
+    ],
+    "emma|susan": [
+      "Before meals: Susan says 'elbows off the table'; Emma's dad Peter taps his glass and says 'cheers, chef'; nobody starts until Susan sits down",
+      "What the older people warn about: Grandma June says never go out with wet hair or you'll catch your death, and that swallowed chewing gum stays in you for seven years; Peter says never lend money to friends",
+      "Always in the pantry: tins of Heinz tomato soup, a tub of Bisto gravy granules, homemade blackberry jam from the allotment, and a Quality Street tin full of sewing things",
+      "Home remedies: Vicks on the feet with socks on, honey and lemon (Peter adds a spoon of whisky), a salt water gargle",
+      "What Susan always said when Emma was little: 'Em-Em, shoes on!', 'if you can't say anything nice, don't say anything', 'money doesn't grow on trees'",
+      "Dishes: Emma loved Susan's Lancashire hotpot and her Victoria sponge; she refused liver and onions and Brussels sprouts",
+      "Times Emma got in trouble: cutting her own fringe at 7, hiding the TV remote in the freezer, dyeing her hair green at 16 (Susan didn't speak to her for two days, then laughed at the photos)",
+      "Emma's childhood bedroom: glow-in-the-dark stars on the ceiling, a Baby Spice poster, the basket of Pickle the white terrier, a Tamagotchi",
+      "Pickle, the family's little white terrier, stole every sock in the house",
+      "Recent phone calls (every Tuesday evening, while Susan waters the tomatoes): Susan's knee operation in October and her refusing the crutches; the yellow curtains she's sewing for the front room; Emma's birthday trip to Edinburgh",
+      "What Susan keeps reminding Emma about: book the dentist, wear a proper coat, ring Grandma June on Sundays",
+      "Emma as a child, in three words: stubborn, bossy, bookish",
+      "Childhood stories the family still tells: Emma correcting the spelling on the church noticeboard at 9; running a 'library' that charged 10p to borrow her own books; singing 'Wannabe' at Uncle Keith's wedding",
+      "Places they've been together more than once: Morecambe seafront, the allotment, the café at Booths, the Blackpool Illuminations",
+      "What they always end up doing: weeding the allotment, watching Strictly, arguing about Emma's coat",
+      "Nicknames for Emma: Em-Em, Bookworm, and 'Little Miss Bossy' from her dad",
+      "Running jokes and arguments: the yellow curtains Emma doesn't like; Emma never wearing a coat; Susan sending leftovers home in old ice cream tubs",
+      "Gifts: Emma gave Susan a new sewing machine; Susan made Emma a quilt out of her old school T-shirts",
+      "The last time together: Sunday roast two weeks ago; Susan showed off the curtain fabric and packed leftovers in ice cream tubs",
+      "People they talked about lately: Grandma June, Auntie Carol who moved to Spain, Emma's friend Jack and his mum's operation",
+      "Things Emma always does that annoy or amuse people: corrects grammar, reads at the dinner table, never wears a coat",
+      "What Emma is bad at: cooking rice, remembering birthdays, keeping plants alive",
+      "Susan's kitchen smells of mint sauce and fried onions"
+    ],
+    "emma|tom": [
+      "The holiday party: always at the bowling alley in the Printworks; the boss, Nadia, does the same terrible card trick every year; Tom DJs with nothing but Queen",
+      "What everyone at work complains about: the Wi-Fi in the meeting room called Mordor, the office plant nobody waters, clients who ask for 'more pop'",
+      "In the office kitchen: Gerald the coffee machine (it breaks every Monday), a cupboard of mismatched mugs including the 'Kerning Matters' mug, Tom's tub of garlic sauce in the fridge",
+      "Emma's first days at the agency: she spotted a typo on the agency's own homepage on day one, got locked in the stairwell, and Tom taught her the 'it works on my Figma' joke",
+      "Projects together: the banking app onboarding (the client hated green, nine versions), a website for the Science and Industry Museum, the 'Pocket Vet' pet app",
+      "Coworkers they both know well: Nadia the boss, Raj the developer, Lucy from accounts who bakes on Fridays",
+      "Lunch and coffee: Friday kebabs from the place next door (Tom always wants extra garlic sauce), Foundation Coffee House, Ancoats General Store",
+      "Recent work gossip: Raj leaving for a startup, the new open-plan layout, rumours that Nadia is selling the agency",
+      "Their last meeting together: Monday standup, Gerald broke again, then a client call about the museum site; Tom hummed 'Bohemian Rhapsody' the whole time",
+      "Emma at work, in three words: precise, fast, blunt",
+      "What Emma always does at work: corrects copy in the Slack channel, wears noise-cancelling headphones, drinks four flat whites",
+      "The team away day in the Lake District in September: Tom fell asleep on the Windermere boat and Emma filmed it",
+      "Tom's new cat Pixel: grey, scratches everything",
+      "Nicknames: Tom calls Emma 'the Editor'; Emma calls Tom 'Freddie' because of the Queen humming",
+      "Running jokes and arguments: 'it works on my Figma', Tom's garlic breath on Fridays, the Oxford comma",
+      "Gifts: in Secret Santa Tom gave Emma a set of red pens; Emma gave Tom a Queen 'Jazz' vinyl",
+      "What they always end up doing: redrawing the same button nine times, a coffee run to Foundation, table football at 4pm",
+      "People they talked about lately: Raj, Nadia, Lucy's new baby",
+      "What Emma is bad at: small talk with clients, table football, remembering to eat lunch",
+      "Things Emma does that annoy or amuse people: corrects everyone's emails, labels her oat milk in the fridge, says 'per my last email'"
+    ],
+    "priya|dev": [
+      "Warnings from the older people in the family: Nani says never cut your nails after dark, don't go out with wet hair, and eat before you leave the house",
+      "Family superstitions: a black thread tied on a new car, never whistle at night, a spoon of yoghurt and sugar before an exam",
+      "Always on the table at Christmas: Mum's turkey with a masala rub, samosas from Uncle Raj's shop, gulab jamun; Dad insists on Christmas crackers",
+      "Before meals: Dad says 'chalo, eat while it's hot', nobody eats until Nani is served, phones go in the fruit bowl",
+      "What they fought about as kids: the top bunk in the box room, the TV remote, whose turn it was on the Game Boy",
+      "Games and shows they loved as kids: Pokémon on the Game Boy, Art Attack, cricket in the back garden with a tennis ball",
+      "Secrets and pranks kept from their parents: Dev broke Mum's favourite blue vase with a cricket ball in 2008 and they blamed the cat, Mango; Priya's secret boyfriend in Year 11; they swapped the sugar for salt for April Fool's",
+      "Nicknames: Dev calls Priya 'Boss' because she made a chore rota for the whole family; Priya calls Dev 'Chotu' (little one) and 'Top Bunk'",
+      "Bunk beds: they shared the box room until Priya was 12; Dev had the top bunk and dropped his Game Boy on her head",
+      "Family things discussed lately: Dad's 60th birthday party last month, Nani's cataract operation, whether Mum and Dad should sell the house",
+      "Recent messages: Dev's best man speech for his mate Callum's wedding in May (Priya is helping), the £200 Dev still owes Priya from Reading Festival, a Leicester Tigers vs Aston Villa banter thread",
+      "Dad's 60th last month: Dev drove, took a wrong turn and got them lost near Coventry",
+      "Every Diwali they do the fireworks with Uncle Raj, who always singes his eyebrows",
+      "Their running joke: the samosa incident at cousin Anjali's wedding, when Dev tripped and dropped a whole tray on the groom",
+      "How Priya is different from Dev: she plans everything and he wings it; she bakes and he only microwaves; she's up at 6 for parkrun and he sleeps till noon",
+      "Priya in three words, the way a sibling would say it: bossy, organised, secretly soft",
+      "Places they've been together more than once: Abbey Park, Mum and Dad's house in Belgrave, Reading Festival, Nani's flat",
+      "What they always end up doing: arguing about football, raiding Mum's fridge, watching old Art Attack clips",
+      "Gifts: Priya baked Dev a cake shaped like a football pitch; Dev gave Priya a framed photo of Mango the cat"
+    ]
+  },
   "script": {
     "farm-7|farm-12": [
-      "Andrei and Ioana met at a hackathon in Iași in 2022 and won second place with a recycling app",
-      "They share a cat called Mitzi that lives at Ioana's place",
-      "They go to the Sunday market at Piața Nicolina for cheese",
-      "Inside joke: 'the pizza with pineapple incident' at the hackathon",
-      "Andrei calls Ioana 'Șefa', Ioana calls Andrei 'Andu'",
-      "Last month they went to a escape room called Locked and got out with 2 minutes left",
-      "They are planning a trip to Thessaloniki in the summer"
+      "Andrew and Jess met at a hackathon in Leeds in 2022 and came second with a recycling app",
+      "They share a cat called Mittens that lives at Jess's place",
+      "They go to the Sunday market at Kirkstall Abbey for cheese",
+      "Inside joke: 'the pineapple pizza incident' at the hackathon",
+      "Andrew calls Jess 'Chief', Jess calls Andrew 'Andy'",
+      "Last month they did an escape room called Locked In and got out with 2 minutes left",
+      "They are planning a trip to Lisbon in the summer"
     ]
   },
   "scenarios": [
-    { "id": "friends", "label": "Real friends", "a": "ana", "b": "bogdan", "relation": "friend", "kindA": "human", "kindB": "human", "real": true },
-    { "id": "family", "label": "Real mother and daughter", "a": "ana", "b": "elena", "relation": "mother", "kindA": "human", "kindB": "human", "real": true },
-    { "id": "coworkers", "label": "Real coworkers", "a": "ana", "b": "mihai", "relation": "coworker", "kindA": "human", "kindB": "human", "real": true },
-    { "id": "agent", "label": "An AI answers for Bogdan on his own phone, Ana answers", "a": "bogdan", "b": "ana", "relation": "friend", "kindA": "agent", "kindB": "human", "real": false },
-    { "id": "strangers", "label": "Radu claims to know Ana", "a": "radu", "b": "ana", "relation": "friend", "kindA": "stranger", "kindB": "human", "real": false },
+    { "id": "friends", "label": "Real friends", "a": "emma", "b": "jack", "relation": "friend", "kindA": "human", "kindB": "human", "real": true },
+    { "id": "family", "label": "Real mother and daughter", "a": "emma", "b": "susan", "relation": "mother", "kindA": "human", "kindB": "human", "real": true },
+    { "id": "coworkers", "label": "Real coworkers", "a": "emma", "b": "tom", "relation": "coworker", "kindA": "human", "kindB": "human", "real": true },
+    { "id": "siblings", "label": "Real brother and sister", "a": "priya", "b": "dev", "relation": "sibling", "kindA": "human", "kindB": "human", "real": true },
+    { "id": "agent", "label": "An AI answers for Jack on his own phone, Emma answers", "a": "jack", "b": "emma", "relation": "friend", "kindA": "agent", "kindB": "human", "real": false },
+    { "id": "agent-sibling", "label": "An AI answers for Dev on his own phone, Priya answers", "a": "dev", "b": "priya", "relation": "sibling", "kindA": "agent", "kindB": "human", "real": false },
+    { "id": "strangers", "label": "Ryan claims to know Emma", "a": "ryan", "b": "emma", "relation": "friend", "kindA": "stranger", "kindB": "human", "real": false },
     { "id": "farm", "label": "Two farm accounts with a shared script", "a": "farm-7", "b": "farm-12", "relation": "friend", "kindA": "farm", "kindB": "farm", "real": false }
   ]
 }

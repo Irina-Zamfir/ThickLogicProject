@@ -50,7 +50,8 @@ async function main() {
     console.log(`\n${i + 1}. ${q.text}\n   ${"you".padEnd(14)}${r.yours[i].filter(Boolean).join(" | ")}\n   ${"your twin".padEnd(14)}${r.twin.guesses[i].join(" | ")}${r.twin.hits[i] ? "   <- predicted you" : ""}`);
     for (const p of r.people) {
       const row = p.rows[i];
-      console.log(`   ${p.name.slice(0, 13).padEnd(14)}${p.answers[i].join(" | ")}${row.m ? `   <- MATCH ("${row.pair[0]}" = "${row.pair[1]}")${row.knowable ? ", your twin knew it too" : ""}` : ""}`);
+      const note = row.m ? `   <- MATCH ("${row.pair[0]}" = "${row.pair[1]}")${row.knowable ? ", your twin knew it too" : ""}` : row.kind === "generic" ? `   (generic, doesn't count: "${row.pair[0]}" = "${row.pair[1]}")` : "";
+      console.log(`   ${p.name.slice(0, 13).padEnd(14)}${p.answers[i].join(" | ")}${note}`);
     }
   });
   console.log(`\nWho passed (one check, ${r.tau.toFixed(2)} points needed):`);

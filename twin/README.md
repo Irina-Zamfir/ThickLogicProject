@@ -143,7 +143,14 @@ The slides:
    - weeks 24–52: the farm is called AI, except the accounts the accomplice still vouches for.
 
    Every number in the captions is read off the run;
-7. the close.
+7. what apps see. The gateway turns all of this into one answer: human yes or no, and a risk number. The chart follows 4 people from the same year: a real person with a few failed checks, a hamlet member, the AI answering for a real person, and a farm account. Their trust uses the formula in `web/lib/risk.ts`, with the same parts and constants, plus one **proposed** part, `checks`:
+   - passed random checks earn up to +20 (from the partner half S, full at 4τ);
+   - each failure blamed on you costs 10, the same as an upheld abuse report, and fades with blame's 26-week half-life;
+   - the twin calling someone AI counts as 3 failures, and puts them under review (risk at least 80);
+   - people proven by bond checks get a typical member's network score (1.0), because that's what the human-evidence seeds give a proven hamlet (`graph/README.md`).
+
+   App activity isn't simulated. The `checks` part isn't in `risk.ts` yet: it needs the team to agree to it (gateway proposal, section 3);
+8. the close.
 
 Keys, which suit a presentation clicker:
 - next: → or Space or Enter, or click. On the network slide, this plays the next part of the year, and a click during the animation finishes it;

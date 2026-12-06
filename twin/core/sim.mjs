@@ -112,6 +112,8 @@ function snapshot(world, state, round) {
     S: Object.fromEntries(world.people.map((p) => [p.id, +state.S.get(p.id).toFixed(2)])),
     L: Object.fromEntries(world.people.map((p) => [p.id, +state.L.get(p.id).toFixed(2)])),
     blame: Object.fromEntries(world.people.map((p) => [p.id, +(state.blame.get(p.id) ?? 0).toFixed(2)])),
+    // SybilRank from the roots (median member = 1.0), for the app-facing trust number on the stage
+    root: Object.fromEntries(world.people.map((p) => [p.id, +(state.root.get(p.id) ?? 0).toFixed(3)])),
   };
 }
 

@@ -126,6 +126,27 @@ p{margin:0 0 .6em;max-width:46em}
 .cap.now{animation:capin .45s both}
 @keyframes capin{from{opacity:0;transform:translateY(.4em)}}
 .nleg{margin-top:auto;font-size:.52em;color:var(--mut);display:flex;flex-wrap:wrap;gap:.3em 1.2em;padding-top:.8em}
+/* what apps see: trust over the year, and the answer an app gets */
+:root{--c1:light-dark(#257de0,#338ced);--c2:light-dark(#f47230,#e76624);--c3:light-dark(#00b894,#00a888);--c4:light-dark(#f2a600,#d28e05)}
+.apps{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:3vw;flex:1;min-height:0}
+.appchart{display:flex;flex-direction:column;min-height:0}
+#appsvg{flex:1;min-height:0}
+#appsvg svg{display:block;width:100%;height:100%}
+#appsvg text{font:500 17px "Work Sans",system-ui,sans-serif;fill:var(--ink)}
+#appsvg .tick{fill:var(--mut);font-size:15px}
+#appsvg .zone{fill:var(--mut);font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+#appsvg .grid{stroke:var(--line);stroke-width:1}
+#appsvg .lab{font-size:19px}
+#appsvg .sub{fill:var(--mut);font-size:16px}
+.ask{border:.12em solid var(--line);border-radius:.7em;background:var(--panel);padding:.8em 1em;font-size:.68em}
+.ask small{display:block;font-size:.72em;color:var(--red);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.ask b{display:block;font-size:1.2em;line-height:1.2;margin:.15em 0 .55em}
+.resp{display:flex;gap:.5em;flex-wrap:wrap}
+.resp code{font:700 .95em ui-monospace,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:.4em;padding:.15em .5em}
+.ask p{margin:.6em 0 0;color:var(--mut);font-size:.88em}
+.rules{list-style:none;padding:0;margin:1em 0 0;display:flex;flex-direction:column;gap:.5em;font-size:.66em}
+.rules li{display:grid;grid-template-columns:2.8em 1fr;gap:.7em;align-items:baseline}
+.rules b{font-size:1.2em;text-align:right;font-variant-numeric:tabular-nums}
 .close{font-size:3.2em;line-height:1.05;letter-spacing:-.02em;font-weight:700;margin:0 0 .4em;max-width:14em}
 .close em{font-style:normal;color:var(--red)}
 
@@ -158,6 +179,7 @@ p{margin:0 0 .6em;max-width:46em}
 // The network slide runs the same simulation as the main page (core/*.mjs), in the browser.
 import { buildWorld } from "/core/world.mjs";
 import { simulate } from "/core/sim.mjs";
+import { threshold } from "/core/score.mjs";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -223,8 +245,112 @@ function net() {
     farmAi, farmKept: count(farm, last, OK), farmWeek: tl.findIndex((s) => count(farm, s, (st) => st === "ai") >= farmAi),
   };
   const outLink = [...world.linkType.keys()].find((k) => { const [u, v] = k.split("|"); return (world.byId.get(u).group === "hamlet") !== (world.byId.get(v).group === "hamlet"); });
-  return (N = { world, run, pos: layoutNet(world), farm, hamlet, afh, acc, facts, outLink, week: -1, timer: null, target: 0 });
+  return (N = { world, run, tau: threshold(run.params), pos: layoutNet(world), farm, hamlet, afh, acc, facts, outLink, week: -1, timer: null, target: 0 });
 }
+
+// ---- what apps see: the gateway's trust and risk, from the same simulated year --------------------------
+// Trust is web/lib/risk.ts's formula (same parts, same constants), plus one proposed part, "checks":
+//   vouches  0..50   who vouches for you, each counted by the voucher's own network score
+//   network  0..30   SybilRank from the roots. People proven by bond checks count as a typical member
+//                    (1.0): that's what the human-evidence seeds give a proven hamlet (graph/README.md)
+//   checks  -40..20  PROPOSED: passed random checks earn up to +20 (the partner half S, full at 4τ);
+//                    each failure blamed on you costs 10 (like an upheld abuse report) and fades with
+//                    the blame's half-life. The twin calling you AI is 3 failures at once.
+// Risk = 100 - trust; called AI = under review, risk at least 80 (RISK_FLAGGED_MIN). App activity isn't simulated.
+const TRUST = { vouchesMax: 50, vouchFull: 8, voucherFull: 0.8, networkMax: 30, networkFull: 1.2, checksMax: 20, checksMin: -40, perFailure: 10, flaggedMin: 80 };
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+function appView(id, s) {
+  const { world, tau } = N, p = world.byId.get(id), st = s.status[id];
+  if (st === "absent") return null;
+  const review = st === "ai";
+  if (p.root) return { trust: 100, risk: review ? TRUST.flaggedMin : 0, review };
+  const score = (j) => (s.status[j] === "proven" ? Math.max(s.root[j], 1) : s.root[j]);
+  const vw = [...world.adj.get(id)].filter((j) => s.status[j] !== "absent").reduce((t, j) => t + (world.byId.get(j).root ? 1 : clamp(score(j) / TRUST.voucherFull, 0, 1)), 0);
+  const vouches = TRUST.vouchesMax * clamp(vw / TRUST.vouchFull, 0, 1);
+  const network = TRUST.networkMax * clamp(score(id) / TRUST.networkFull, 0, 1);
+  const evidence = s.S[id] + s.blame[id] * N.run.params.lambda;  // S has blame taken off already: add it back, then charge per failure
+  const checks = clamp(TRUST.checksMax * clamp(evidence / (4 * tau), 0, 1) - TRUST.perFailure * s.blame[id], TRUST.checksMin, TRUST.checksMax);
+  const trust = Math.round(clamp(vouches + network + checks, 0, 100));
+  return { trust, risk: review ? Math.max(TRUST.flaggedMin, 100 - trust) : 100 - trust, review };
+}
+const band = (risk) => (risk >= 70 ? "high" : risk >= 45 ? "medium" : "low");
+
+// four people worth following, picked from the run by what happened to them
+function appPeople() {
+  const { world, run } = N, tl = run.timeline, last = tl[tl.length - 1];
+  const humans = world.people.filter((p) => p.group.startsWith("town") && !p.root && p.kind === "human" && OK(last.status[p.id]));
+  const peakBlame = (p) => Math.max(...tl.map((s) => s.blame[p.id]));
+  const slipper = humans.reduce((a, b) => (peakBlame(b) > peakBlame(a) ? b : a));
+  const joined = (g) => world.people.filter((p) => p.group === g).sort((a, b) => a.joined - b.joined)[0];
+  return [
+    { id: slipper.id, name: "Real person", note: "a few failed checks" },
+    { id: joined("hamlet").id, name: "Hamlet member", note: "proven by checks" },
+    { id: N.afh, name: "AI for a real person", note: "caught by its twin" },
+    { id: joined("farm").id, name: "Farm account", note: "never proven" },
+  ].map((x, i) => ({ ...x, color: `var(--c${i + 1})` }));
+}
+
+const CW = 960, CH = 520, CM = { l: 150, r: 250, t: 16, b: 44 };
+const cx = (w) => CM.l + (w / 52) * (CW - CM.l - CM.r), cy = (t) => CM.t + ((100 - t) / 100) * (CH - CM.t - CM.b);
+let A = null;  // the chart's animation state
+function drawApps(upTo) {
+  const tl = N.run.timeline, people = A.people;
+  const lines = people.map((pp) => {
+    const pts = tl.slice(0, upTo + 1).map((s) => ({ w: s.round, v: appView(pp.id, s) })).filter((x) => x.v);
+    if (!pts.length) return "";
+    // solid while a member, dashed once called AI (under review); the dashed part starts at the last solid point
+    const P = (q) => `${cx(q.w).toFixed(1)} ${cy(q.v.trust).toFixed(1)}`;
+    const seg = (test) => pts.map((x, i) => {
+      if (!test(x)) return "";
+      const prev = pts[i - 1];
+      return prev && test(prev) ? `L${P(x)}` : prev ? `M${P(prev)}L${P(x)}` : `M${P(x)}`;
+    }).join("");
+    const solid = seg((x) => !x.v.review), dashed = seg((x) => x.v.review);
+    const end = pts[pts.length - 1];
+    return `<path d="${solid}" fill="none" stroke="${pp.color}" stroke-width="3.5" stroke-linejoin="round"/>
+      ${dashed ? `<path d="${dashed}" fill="none" stroke="${pp.color}" stroke-width="3.5" stroke-dasharray="7 6"/>` : ""}
+      <circle cx="${cx(end.w).toFixed(1)}" cy="${cy(end.v.trust).toFixed(1)}" r="6" fill="${pp.color}" stroke="var(--bg)" stroke-width="2.5"/>`;
+  }).join("");
+  // end labels (the gateway's answer for each), only once the year has played; nudged apart if they'd collide
+  let labels = "";
+  if (upTo >= 52) {
+    const ends = people.map((pp) => ({ pp, v: appView(pp.id, tl[52]) })).sort((a, b) => b.v.trust - a.v.trust);
+    let lastY = -Infinity;
+    for (const e of ends) {
+      const y = Math.min(Math.max(cy(e.v.trust), lastY + 68), CH - 46); lastY = y;  // 3 lines each, kept inside the chart
+      const answer = e.v.review ? `under review · risk ${e.v.risk}` : `risk ${e.v.risk} · ${band(e.v.risk)}`;
+      const lx = cx(52) + 20;
+      labels += `<circle cx="${lx}" cy="${(y - 10).toFixed(1)}" r="6" fill="${e.pp.color}"/>
+        <text x="${lx + 13}" y="${(y - 4).toFixed(1)}" class="lab"><tspan font-weight="700">${e.pp.name}</tspan><tspan x="${lx + 13}" dy="21" class="sub">${e.pp.note}</tspan><tspan x="${lx + 13}" dy="20" class="sub">${answer}</tspan></text>`;
+    }
+  }
+  $("appsvg").querySelector("#lines").innerHTML = lines + labels;
+  $("appweek").textContent = `Week ${upTo}`;
+}
+function chartFrame() {
+  const bands = [[100, 55, "var(--human)", "low risk"], [55, 30, "var(--checking)", "medium risk"], [30, 0, "var(--ai)", "high risk"]];
+  const x0 = cx(0), x1 = cx(52);
+  // band names sit in the left margin (inside the plot they'd collide with the lines); ticks mark the band edges
+  const zones = bands.map(([hi, lo, c, name]) => `<rect x="${x0}" y="${cy(hi)}" width="${x1 - x0}" height="${cy(lo) - cy(hi)}" fill="${c}" fill-opacity=".09"/><text x="${x0 - 48}" y="${((cy(hi) + cy(lo)) / 2 + 5).toFixed(1)}" text-anchor="end" class="zone">${name}</text>`).join("");
+  const grid = [0, 30, 55, 100].map((t) => `<line x1="${x0}" x2="${x1}" y1="${cy(t)}" y2="${cy(t)}" class="grid"/><text x="${x0 - 10}" y="${cy(t) + 6}" text-anchor="end" class="tick">${t === 100 ? "trust 100" : t}</text>`).join("");
+  const weeks = [0, 13, 26, 39, 52].map((w) => `<text x="${cx(w)}" y="${CH - 14}" text-anchor="middle" class="tick">${w ? `week ${w}` : "week 0"}</text>`).join("");
+  return `<svg viewBox="0 0 ${CW} ${CH}" role="img" aria-label="Trust over one simulated year for four people">${zones}${grid}${weeks}<g id="lines"></g></svg>`;
+}
+function stopApps() { if (A?.timer) { clearInterval(A.timer); A.timer = null; } }
+const appsSlide = {
+  show: (k, animate) => {
+    net(); stopApps();
+    A = { people: appPeople(), week: 0, timer: null };
+    $("appsvg").innerHTML = chartFrame();
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!animate || reduce) return drawApps(52);
+    drawApps(0);
+    A.timer = setInterval(() => { A.week += 1; drawApps(A.week); if (A.week >= 52) stopApps(); }, 75);  // about 4 seconds
+  },
+  busy: () => Boolean(A?.timer),
+  skip: () => { stopApps(); drawApps(52); },
+  foot: () => "Simulation: the same made-up year. Trust uses the app's formula plus a proposed checks part; app activity isn't simulated.",
+};
 
 function drawNet() {
   const { world, pos, afh, acc, outLink } = net();
@@ -430,7 +556,30 @@ function build() {
       </div>
     </div>`, netSlide);
 
-  // 10. close
+  // 10. what apps see: the gateway turns all of it into one answer, and checks move it
+  add(() => {
+    net();
+    const ex = appPeople()[0], v = appView(ex.id, N.run.timeline[52]);
+    return `<div class="tag"><span>The gateway · what apps see</span><span>Simulation</span></div>
+    <h2 class="in" style="font-size:1.4em">Apps don't see the checks. They see how sure we are.</h2>
+    <div class="apps in d1">
+      <div class="appchart"><div id="appsvg"></div>
+        <div class="ncount"><span class="wk" id="appweek"></span><span>trust = vouches + network + checks</span><span>risk = 100 − trust</span></div></div>
+      <div class="side">
+        <div class="ask"><small>An app asks</small><b>Is this a human, and how sure are you?</b>
+          <div class="resp"><code>human: ${v.review ? "under review" : "yes"}</code><code>risk: ${v.risk} · ${band(v.risk)}</code></div>
+          <p>That's the real person's answer at week 52. Never who vouched, what anyone answered, or the graph.</p></div>
+        <ul class="rules">
+          <li><b class="ok">+20</b><span>trust at most, as your checks keep passing</span></li>
+          <li><b class="no">−10</b><span>trust for each failed check that's your fault; it fades over months</span></li>
+          <li><b class="no">80+</b><span>risk straight away if your twin predicts you (dashed: under review)</span></li>
+          <li><b class="no">+10</b><span>risk for each person you vouched for who turns out fake</span></li>
+        </ul>
+      </div>
+    </div>`;
+  }, appsSlide);
+
+  // 11. close
   add(() => `<div class="grow center"><div class="close in">Not what you know.<br><em>Who knows you.</em></div>
     <p class="in d1 mut" style="font-size:1.1em">In 50 years you won't prove you're human with a password or your face. You'll prove it by having people who remember you.</p></div>`);
 }
@@ -438,7 +587,7 @@ function build() {
 // The hash is "#slide" or "#slide.step" (the network slide has 4 steps), so a reload keeps your place.
 const setHash = () => history.replaceState(null, "", `${location.search}#${at}${sub ? `.${sub}` : ""}`);
 function go(i, animate = true, step = 0) {
-  stopNet();
+  stopNet(); stopApps();
   at = Math.max(0, Math.min(slides.length - 1, i));
   const { render, meta } = slides[at];
   sub = Math.max(0, Math.min((meta.steps ?? 1) - 1, step));

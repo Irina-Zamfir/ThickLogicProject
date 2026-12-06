@@ -134,11 +134,19 @@ The slides:
 1. the cast: the person joining, the person vouching for them, and an AI posing as the joining person, with what is public about them;
 2. the 5 questions, with the three sets of answers side by side; the matches light up and the score adds up;
 3. who gets in;
-4. the twin: later, on random checks, it predicts the AI's answers but not the real person's;
-5. the close.
+4. random checks: after joining, every link gets checked again at random times, all year;
+5. the twin: on those random checks, it predicts the AI's answers but not the real person's;
+6. the network, in 4 clicks: one simulated year of the same world as the main page, run in the browser (world 4, chosen because no group flickers between states mid-animation; its outcome is typical of the 50-world table below):
+   - week 0: only the roots;
+   - weeks 1–12: people join, and trust spreads from the roots. The twin catches an AI answering for a real person;
+   - weeks 12–24: the hamlet is proven through its one link out;
+   - weeks 24–52: the farm is called AI, except the accounts the accomplice still vouches for.
+
+   Every number in the captions is read off the run;
+7. the close.
 
 Keys, which suit a presentation clicker:
-- next: → or Space or Enter, or click;
+- next: → or Space or Enter, or click. On the network slide, this plays the next part of the year, and a click during the animation finishes it;
 - back: ← or Backspace, or right-click;
 - Home and End jump to the first and last slide;
 - F is full screen, T switches light and dark, E switches between the recorded round and the example, and ? shows the keys.

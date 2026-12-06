@@ -132,7 +132,12 @@ A live check takes too long for a 5-minute talk. Open **http://localhost:8790/st
 
 The slides:
 1. the cast: the person joining, the person vouching for them, and an AI posing as the joining person, with what is public about them;
-2. the 5 questions, with the three sets of answers side by side; the matches light up and the score adds up;
+2. the 5 questions, with the answers side by side; the matches light up and the score adds up. The order is picked from the round's own judgements:
+   - first, three questions the real person passes and the AI misses. The one with the most personal matches comes first, and each slide says which shared memory made it count;
+   - then the case where **the AI fits the twin**: the question where the twin predicted most of the AI's answers. A fourth column shows the twin's guesses, and the slide explains why that is the AI signal;
+   - last, the case where **the AI fits nothing**: no match with the partner and none with the twin. No AI signal, but every miss costs a little.
+   
+   Under the answers, a strip shows the four possible outcomes for an answer: matches the partner only (human), predicted by the twin only (AI signal), neither (costs a little), both (no signal). It marks where the real person and the AI landed.
 3. who gets in;
 4. random checks: after joining, every link gets checked again at random times, all year;
 5. the twin: on those random checks, it predicts the AI's answers but not the real person's;

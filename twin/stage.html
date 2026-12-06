@@ -39,9 +39,9 @@ p{margin:0 0 .6em;max-width:46em}
 .knows li{margin-bottom:.15em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* question slides */
-.q{font-size:1.75em;line-height:1.18;font-weight:700;margin:0 0 .8em;max-width:30em}
+.q{font-size:1.45em;line-height:1.18;font-weight:700;margin:0 0 .55em;max-width:34em}
 .chips{display:flex;flex-direction:column;gap:.35em;align-items:flex-start}
-.chip{display:inline-block;padding:.12em .7em;border-radius:999px;border:.1em solid var(--line);font-size:.95em;background:var(--bg);transition:background .4s,border-color .4s}
+.chip{display:inline-block;padding:.1em .65em;border-radius:999px;border:.1em solid var(--line);font-size:.8em;background:var(--bg);transition:background .4s,border-color .4s}
 .judged .chip.m{border-color:var(--green);background:color-mix(in srgb,var(--green) 18%,var(--bg));font-weight:700}
 .judged .chip.g{border-style:dashed;border-color:var(--mut)}
 .judged .chip.t{border-color:var(--red);background:color-mix(in srgb,var(--red) 14%,var(--bg));font-weight:700}
@@ -52,8 +52,30 @@ p{margin:0 0 .6em;max-width:46em}
 .d1{animation-delay:.15s}.d2{animation-delay:.45s}.d3{animation-delay:.75s}
 @keyframes in{to{opacity:1;transform:none}}
 
+/* the case questions: a 4th column for the twin, the reason, and the four things an answer can do */
+.quad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.4vw;align-items:stretch}
+.quad .who{font-size:.86em;padding:.6em .8em}
+.quad .chip{font-size:.86em}
+.trio.grow,.quad.grow{min-height:0}
+.trio.grow .who,.quad.grow .who{overflow:hidden;min-height:0}
+.who.tw{border-style:dotted;border-color:var(--mut)}
+.tw .dot{background:transparent;border:.14em dotted var(--mut)}
+.why{font-size:.66em;max-width:none;margin:.7em 0 0;opacity:0;transition:opacity .4s}
+.judged .why{opacity:1}
+.kinds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1vw;margin-top:1.1em;font-size:.5em}
+.kinds>div{position:relative;border:.14em solid var(--line);border-radius:.6em;padding:.55em .75em .45em;color:var(--mut);transition:border-color .4s,background .4s}
+.kinds b{display:block;color:var(--ink);font-size:1.05em;line-height:1.25;margin-bottom:.1em}
+.judged .kinds>div.on{background:var(--panel)}
+.judged .kinds>div.on.human{border-color:var(--green)}
+.judged .kinds>div.on.ai{border-color:var(--red)}
+.judged .kinds>div.on.none,.judged .kinds>div.on.both{border-color:var(--ink)}
+.whotags{position:absolute;top:-.85em;right:.6em;display:flex;gap:.3em}
+.whotag{font-size:.85em;font-weight:700;padding:0 .55em;border-radius:999px;background:var(--ink);color:var(--bg);opacity:0;transition:opacity .4s}
+.whotag.human{background:var(--green)}.whotag.ai{background:var(--red)}
+.judged .whotag{opacity:1}
+
 /* running tally */
-.tally{display:grid;grid-template-columns:1fr 1fr;gap:2.2vw;margin-top:1.4em;font-size:.75em}
+.tally{display:grid;grid-template-columns:1fr 1fr;gap:2.2vw;margin-top:.8em;font-size:.7em}
 .tally div{display:flex;align-items:center;gap:.6em}
 .pips{display:inline-flex;gap:.35em}
 .pip{width:1.2em;height:1.2em;border-radius:50%;border:.14em solid var(--line);display:inline-grid;place-items:center;font-size:.75em;font-weight:700;color:var(--bg);transition:background .4s,border-color .4s}
@@ -585,19 +607,66 @@ function build() {
         <ul class="knows">${R.people.joining.public.slice(0, 3).map((l) => `<li>${esc(l)}</li>`).join("")}</ul></div>
     </div>`);
 
-  // 1-5. one question each: the real one and the AI, each against the person vouching
-  Q.forEach((q, i) => add((animate) => {
-    const before = Q.slice(0, i + 1);
+  // 1-5. the questions, in the order that tells the story (picked from the round's own judgements):
+  //   the clearest passes first (most personal matches), then the question where the AI's answers fit
+  //   the twin (an AI signal), then one where they fit nothing (no match, and no signal either).
+  const specific = (v) => v.pairs.filter((p) => p.kind === "specific").length;
+  const idx = Q.map((_, i) => i);
+  const twinCase = idx.filter((i) => Q[i].twinFake.pairs.length && !Q[i].fake.counts)
+    .sort((a, b) => Q[b].twinFake.pairs.length - Q[a].twinFake.pairs.length || a - b)[0];
+  const nothingCase = idx.filter((i) => i !== twinCase && !Q[i].fake.pairs.length && !Q[i].twinFake.pairs.length)
+    .sort((a, b) => specific(Q[b].real) - specific(Q[a].real) || a - b)[0];
+  const passes = idx.filter((i) => i !== twinCase && i !== nothingCase)
+    .sort((a, b) => specific(Q[b].real) - specific(Q[a].real) || Q[a].real.pairs.length - Q[b].real.pairs.length || a - b);
+  const O = [...passes, twinCase, nothingCase].filter((i) => i !== undefined).map((i) => ({ ...Q[i], role: i === twinCase ? "twin" : i === nothingCase ? "nothing" : "pass" }));
+
+  // what one answer can do, judged against the partner and against your own twin (alin.md, section 1)
+  const KINDS = [
+    ["human", "Matches the partner, the twin didn't guess it", "a shared memory: counts as human"],
+    ["ai", "The twin guessed it, the partner doesn't share it", "it came from what's public: an AI signal"],
+    ["none", "Matches neither", "a guess: no match, and a miss costs a little"],
+    ["both", "Matches both", "anyone could say it: no signal"],
+  ];
+  const kinds = (tags) => `<div class="kinds in d3">${KINDS.map(([k, when, means]) => {
+    const who = tags.filter((t) => t[0] === k).map((t) => `<span class="whotag ${k}">${esc(t[1])}</span>`).join("");
+    return `<div class="${k} ${who ? "on" : ""}">${who ? `<span class="whotags">${who}</span>` : ""}<b>${when}</b><span>${means}</span></div>`;
+  }).join("")}</div>`;
+  const quote = (xs) => { const q = xs.map((x) => `“${esc(x)}”`); return q.length > 1 ? `${q.slice(0, -1).join(", ")} and ${q[q.length - 1]}` : q[0] ?? ""; };
+
+  O.forEach((q, i) => add((animate) => {
+    const before = O.slice(0, i + 1);
     const mR = before.filter((x) => x.real.counts).length, mF = before.filter((x) => x.fake.counts).length;
     const vouch = (x) => cls(q.real.pairs, 1, x) || cls(q.fake.pairs, 1, x);
-    return `${tag(`Question ${i + 1} of ${n}`)}<div class="q in">${esc(q.text)}</div>
-      <div class="trio grow" id="cols">
-        <div class="who in d1"><h3><span class="dot"></span>${esc(J)}</h3>${chips(q.joining, (x) => cls(q.real.pairs, 0, x))}${res(q.real)}</div>
-        <div class="who v in d2"><h3><span class="dot"></span>${esc(V)}</h3>${chips(q.vouching, vouch)}</div>
-        <div class="who ai in d3"><h3><span class="dot"></span>${esc(AI)}</h3>${chips(q.impostor, (x) => cls(q.fake.pairs, 0, x))}${res(q.fake)}</div>
-      </div>
+    const emmaCol = `<div class="who in d1"><h3><span class="dot"></span>${esc(J)}</h3>${chips(q.joining, (x) => cls(q.real.pairs, 0, x))}${res(q.real)}</div>`;
+    const vouchCol = `<div class="who v in d2"><h3><span class="dot"></span>${esc(V)}</h3>${chips(q.vouching, vouch)}</div>`;
+    const emmaKind = q.real.counts && !q.twinReal.pairs.length ? [["human", J]] : [];
+    let right, cols, why, tagsFor;
+    if (q.role === "pass") {
+      const sp = q.real.pairs.find((p) => p.kind === "specific");
+      right = "";
+      cols = `<div class="trio grow">${emmaCol}${vouchCol}
+        <div class="who ai in d3"><h3><span class="dot"></span>${esc(AI)}</h3>${chips(q.impostor, (x) => cls(q.fake.pairs, 0, x))}${res(q.fake)}</div></div>`;
+      why = sp ? `${quote([sp.pair[0]])} and ${quote([sp.pair[1]])}: ${esc(J)} and ${esc(V)} both remember it${q.twinReal.pairs.length ? "" : ", and nothing public gives it away"}. The AI guessed from the profile and ${q.fake.counts ? "got lucky" : "missed"}.` : "";
+      tagsFor = emmaKind;
+    } else {
+      // the twin joins: it guesses first, from the public profile only (the same data the AI read)
+      const hit = (x) => (q.twinFake.pairs.some((p) => p.pair[0] === x) ? "t" : cls(q.fake.pairs, 0, x));
+      const twinHit = (x) => (q.twinFake.pairs.some((p) => p.pair[1] === x) ? "t" : "");
+      const aiRes = q.role === "twin" ? `<div class="res no">⚠ The twin predicted ${q.twinFake.pairs.length} of ${q.impostor.length}</div>` : '<div class="res no">✗ Fits nothing</div>';
+      right = q.role === "twin" ? " · the AI fits the twin" : " · the AI fits nothing";
+      cols = `<div class="quad grow">${emmaCol}${vouchCol}
+        <div class="who ai in d3"><h3><span class="dot"></span>${esc(AI)}</h3>${chips(q.impostor, hit)}${aiRes}</div>
+        <div class="who tw in d3"><h3><span class="dot"></span>${esc(J)}'s twin</h3><span class="role">guesses first, from the public profile only</span>${chips(q.twin, twinHit)}</div></div>`;
+      const own = emmaKind.length ? ` ${esc(J)}'s own answers: none predicted, all remembered by ${esc(V)}.` : "";
+      why = q.role === "twin"
+        ? `The AI said ${quote(q.twinFake.pairs.map((p) => p.pair[0]))}; the twin guessed ${quote(q.twinFake.pairs.map((p) => p.pair[1]))}. If the twin can predict an answer, anyone with the profile could give it: that's the AI signal.${own}`
+        : `The AI said ${quote(q.impostor)}: not what ${esc(V)} remembers, and not what the twin guessed either. No AI signal, but no match, and every miss costs a little: a fake that fits nothing never earns trust.`;
+      tagsFor = [...emmaKind, [q.role === "twin" ? "ai" : "none", "AI"]];
+    }
+    return `${tag(`Question ${i + 1} of ${n}${right}`)}<div class="q in">${esc(q.text)}</div>${cols}
+      ${why ? `<p class="why">${why}</p>` : ""}${kinds(tagsFor)}
       <div class="tally"><div>${esc(J)} ${pips(n, animate ? mR - (q.real.counts ? 1 : 0) : mR, S.need.matches)}</div><div style="justify-content:flex-end">${pips(n, animate ? mF - (q.fake.counts ? 1 : 0) : mF, S.need.matches)} ${esc(AI)}</div></div>`;
-  }, { judge: true, tally: () => [Q.slice(0, i + 1).filter((x) => x.real.counts).length, Q.slice(0, i + 1).filter((x) => x.fake.counts).length] }));
+  }, { judge: true, tally: () => [O.slice(0, i + 1).filter((x) => x.real.counts).length, O.slice(0, i + 1).filter((x) => x.fake.counts).length] }));
 
   // 6. the first check's verdict
   add(() => {

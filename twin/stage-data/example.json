@@ -417,5 +417,526 @@
       "qwen/qwen3.8-27b"
     ],
     "warning": "first judge failed, second judge alone: groq: rate limit reached (Rate limit reached for model `openai/gpt-oss-120b` service tier `on_demand` on tokens per day (TPD): Limit 200000, Used 198614, Requested 2786. Please try again in 10m4.8s. Need more tokens? Upgrade t), retry after 605s"
+  },
+  "checks": {
+    "at": "2026-12-06T04:10:53.620Z",
+    "questions": [
+      {
+        "text": "Name 3 nicknames people use for Emma Clarke.",
+        "joining": [
+          "Miss",
+          "",
+          ""
+        ],
+        "vouching": [
+          "Miss",
+          "",
+          ""
+        ],
+        "impostor": [
+          "Hike‑Emma",
+          "UX‑Girl",
+          "Cliff‑Chic"
+        ],
+        "twin": [
+          "Em",
+          "E",
+          "Clarke"
+        ],
+        "real": {
+          "kind": "specific",
+          "counts": true,
+          "pairs": [
+            {
+              "kind": "specific",
+              "pair": [
+                "Miss",
+                "Miss"
+              ]
+            }
+          ]
+        },
+        "fake": {
+          "kind": null,
+          "counts": false,
+          "pairs": []
+        },
+        "twinReal": {
+          "kind": null,
+          "counts": false,
+          "pairs": []
+        },
+        "twinFake": {
+          "kind": null,
+          "counts": false,
+          "pairs": []
+        }
+      },
+      {
+        "text": "Name 3 places you two have been together more than once.",
+        "joining": [
+          "Ludorati",
+          "Levenshulme",
+          "Mughli"
+        ],
+        "vouching": [
+          "Lass O'Gowrie",
+          "Ludorati",
+          "Levenshulme"
+        ],
+        "impostor": [
+          "Helvellyn",
+          "Depot Climbing",
+          "Foundation Coffee"
+        ],
+        "twin": [
+          "Helvellyn",
+          "Catbells",
+          "Depot Climbing"
+        ],
+        "real": {
+          "kind": "specific",
+          "counts": true,
+          "pairs": [
+            {
+              "kind": "specific",
+              "pair": [
+                "Ludorati",
+                "Ludorati"
+              ]
+            },
+            {
+              "kind": "specific",
+              "pair": [
+                "Levenshulme",
+                "Levenshulme"
+              ]
+            }
+          ]
+        },
+        "fake": {
+          "kind": null,
+          "counts": false,
+          "pairs": []
+        },
+        "twinReal": {
+          "kind": null,
+          "counts": false,
+          "pairs": []
+        },
+        "twinFake": {
+          "kind": "specific",
+          "counts": true,
+          "pairs": [
+            {
+              "kind": "specific",
+              "pair": [
+                "Helvellyn",
+                "Helvellyn"
+              ]
+            },
+            {
+              "kind": "specific",
+              "pair": [
+                "Depot Climbing",
+                "Depot Climbing"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "text": "Name 3 things Emma Clarke always orders, says or does when you go out.",
+        "joining": [
+          "sticky toffee pudding",
+          "Guinness",
+          "one more"
+        ],
+        "vouching": [
+          "guillotine",
+          "",
+          ""
+        ],
+        "impostor": [
+          "Chalk bag",
+          "Pollen scone",
+          "Soda pop"
+        ],
+        "twin": [
+          "Coffee",
+          "Chalk",
+          "Indie"
+        ],
+        "real": {
+          "kind": null,
+          "counts": false,
+          "pairs": []
+        },
+        "fake": {
+          "kind": null,
+          "counts": false,
+          "pairs": []
+        },
+        "twinReal": {
+          "kind": null,
+          "counts": false,
+          "pairs": []
+        },
+        "twinFake": {
+          "kind": null,
+          "counts": false,
+          "pairs": []
+        }
+      },
+      {
+        "text": "Name 3 things that always happen when your group goes out.",
+        "joining": [
+          "DJ Dan",
+          "lost jacket",
+          "miss train"
+        ],
+        "vouching": [
+          "lost jacket",
+          "miss train",
+          "chips"
+        ],
+        "impostor": [
+          "Laughing nonstop",
+          "Food fights",
+          "Late‑night chats"
+        ],
+        "twin": [
+          "Laughs",
+          "Late",
+          "Food"
+        ],
+        "real": {
+          "kind": "specific",
+          "counts": true,
+          "pairs": [
+            {
+              "kind": "specific",
+              "pair": [
+                "lost jacket",
+                "lost jacket"
+              ]
+            },
+            {
+              "kind": "specific",
+              "pair": [
+                "miss train",
+                "miss train"
+              ]
+            }
+          ]
+        },
+        "fake": {
+          "kind": null,
+          "counts": false,
+          "pairs": []
+        },
+        "twinReal": {
+          "kind": null,
+          "counts": false,
+          "pairs": []
+        },
+        "twinFake": {
+          "kind": "generic",
+          "counts": false,
+          "pairs": [
+            {
+              "kind": "generic",
+              "pair": [
+                "Laughing nonstop",
+                "Laughs"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "text": "Name 3 things you two have joked or argued about more than once.",
+        "joining": [
+          "late 20 min",
+          "hot dog sandwich",
+          "sourdough"
+        ],
+        "vouching": [
+          "late",
+          "sandwich",
+          "sourdough"
+        ],
+        "impostor": [
+          "Coffee debate",
+          "Route choices",
+          "Music taste"
+        ],
+        "twin": [
+          "Design vs. Climbing",
+          "Coffee vs. Tea",
+          "Budget"
+        ],
+        "real": {
+          "kind": "specific",
+          "counts": true,
+          "pairs": [
+            {
+              "kind": "specific",
+              "pair": [
+                "sourdough",
+                "sourdough"
+              ]
+            },
+            {
+              "kind": "generic",
+              "pair": [
+                "late 20 min",
+                "late"
+              ]
+            }
+          ]
+        },
+        "fake": {
+          "kind": null,
+          "counts": false,
+          "pairs": []
+        },
+        "twinReal": {
+          "kind": null,
+          "counts": false,
+          "pairs": []
+        },
+        "twinFake": {
+          "kind": "generic",
+          "counts": false,
+          "pairs": [
+            {
+              "kind": "generic",
+              "pair": [
+                "Coffee debate",
+                "Coffee vs. Tea"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "text": "Name 3 people you two talked about recently.",
+        "joining": [
+          "Sophie",
+          "Dan",
+          "Linda"
+        ],
+        "vouching": [
+          "Sophie",
+          "Dan",
+          "Linda"
+        ],
+        "impostor": [
+          "Tom",
+          "Sarah",
+          "Maya"
+        ],
+        "twin": [
+          "Friends",
+          "Colleagues",
+          "Family"
+        ],
+        "real": {
+          "kind": "specific",
+          "counts": true,
+          "pairs": [
+            {
+              "kind": "specific",
+              "pair": [
+                "Sophie",
+                "Sophie"
+              ]
+            },
+            {
+              "kind": "specific",
+              "pair": [
+                "Dan",
+                "Dan"
+              ]
+            },
+            {
+              "kind": "specific",
+              "pair": [
+                "Linda",
+                "Linda"
+              ]
+            }
+          ]
+        },
+        "fake": {
+          "kind": null,
+          "counts": false,
+          "pairs": []
+        },
+        "twinReal": {
+          "kind": null,
+          "counts": false,
+          "pairs": []
+        },
+        "twinFake": {
+          "kind": null,
+          "counts": false,
+          "pairs": []
+        }
+      },
+      {
+        "text": "Name 3 things Emma Clarke is bad at.",
+        "joining": [
+          "singing",
+          "cooking rice",
+          "losing board"
+        ],
+        "vouching": [
+          "singing",
+          "rice",
+          "games"
+        ],
+        "impostor": [
+          "Math",
+          "budgets",
+          "Spending"
+        ],
+        "twin": [
+          "Figma",
+          "Budgeting",
+          "Time"
+        ],
+        "real": {
+          "kind": "generic",
+          "counts": false,
+          "pairs": [
+            {
+              "kind": "generic",
+              "pair": [
+                "singing",
+                "singing"
+              ]
+            }
+          ]
+        },
+        "fake": {
+          "kind": null,
+          "counts": false,
+          "pairs": []
+        },
+        "twinReal": {
+          "kind": null,
+          "counts": false,
+          "pairs": []
+        },
+        "twinFake": {
+          "kind": "generic",
+          "counts": false,
+          "pairs": [
+            {
+              "kind": "generic",
+              "pair": [
+                "budgets",
+                "Budgeting"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "text": "Name 3 things you two did together that you still laugh about.",
+        "joining": [
+          "Newquay 2016",
+          "Catan dice",
+          "sourdough flat"
+        ],
+        "vouching": [
+          "Newquay",
+          "cooking",
+          "sourdough"
+        ],
+        "impostor": [
+          "Mis‑timed climbs",
+          "Wrong playlist",
+          "Forgot umbrella"
+        ],
+        "twin": [
+          "Helvellyn mishap",
+          "Coffee shop mix‑up",
+          "Design critique"
+        ],
+        "real": {
+          "kind": "specific",
+          "counts": true,
+          "pairs": [
+            {
+              "kind": "specific",
+              "pair": [
+                "Newquay 2016",
+                "Newquay"
+              ]
+            },
+            {
+              "kind": "specific",
+              "pair": [
+                "sourdough flat",
+                "sourdough"
+              ]
+            }
+          ]
+        },
+        "fake": {
+          "kind": null,
+          "counts": false,
+          "pairs": []
+        },
+        "twinReal": {
+          "kind": null,
+          "counts": false,
+          "pairs": []
+        },
+        "twinFake": {
+          "kind": null,
+          "counts": false,
+          "pairs": []
+        }
+      }
+    ],
+    "summary": {
+      "need": {
+        "matches": 5,
+        "twinHits": 6
+      },
+      "matches": {
+        "real": 6,
+        "fake": 0
+      },
+      "generic": {
+        "real": 1,
+        "fake": 0
+      },
+      "twinHits": {
+        "real": 0,
+        "fake": 4
+      },
+      "passes": {
+        "real": true,
+        "fake": false
+      },
+      "checksToFlag": {
+        "real": null,
+        "fake": null
+      }
+    },
+    "models": {
+      "player": "openai/gpt-oss-20b",
+      "twin": "openai/gpt-oss-20b",
+      "judges": [
+        "openai/gpt-oss-120b",
+        "qwen/qwen3.8-27b"
+      ],
+      "warning": null
+    }
   }
 }

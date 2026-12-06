@@ -132,23 +132,26 @@ A live check takes too long for a 5-minute talk. Open **http://localhost:8790/st
 
 The slides:
 1. the cast: the person joining, the person vouching for them, and an AI posing as the joining person, with what is public about them;
-2. the 5 questions of the joining check, with the three sets of answers side by side; the matches light up and the score adds up. There is no twin yet: it is built only after someone passes, from their activity in the apps they use. The order is picked from the round's own judgements: first, three questions the real person passes, the one with the most personal matches first; then the question the twin case will reuse, then the one the "fits nothing" case will reuse. Each slide says which shared memory counted and what the AI got wrong. A strip under the answers shows the three outcomes an answer can have at joining (personal match, a match anyone could say, no match) and marks where the real person and the AI landed;
+2. the 5 questions of the joining check, with the three sets of answers side by side; the matches light up and the score adds up. There is no twin yet: it is built only after someone passes, from their activity in the apps they use. The order is picked from the round's own judgements: first, three questions the real person passes, the one with the most personal matches first, then the other two. Each slide says which shared memory counted and what the AI got wrong. A strip under the answers shows the three outcomes an answer can have at joining (personal match, a match anyone could say, no match) and marks where the real person and the AI landed;
 3. who gets in;
 4. random checks: after joining, every link gets checked again at random times, all year;
-5. the twin: it didn't exist at joining. On the random checks it guesses first, and it predicts an AI answering as the person but not the person. Two random-check cases follow, using the same answers with the twin's guesses added in a fourth column:
-   - **the AI fits the twin:** the twin predicted the AI's answers, which is the AI signal;
-   - **the AI fits nothing:** no match with the partner and none with the twin. No AI signal, but every miss costs a little.
+5. the twin: it didn't exist at joining. On the random checks it guesses first, and it predicts an AI answering as the person but not the person. Four random-check cases follow, with the twin's guesses in a fourth column:
+   - **the AI fits the twin**, 2 examples: the twin predicted the AI's answers, which is the AI signal. Examples with specific twin hits come first;
+   - **the AI fits nothing**, 2 examples: no match with the partner and none with the twin. No AI signal, but every miss costs a little.
 
-   A strip shows the four outcomes an answer can have at a random check: matches the partner only (human), predicted by the twin only (AI signal), neither (costs a little), both (no signal);
+   They come from a random check recorded for the example: the same people, 8 new questions, the same pipeline (`node twin/stage.mjs checks`, saved as `checks` in `stage-data/example.json`). A recorded round has no random check, so it reuses its joining check's two misses instead. A strip shows the four outcomes an answer can have at a random check: matches the partner only (human), predicted by the twin only (AI signal), neither (costs a little), both (no signal);
    - *scoring (detail):* what one check does to trust. Each result from 5 of 5 matches down to 0 of 5 is shown with its change in trust, and each number of twin hits with how soon it flags. All values are computed from the formula. Four guardrails follow: only personal matches count, only proven partners count, checks give +20 at most, and a partner can't sink you;
-6. the network, in 5 clicks (the 5th is pruning: the farm accounts called AI are removed, and the accomplice gets a strike for each fake they vouched for): one simulated year of the same world as the main page, run in the browser (world 4, chosen because no group flickers between states mid-animation; its outcome is typical of the 50-world table below):
+6. how to read the network, in 3 clicks, on a small made-up graph scored with the app's own SybilRank (`rootsOnly` in `core/network.mjs`): a dot is a person and a line is a bond; trust starts at the roots and spreads (the number under each dot is its score); a farm of 6 fake accounts linked 15 times to each other gets almost nothing through its one link to a real person;
+7. the network, in 6 clicks: one simulated year of the same world as the main page, run in the browser (world 4, chosen because no group flickers between states mid-animation; its outcome is typical of the 50-world table below):
    - week 0: only the roots;
    - weeks 1–12: people join, and trust spreads from the roots. The twin catches an AI answering for a real person;
    - weeks 12–24: the hamlet is proven through its one link out;
-   - weeks 24–52: the farm is called AI, except the accounts the accomplice still vouches for.
+   - weeks 24–52: the farm is called AI, except the accounts the accomplice still vouches for;
+   - pruning: the farm accounts called AI are removed, and the accomplice gets a strike for each fake they vouched for;
+   - the score: every account is coloured by the risk band apps get (low, medium, high) and sized by its trust, with how many real people are low risk and how many fakes are high risk or removed.
 
    Every number in the captions is read off the run;
-7. what apps see. The gateway turns all of this into one answer: human yes or no, and a risk number. The chart follows 4 people from the same year: a real person with a few failed checks, a hamlet member, the AI answering for a real person, and a farm account. Their trust uses the formula in `web/lib/risk.ts`, with the same parts and constants, plus one **proposed** part, `checks`:
+8. what apps see. The gateway turns all of this into one answer: human yes or no, and a risk number. The chart follows 4 people from the same year: a real person with a few failed checks, a hamlet member, the AI answering for a real person, and a farm account. Their trust uses the formula in `web/lib/risk.ts`, with the same parts and constants, plus one **proposed** part, `checks`:
    - passed random checks earn up to +20 (from the partner half S, full at 4τ);
    - each failure blamed on you costs 10, the same as an upheld abuse report, and fades with blame's 26-week half-life;
    - the twin calling someone AI counts as 3 failures, and puts them under review (risk at least 80);
@@ -156,8 +159,9 @@ The slides:
 
    App activity isn't simulated. The `checks` part isn't in `risk.ts` yet: it needs the team to agree to it (gateway proposal, section 3);
    - *pruning (detail, shown before this slide):* flagged → re-verify within 48 hours → removed, or back in; then the cascade and the strikes, as built in `web/lib/defense.ts`, with what apps see at each step;
+9. results: one dot per account in world 4 at the end of the year, after pruning, placed by its risk, in three rows (real people, real accounts that cheat, fake accounts) over the low, medium and high bands. Under it, the same count over 50 random worlds: the share of real people at low risk, how many fake accounts end at high risk (and how many are removed), and the share of real people wrongly under review. The 50 worlds run in a worker (`core/worlds.mjs`) from the moment the page opens, so the numbers are ready by this slide. The trust formula is shared with the tests in `core/trust.mjs`;
    - *every case (detail, 2 slides):* "Real people stay in" and "Fakes get caught", 6 cards each. Each card has a trust line from the simulated year, after pruning, or a measured result: the first check's round, and the bought-vouches ring from `graph/tune_offline.py`. Where several people fit a case, the card shows the one the year treated worst;
-8. the close.
+10. the close.
 
 Add `?short` to the address (`/stage?short`) to leave out the detail slides for a 5-minute talk.
 
@@ -172,7 +176,7 @@ Keys, which suit a presentation clicker:
 2. On the result, open **Use this round on the stage**, paste a few lines of what's public about the person joining, and press **Save for the stage**.
 3. The AI impostor then answers using only those lines, the twin guesses, and the judge compares everything. The round goes into `twin/stage-data/round.json`, which is git-ignored because it holds real answers.
 
-Without a recorded round, the stage shows the example (`twin/stage-data/example.json`). In the example, Emma joins and Jack vouches for her, and AI plays both of them from their memories. To make it again, run `node twin/stage.mjs example`; to print the round that is saved now, run `node twin/stage.mjs`.
+Without a recorded round, the stage shows the example (`twin/stage-data/example.json`). In the example, Emma joins and Jack vouches for her, and AI plays both of them from their memories. To make it again, run `node twin/stage.mjs example`, then `node twin/stage.mjs checks` for its random check months later (8 new questions for the same people; it prints every answer and how it was judged). To print the round that is saved now, run `node twin/stage.mjs`.
 
 ## You vs AI
 You answer a bond check yourself, about you and a real person in your life. AI people made from prompts pretend to be that person and try to give the same answers as you. Your twin guesses your answers from your phone data, and the judge decides who matched you.
@@ -214,6 +218,8 @@ Things to keep in mind:
 | `core/network.mjs` | SybilRank from the roots, proof with anchor budgets, failure events, blame up the chain |
 | `core/world.mjs` | a test world: 4 towns, a hamlet with one link out, a 30-account farm, an accomplice, tricked people, a griefer, an AI answering for a real person |
 | `core/sim.mjs` | runs the world week by week: random-time checks, app reports, a batch evaluation each week |
+| `core/trust.mjs` | what apps see: trust and risk per person (`web/lib/risk.ts`'s parts plus the proposed checks part), pruning, and everyone's answer at the end of the year |
+| `core/worlds.mjs` | the end-of-year answers counted over many worlds; the stage runs it as a worker |
 | `sim.mjs` | the scenarios, printed as a summary |
 | `page.html`, `server.mjs` | the page: network over time, a person's checks, proven share per group, a live check |
 | `live/` | live checks: `personas.json` (people, memories, phone data), `prompts.mjs` (questions, prompts, mock answers), `llm.mjs` (one client for Ollama, Groq and OpenRouter), `config.mjs` (`twin/.env`), `check.mjs` (one check, and `measure`) |

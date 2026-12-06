@@ -149,6 +149,33 @@ p{margin:0 0 .6em;max-width:46em}
 .cap.now{animation:capin .45s both}
 @keyframes capin{from{opacity:0;transform:translateY(.4em)}}
 .nleg{margin-top:auto;font-size:.52em;color:var(--mut);display:flex;flex-wrap:wrap;gap:.3em 1.2em;padding-top:.8em}
+#netsvg .body{transform-box:fill-box;transform-origin:center;transition:fill .45s,stroke .45s,transform .6s}
+/* how to read the network: a small graph, computed with the same SybilRank */
+#explsvg{flex:1;min-height:0}
+#explsvg svg{display:block;width:100%;height:100%}
+#explsvg text{font:700 17px "Work Sans",system-ui,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
+#explsvg .area{fill:color-mix(in srgb,var(--ink) 4%,transparent);stroke:var(--line);stroke-width:1.5}
+#explsvg .link{stroke:var(--mut);stroke-opacity:.45;stroke-width:2;transition:stroke .4s,stroke-width .4s,stroke-opacity .4s}
+#explsvg .link.attack{stroke:var(--ink);stroke-opacity:1;stroke-width:5}
+#explsvg .body{transition:fill .9s}
+#explsvg .val{font-size:15px;opacity:0;transition:opacity .5s}
+#explsvg.e-flow .val{opacity:1}
+#explsvg .note{opacity:0;transition:opacity .5s}
+#explsvg.e-attack .note{opacity:1}
+/* everyone after one year: one dot per account, by risk */
+.gap{display:flex;flex-direction:column;flex:1;min-height:0}
+#gapsvg{flex:1;min-height:0}
+#gapsvg svg{display:block;width:100%;height:100%}
+#gapsvg text{font:500 16px "Work Sans",system-ui,sans-serif;fill:var(--ink)}
+#gapsvg .rl{font-weight:700;font-size:19px}
+#gapsvg .sub,#gapsvg .tick{fill:var(--mut);font-size:14px}
+#gapsvg .zone{fill:var(--mut);font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+#gapsvg .ann{font-weight:700;font-size:15px}
+#gapsvg .base{stroke:var(--line);stroke-width:1.5}
+.wstats{display:grid;grid-template-columns:repeat(3,1fr);gap:2.4vw;font-size:.66em;margin-top:.6em}
+.wstats b{display:block;font-size:2em;line-height:1.05;font-variant-numeric:tabular-nums}
+.wstats span{color:var(--mut)}
+.wstats .lead{grid-column:1/-1;font-size:.8em;color:var(--mut);font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:-.6em}
 /* what apps see: trust over the year, and the answer an app gets */
 :root{--c1:light-dark(#257de0,#338ced);--c2:light-dark(#f47230,#e76624);--c3:light-dark(#00b894,#00a888);--c4:light-dark(#f2a600,#d28e05)}
 .apps{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:3vw;flex:1;min-height:0}
@@ -241,6 +268,8 @@ p{margin:0 0 .6em;max-width:46em}
 import { buildWorld } from "/core/world.mjs";
 import { simulate } from "/core/sim.mjs";
 import { threshold, weights } from "/core/score.mjs";
+import { rootsOnly } from "/core/network.mjs";
+import { TRUST, band, endOfYear, makeTrust } from "/core/trust.mjs";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -251,7 +280,9 @@ let R = null, slides = [], at = 0, sub = 0, aboutText = "";
 // World 4 tells the usual story (see the README's 50-world table) without a group flickering between states
 // mid-animation, which reads as a glitch on a projector.
 const NET_SEED = 4;
-const PHASE = [0, 12, 24, 52, 52];  // the week each click stops at: roots, towns, hamlet, farm, then pruning
+const PHASE = [0, 12, 24, 52, 52, 52];  // the week each click stops at: roots, towns, hamlet, farm, pruning, then the score
+const SCORE_STEP = 5;
+const BAND_FILL = { low: "var(--human)", medium: "var(--checking)", high: "var(--ai)" };
 const W = 760, H = 600;
 const OK = (st) => st === "independent" || st === "proven";
 const FILL = { independent: "var(--human)", proven: "var(--human)", checking: "var(--checking)", ai: "var(--ai)", absent: "var(--bg)" };
@@ -306,57 +337,14 @@ function net() {
     farmAi, farmKept: count(farm, last, OK), farmWeek: tl.findIndex((s) => count(farm, s, (st) => st === "ai") >= farmAi),
   };
   const outLink = [...world.linkType.keys()].find((k) => { const [u, v] = k.split("|"); return (world.byId.get(u).group === "hamlet") !== (world.byId.get(v).group === "hamlet"); });
-  return (N = { world, run, tau: threshold(run.params), pos: layoutNet(world), farm, hamlet, afh, acc, facts, outLink, week: -1, timer: null, target: 0 });
+  return (N = { world, run, tau: threshold(run.params), trust: makeTrust(world, run), pos: layoutNet(world), farm, hamlet, afh, acc, facts, outLink, week: -1, timer: null, target: 0 });
 }
 
 // ---- what apps see: the gateway's trust and risk, from the same simulated year --------------------------
-// Trust is web/lib/risk.ts's formula (same parts, same constants), plus one proposed part, "checks":
-//   vouches  0..50   who vouches for you, each counted by the voucher's own network score
-//   network  0..30   SybilRank from the roots. People proven by bond checks count as a typical member
-//                    (1.0): that's what the human-evidence seeds give a proven hamlet (graph/README.md)
-//   checks  -40..20  PROPOSED: passed random checks earn up to +20 (the partner half S, full at 4τ);
-//                    each failure blamed on you costs 10 (like an upheld abuse report) and fades with
-//                    the blame's half-life. The twin calling you AI is 3 failures at once.
-// Risk = 100 - trust; called AI = under review, risk at least 80 (RISK_FLAGGED_MIN). App activity isn't simulated.
-// After pruning (web/lib/defense.ts): removed = not human, risk 100. Everyone who vouched for a removed account
-// gets a strike: +10 risk and 0.2 off their network score; 2 strikes and they can't vouch (+15 risk).
-const TRUST = {
-  vouchesMax: 50, vouchFull: 8, voucherFull: 0.8, networkMax: 30, networkFull: 1.2, checksMax: 20, checksMin: -40,
-  perFailure: 10, flaggedMin: 80, perStrike: 10, strikePenalty: 0.2, restrictAt: 2, restricted: 15, reverifyHours: 48, vouchesRequired: 5,
-};
-const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
-
-// Pruning at the end of the year: the farm accounts called AI can't re-verify (no real member outside the
-// farm knows them), so they're removed. Real people called AI (the griefer, the person an AI answered for)
-// can re-verify themselves, so they stay under review here.
-function pruning() {
-  if (N.pruned) return N.pruned;
-  const { world, run } = N, last = run.timeline[run.timeline.length - 1];
-  const removed = new Set(N.farm.filter((p) => last.status[p.id] === "ai").map((p) => p.id));
-  const strikes = new Map();
-  for (const id of removed) for (const j of world.adj.get(id)) if (!removed.has(j)) strikes.set(j, (strikes.get(j) ?? 0) + 1);
-  return (N.pruned = { removed, strikes });
-}
-
-function appView(id, s, pruned = false) {
-  const { world, tau } = N, p = world.byId.get(id), st = s.status[id];
-  if (st === "absent") return null;
-  if (pruned && pruning().removed.has(id)) return { trust: 0, risk: 100, review: false, removed: true, strikes: 0 };
-  const review = st === "ai", strikes = pruned ? pruning().strikes.get(id) ?? 0 : 0;
-  if (p.root) return { trust: 100, risk: review ? TRUST.flaggedMin : 0, review, strikes };
-  const score = (j) => (s.status[j] === "proven" ? Math.max(s.root[j], 1) : s.root[j]);
-  const vw = [...world.adj.get(id)].filter((j) => s.status[j] !== "absent" && !(pruned && pruning().removed.has(j)))
-    .reduce((t, j) => t + (world.byId.get(j).root ? 1 : clamp(score(j) / TRUST.voucherFull, 0, 1)), 0);
-  const vouches = TRUST.vouchesMax * clamp(vw / TRUST.vouchFull, 0, 1);
-  const network = TRUST.networkMax * clamp((score(id) - TRUST.strikePenalty * strikes) / TRUST.networkFull, 0, 1);
-  const evidence = s.S[id] + s.blame[id] * N.run.params.lambda;  // S has blame taken off already: add it back, then charge per failure
-  const checks = clamp(TRUST.checksMax * clamp(evidence / (4 * tau), 0, 1) - TRUST.perFailure * s.blame[id], TRUST.checksMin, TRUST.checksMax);
-  const trust = Math.round(clamp(vouches + network + checks, 0, 100));
-  let risk = 100 - trust + TRUST.perStrike * strikes + (strikes >= TRUST.restrictAt ? TRUST.restricted : 0);
-  if (review) risk = Math.max(TRUST.flaggedMin, risk);
-  return { trust, risk: Math.round(clamp(risk, 0, 100)), review, strikes };
-}
-const band = (risk) => (risk >= 70 ? "high" : risk >= 45 ? "medium" : "low");
+// The formula lives in core/trust.mjs (web/lib/risk.ts's parts plus the proposed checks part, and pruning
+// as in web/lib/defense.ts), so the 50-world count (core/worlds.mjs) and the tests use the very same one.
+const pruning = () => N.trust.pruning();
+const appView = (id, s, pruned = false) => N.trust.view(id, s, pruned);
 const answer = (v) => v.removed ? "removed · not human" : v.review ? `under review · risk ${v.risk}` : `risk ${v.risk} · ${band(v.risk)}${v.strikes >= TRUST.restrictAt ? " · can't vouch" : ""}`;
 
 // A person's trust line over the year: solid while a member, dashed once called AI (under review). The dashed
@@ -495,16 +483,21 @@ function setWeek(week) {
   const { world, run, pos, facts } = N, snap = run.timeline[week], forward = week > N.week, svg = $("netsvg");
   if (!svg?.firstChild) return;
   const pr = sub >= 4 ? pruning() : null, gone = (pid) => Boolean(pr?.removed.has(pid));
-  const n = { human: 0, checking: 0, ai: 0, absent: 0, removed: 0 };
+  const scored = sub >= SCORE_STEP;  // the last step: size and colour show the risk apps get (after pruning)
+  const n = { human: 0, checking: 0, ai: 0, absent: 0, removed: 0, low: 0, medium: 0, high: 0 };
   for (const g of svg.querySelectorAll(".node")) {
     const pid = g.dataset.id, st = snap.status[pid], p = world.byId.get(pid), body = g.querySelector(".body");
+    const v = scored && st !== "absent" && !gone(pid) ? appView(pid, snap, true) : null;
     n[gone(pid) ? "removed" : OK(st) ? "human" : st]++;
+    if (v) n[band(v.risk)]++;
     g.classList.toggle("pruned", gone(pid));
     const was = g.classList.contains("absent");
     g.classList.toggle("absent", st === "absent");
     if (was && st !== "absent" && forward && N.week >= 0) { g.classList.remove("pop"); void g.getBBox(); g.classList.add("pop"); }
-    body.style.fill = FILL[st];
-    body.style.stroke = p.root && st !== "absent" ? "var(--ink)" : FILL[st];
+    const fill = v ? BAND_FILL[band(v.risk)] : FILL[st];
+    body.style.fill = fill;
+    body.style.stroke = p.root && st !== "absent" ? "var(--ink)" : fill;
+    body.style.transform = v ? `scale(${(0.55 + 0.85 * v.trust / 100).toFixed(2)})` : "";
     g.querySelector(".inner").setAttribute("display", st === "proven" ? "inline" : "none");
     g.querySelector(".cross").setAttribute("display", st === "ai" ? "inline" : "none");
   }
@@ -522,7 +515,12 @@ function setWeek(week) {
   svg.querySelector(".c-acc")?.classList.toggle("show", sub >= 3);
   const accText = svg.querySelector(".c-acc text");
   if (accText) accText.textContent = pr ? `Paid accomplice: ${pr.strikes.get(N.acc) ?? 0} strikes, can't vouch` : accText.dataset.text;
-  $("ncount").innerHTML = `<span class="wk">${pr ? "Pruned" : `Week ${week}`}</span>
+  $("ncount").innerHTML = scored ? `<span class="wk">Risk</span>
+    <span><i class="sw" style="background:var(--human)"></i><b>${n.low}</b> low</span>
+    <span><i class="sw" style="background:var(--checking)"></i><b>${n.medium}</b> medium</span>
+    <span><i class="sw" style="background:var(--ai)"></i><b>${n.high}</b> high</span>
+    <span><i class="sw" style="border:.12em dashed var(--mut)"></i><b>${n.removed}</b> removed</span>`
+    : `<span class="wk">${pr ? "Pruned" : `Week ${week}`}</span>
     <span><i class="sw" style="background:var(--human)"></i><b>${n.human}</b> human</span>
     <span><i class="sw" style="background:var(--checking)"></i><b>${n.checking}</b> checking</span>
     <span><i class="sw" style="background:var(--ai)"></i><b>${n.ai}</b> called AI</span>
@@ -542,8 +540,14 @@ function captions() {
       const pr = pruning(), s = pr.strikes.get(N.acc) ?? 0;
       return `Everyone called AI is frozen and has ${TRUST.reverifyHours} hours to re-verify with a real member outside the group. The farm can't: ${pr.removed.size} accounts removed, their vouches revoked. The accomplice gets a strike for each fake they vouched for: ${s}, so no more vouching. Real people called AI can pass it.`;
     })()],
+    ["Then", "The score: what apps get", (() => {
+      const e = endOfYear(N.world, N.run), real = e.filter((x) => x.side === "real"), fake = e.filter((x) => x.side === "fake");
+      const low = real.filter((x) => band(x.v.risk) === "low").length, blocked = fake.filter((x) => x.v.removed || band(x.v.risk) === "high").length;
+      return `Colour now shows the risk each account gets from the gateway; a bigger dot means more trust. <b>${low} of ${real.length} real people are low risk</b>: apps can let them straight in, no CAPTCHA. <b>${blocked} of ${fake.length} fakes are high risk or removed.</b> A good score is earned with real links and passed checks.${(() => { const a = e.find((x) => x.id === N.acc); return a ? ` It can be lost too: the accomplice vouched for fakes and is at risk ${a.v.risk}.` : ""; })()}`;
+    })()],
   ];
-  $("caps").innerHTML = caps.map(([when, title, body], k) => `<div class="cap ${k < sub ? "past" : k === sub ? "now" : "future"}"><small>${when}</small><h3>${title}</h3><p>${body}</p></div>`).join("");
+  // only the last two past steps stay listed, so the current one always has room
+  $("caps").innerHTML = caps.map(([when, title, body], k) => `<div class="cap ${k < sub - 2 ? "future" : k < sub ? "past" : k === sub ? "now" : "future"}"><small>${when}</small><h3>${title}</h3><p>${body}</p></div>`).join("");
 }
 
 function stopNet() { if (N?.timer) { clearInterval(N.timer); N.timer = null; } }
@@ -562,8 +566,128 @@ const netSlide = {
   step: (k, animate) => netTo(PHASE[k], animate),
   busy: () => Boolean(N?.timer),
   skip: () => { stopNet(); setWeek(N.target); },
-  foot: () => `Simulation: a made-up world of ${net().world.people.length} accounts over one year. Answers are modelled with probabilities, not written by AI.`,
+  foot: () => `Simulation: a made-up world of ${net().world.people.length} accounts over a year. Answers are modelled, not written by AI.`,
 };
+
+// ---- how to read the network: a small made-up graph, scored with the app's SybilRank (core/network.mjs) ----
+const MINI = (() => {
+  const pos = { R1: [150, 120], R2: [330, 95], g: [60, 225], a: [150, 300], b: [255, 220], c: [385, 215], d: [110, 440], e: [270, 390], f: [420, 335],
+    x1: [560, 330], x2: [640, 230], x3: [725, 300], x4: [705, 425], x5: [595, 455], x6: [650, 340] };
+  const farm = ["x1", "x2", "x3", "x4", "x5", "x6"], attack = ["f", "x1"];
+  const links = "R1-g R1-a R1-b R2-b R2-c g-a a-b b-c a-d b-e d-e c-f e-f c-e".split(" ").map((l) => l.split("-"));
+  farm.forEach((u, i) => farm.slice(i + 1).forEach((v) => links.push([u, v])));
+  links.push(attack);
+  const people = Object.keys(pos).map((id) => ({ id, root: id.startsWith("R"), fake: farm.includes(id) }));
+  const adj = new Map(people.map((p) => [p.id, new Set()]));
+  for (const [u, v] of links) { adj.get(u).add(v); adj.get(v).add(u); }
+  return { pos, people, links, farm, attack, score: rootsOnly(people, adj) };
+})();
+function drawExplain(k) {
+  const box = $("explsvg"); if (!box) return;
+  const { pos, people, links, farm, attack, score } = MINI;
+  if (!box.firstChild) {
+    const isAttack = (u, v) => (u === attack[0] && v === attack[1]) || (u === attack[1] && v === attack[0]);
+    const lines = links.map(([u, v]) => `<line class="link ${isAttack(u, v) ? "att" : ""}" x1="${pos[u][0]}" y1="${pos[u][1]}" x2="${pos[v][0]}" y2="${pos[v][1]}"/>`).join("");
+    const nodes = people.map((p) => {
+      const [x, y] = pos[p.id], r = p.root ? 17 : 14;
+      const body = p.fake ? `<rect class="body" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" rx="3" stroke="var(--mut)" stroke-width="2"/>`
+        : `<circle class="body" cx="${x}" cy="${y}" r="${r}" stroke="${p.root ? "var(--ink)" : "var(--mut)"}" stroke-width="${p.root ? 4 : 2}"/>`;
+      return `<g data-id="${p.id}">${body}<text class="val" x="${x}" y="${y + r + 20}" text-anchor="middle">${score.get(p.id).toFixed(2)}</text></g>`;
+    }).join("");
+    const [ax, ay] = pos[attack[0]], [bx, by] = pos[attack[1]];
+    box.innerHTML = `<svg viewBox="0 0 780 520" role="img" aria-label="A small network: a town with two roots and a farm of six fake accounts joined to it by one link">
+      <circle class="area" cx="245" cy="275" r="235"/><text x="245" y="30" text-anchor="middle">Real people</text>
+      <circle class="area" cx="645" cy="345" r="135"/><text x="645" y="200" text-anchor="middle">Farm: ${farm.length} fake accounts</text>
+      <g>${lines}</g><g>${nodes}</g>
+      <text class="note" x="${(ax + bx) / 2}" y="${(ay + by) / 2 - 18}" text-anchor="middle">the only way in</text></svg>`;
+  }
+  box.classList.toggle("e-flow", k >= 1);
+  box.classList.toggle("e-attack", k >= 2);
+  box.querySelectorAll(".link.att").forEach((l) => l.classList.toggle("attack", k >= 2));
+  for (const g of box.querySelectorAll("g[data-id]")) {
+    const s = score.get(g.dataset.id);
+    g.querySelector(".body").style.fill = k >= 1 ? `color-mix(in srgb, var(--human) ${Math.round(Math.min(1, s / 1.2) * 100)}%, var(--bg))` : "var(--panel)";
+  }
+  const realS = people.filter((p) => !p.fake && !p.root).map((p) => score.get(p.id)), fakeS = farm.map((id) => score.get(id));
+  const nFarmLinks = links.filter(([u, v]) => farm.includes(u) && farm.includes(v)).length;
+  const caps = [
+    ["How to read it", "A dot is a person. A line is a bond.", "Two people who know each other vouched, and random checks run along that line, again and again. A dark ring is a root: someone vetted in person. A square is a fake account."],
+    ["Trust flows", "Trust starts at the roots and spreads", `Roots start with all of it. Then, a few times over, every account splits what it has evenly across its lines. People with real links end up around 1 (the number under each dot): here ${Math.min(...realS).toFixed(2)} to ${Math.max(...realS).toFixed(2)}.`],
+    ["Why fakes can't fake it", "A farm can't make its own trust", `The farm links its ${farm.length} accounts to each other ${nFarmLinks} times, but trust only gets in through the one line to a real person. Each fake ends at ${Math.max(...fakeS).toFixed(2)} or less. To get more it needs many real people to vouch for it, and each one who does takes a strike when it's caught.`],
+  ];
+  $("ecaps").innerHTML = caps.map(([when, title, body], i) => `<div class="cap ${i < k ? "past" : i === k ? "now" : "future"}"><small>${when}</small><h3>${title}</h3><p>${body}</p></div>`).join("");
+}
+const explainSlide = {
+  steps: 3,
+  show: (k) => drawExplain(k),
+  step: (k) => drawExplain(k),
+  foot: () => "Diagram: a made-up network, scored with the same SybilRank as the app (core/network.mjs).",
+};
+
+// ---- everyone after one year: one dot per account, placed by the risk apps get ----------------------------
+// World 4 is drawn; the 50-world count runs in a worker (core/worlds.mjs) from page load, so it's ready in time.
+const WORLDS = { seeds: Array.from({ length: 50 }, (_, i) => i + 1), done: 0, tally: null };
+try {
+  const wk = new Worker("/core/worlds.mjs", { type: "module" });
+  wk.onmessage = ({ data }) => { WORLDS.done = data.done; WORLDS.tally = data.tally; drawWorldStats(); };
+  wk.postMessage({ seeds: WORLDS.seeds });
+} catch { /* no module workers: the slide shows world 4 only */ }
+const pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : "–");
+function drawWorldStats() {
+  const box = $("wstats"); if (!box) return;
+  const t = WORLDS.tally, r = t?.real, f = t?.fake, total = WORLDS.seeds.length;
+  if (!r || !f) { box.innerHTML = `<div class="lead">Counting 50 random worlds…</div>`; return; }
+  const counting = WORLDS.done < total ? ` · counting ${WORLDS.done} of ${total}` : "";
+  box.innerHTML = `<div class="lead">The same, over ${WORLDS.done} random worlds${counting}</div>
+    <div><b class="ok">${pct(r.low, r.n)}</b><span>of ${r.n.toLocaleString()} real people: low risk, let straight in</span></div>
+    <div><b class="ok">${f.high.toLocaleString()} of ${f.n.toLocaleString()}</b><span>fake accounts: high risk, blocked (${pct(f.removed, f.n)} removed)</span></div>
+    <div><b>${pct(r.review, r.n)}</b><span>of real people wrongly under review: they re-verify with someone who knows them</span></div>`;
+}
+function drawGap() {
+  const box = $("gapsvg"); if (!box) return;
+  net();
+  const e = endOfYear(N.world, N.run);
+  const count = (side) => e.filter((x) => x.side === side).length;
+  const rows = [
+    { side: "real", label: "Real people", sub: `${count("real")} accounts`, color: "var(--human)" },
+    { side: "cheat", label: "Real, but cheating", sub: `${count("cheat")}: accomplice, griefer, AI stand-in`, color: "var(--ink)" },
+    { side: "fake", label: "Fake accounts", sub: `${count("fake")} AI accounts in a farm`, color: "var(--ai)" },
+  ];
+  const VW = 1000, L = 250, X1 = 860, RX = 905, r = 4.6, gapD = 10.5, perRow = 3;
+  const x = (risk) => L + (risk / 100) * (X1 - L), bin = (risk) => Math.min(19, Math.floor(risk / 5));
+  let y = 46, svg = "";
+  const top = y;
+  for (const row of rows) {
+    const xs = e.filter((d) => d.side === row.side), kept = xs.filter((d) => !d.v.removed), gone = xs.filter((d) => d.v.removed);
+    const bins = new Map();
+    for (const d of kept.sort((a, b) => a.v.risk - b.v.risk)) { const b = bin(d.v.risk); bins.set(b, [...(bins.get(b) ?? []), d]); }
+    const tallest = Math.max(1, ...[...bins.values()].map((v) => Math.ceil(v.length / perRow)), Math.ceil(gone.length / 5));
+    const h = Math.max(54, tallest * gapD + 18), base = y + h;
+    let dots = "";
+    for (const [b, ds] of bins) ds.forEach((d, i) => {
+      const cx = x(b * 5) + 6 + (i % perRow) * gapD, cy = base - 8 - Math.floor(i / perRow) * gapD;
+      dots += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r}" fill="${row.color}"><title>${row.label}: risk ${d.v.risk}${d.v.review ? ", under review" : ""}</title></circle>`;
+    });
+    gone.forEach((d, i) => {
+      const cx = RX + 6 + (i % 5) * gapD, cy = base - 8 - Math.floor(i / 5) * gapD;
+      dots += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r - 0.6}" fill="none" stroke="${row.color}" stroke-width="1.6" stroke-dasharray="2.5 2"><title>${row.label}: removed</title></circle>`;
+    });
+    const maxRisk = Math.max(...kept.map((d) => d.v.risk), 0), minRisk = Math.min(...kept.map((d) => d.v.risk), 100);
+    const ann = row.side === "real" ? `all below risk ${maxRisk + 1}`
+      : row.side === "fake" ? `${gone.length} removed${kept.length ? `, ${kept.length} left at risk ${minRisk === 100 ? "100" : `${minRisk}+`}` : ""}` : "";
+    svg += `<line class="base" x1="${L}" x2="${RX + 60}" y1="${base}" y2="${base}"/>
+      <text class="rl" x="0" y="${base - 26}">${row.label}</text><text class="sub" x="0" y="${base - 6}">${row.sub}</text>
+      ${dots}${ann ? `<text class="ann" x="${row.side === "real" ? x(maxRisk) + 30 : x(minRisk) - 12}" y="${base - h + 26}" text-anchor="${row.side === "real" ? "start" : "end"}">${ann}</text>` : ""}`;
+    y = base + 14;
+  }
+  const bottom = y;
+  const zones = [[0, TRUST.medium, "var(--human)", "low risk: let in"], [TRUST.medium, TRUST.high, "var(--checking)", "medium: ask more"], [TRUST.high, 100, "var(--ai)", "high: block"]]
+    .map(([a, b, c, name]) => `<rect x="${x(a)}" y="${top - 8}" width="${x(b) - x(a)}" height="${bottom - top}" fill="${c}" fill-opacity=".09"/><text class="zone" x="${(x(a) + x(b)) / 2}" y="${top - 16}" text-anchor="middle">${name}</text>`).join("");
+  const ticks = [0, TRUST.medium, TRUST.high, 100].map((t) => `<text class="tick" x="${x(t)}" y="${bottom + 12}" text-anchor="middle">${t === 0 ? "risk 0" : t}</text>`).join("")
+    + `<text class="tick" x="${RX + 30}" y="${bottom + 12}" text-anchor="middle">removed</text>`;
+  box.innerHTML = `<svg viewBox="0 0 ${VW} ${bottom + 22}" role="img" aria-label="Every account in the simulated world, by the risk apps get at the end of the year">${zones}${ticks}${svg}</svg>`;
+  drawWorldStats();
+}
 
 async function load() {
   const example = new URLSearchParams(location.search).has("example");
@@ -590,7 +714,7 @@ function build() {
   const cls = (pairs, side, x, kinds = { specific: "m", generic: "g" }) => kinds[pairs.find((p) => p.pair[side] === x)?.kind] ?? "";
   const chips = (xs, f) => `<div class="chips">${xs.filter(Boolean).map((x) => `<span class="chip ${f(x)}">${esc(x)}</span>`).join("") || '<span class="mut">no answer</span>'}</div>`;
   const res = (v) => v.counts ? '<div class="res ok">✓ Personal match</div>' : v.kind === "generic" ? '<div class="res gen">≈ Same, but anyone could say it</div>' : '<div class="res no">✗ No match</div>';
-  const pips = (k, filled, bar, red) => `<span class="pips">${Array.from({ length: n }, (_, i) => `<i class="pip ${i < filled ? (red ? "red" : "on") : ""} ${i === bar - 1 ? "bar" : ""}">${i < filled && !red ? "✓" : ""}</i>`).join("")}</span>`;
+  const pips = (k, filled, bar, red, total = n) => `<span class="pips">${Array.from({ length: total }, (_, i) => `<i class="pip ${i < filled ? (red ? "red" : "on") : ""} ${i === bar - 1 ? "bar" : ""}">${i < filled && !red ? "✓" : ""}</i>`).join("")}</span>`;
   const tag = (right) => `<div class="tag"><span>First check · ${esc(J)} is joining</span><span>${right}</span></div>`;
 
   slides = [];
@@ -621,6 +745,21 @@ function build() {
   const passes = idx.filter((i) => i !== twinCase && i !== nothingCase)
     .sort((a, b) => specific(Q[b].real) - specific(Q[a].real) || Q[a].real.pairs.length - Q[b].real.pairs.length || a - b);
   const O = [...passes, twinCase, nothingCase].filter((i) => i !== undefined).map((i) => ({ ...Q[i], role: i === twinCase ? "twin" : i === nothingCase ? "nothing" : "pass" }));
+
+  // The random check months later (stage-data/example.json "checks": the same people, new questions). Its
+  // two clearest "the AI fits the twin" answers and two clearest "the AI fits nothing" answers become the
+  // case slides. A round without one (a recorded round) reuses the joining check's two misses instead.
+  const CK = R.checks ?? null;
+  const complete = (q) => [q.joining, q.vouching, q.impostor].every((xs) => xs.filter(Boolean).length >= 3);
+  const CQ = (CK?.questions ?? []).filter((q) => complete(q) && q.real.counts && !q.fake.counts && !q.twinReal.pairs.length);
+  const twinCases = CQ.filter((q) => q.twinFake.pairs.length)
+    .sort((a, b) => specific(b.twinFake) - specific(a.twinFake) || b.twinFake.pairs.length - a.twinFake.pairs.length || specific(b.real) - specific(a.real)).slice(0, 2);
+  const nothingCases = CQ.filter((q) => !q.fake.pairs.length && !q.twinFake.pairs.length)
+    .sort((a, b) => specific(b.real) - specific(a.real)).slice(0, 2);
+  const reuse = !(twinCases.length && nothingCases.length);
+  const cases = reuse ? O.filter((q) => q.role !== "pass")
+    : [...twinCases.map((q) => ({ ...q, role: "twin" })), ...nothingCases.map((q) => ({ ...q, role: "nothing" }))];
+  const TS = reuse ? { ...S, n } : { ...CK.summary, n: CK.questions.length };  // the twin's counts at that check
 
   // what one answer can do. Joining: there is no twin yet (it is built afterwards, from the person's
   // activity in their apps), so an answer is only judged against the partner.
@@ -657,7 +796,7 @@ function build() {
         <div class="who v in d2"><h3><span class="dot"></span>${esc(V)}</h3>${chips(q.vouching, vouch)}</div>
         <div class="who ai in d3"><h3><span class="dot"></span>${esc(AI)}</h3>${chips(q.impostor, (x) => cls(q.fake.pairs, 0, x))}${res(q.fake)}</div></div>`;
     const ai = q.fake.counts ? "The AI got lucky." : q.fake.kind === "generic" ? "The AI only matched something anyone could say."
-      : q.role === "twin" ? `The AI's ${quote(q.twinFake.pairs.map((p) => p.pair[0]))} sound right for ${esc(J)}, but ${esc(V)} doesn't remember them. Keep them in mind: they come back.`
+      : q.role === "twin" ? `The AI's ${quote(q.twinFake.pairs.map((p) => p.pair[0]))} sound right for ${esc(J)}, but ${esc(V)} doesn't remember them.${reuse ? " Keep them in mind: they come back." : ""}`
       : q.role === "nothing" ? `The AI said ${quote(q.impostor)}: nothing ${esc(V)} remembers.`
       : "The AI only had what's online, and missed.";
     return `${tag(`Question ${i + 1} of ${n}`)}<div class="q in">${esc(q.text)}</div>${cols}
@@ -666,17 +805,20 @@ function build() {
   }, { judge: true, tally: () => [O.slice(0, i + 1).filter((x) => x.real.counts).length, O.slice(0, i + 1).filter((x) => x.fake.counts).length] }));
 
   // a random check, months later: the same answers, now with the twin's guesses made first
-  const checkCase = (q) => () => {
-    const isTwin = q.role === "twin";
+  const checkCase = (q, k, of) => () => {
+    const isTwin = q.role === "twin", again = k > 0;
     const vouch = (x) => cls(q.real.pairs, 1, x) || cls(q.fake.pairs, 1, x);
     const hit = (x) => (q.twinFake.pairs.some((p) => p.pair[0] === x) ? "t" : cls(q.fake.pairs, 0, x));
     const twinHit = (x) => (q.twinFake.pairs.some((p) => p.pair[1] === x) ? "t" : "");
     const emmaKind = q.real.counts ? [[q.twinReal.pairs.length ? "both" : "human", J]] : [];
     const own = emmaKind[0]?.[0] === "human" ? ` ${esc(J)}'s own answers: none predicted, remembered by ${esc(V)}.` : "";
+    const said = `The AI said ${quote(q.twinFake.pairs.map((p) => p.pair[0]))}; the twin had already guessed ${quote(q.twinFake.pairs.map((p) => p.pair[1]))}.`;
     const why = isTwin
-      ? `The AI said ${quote(q.twinFake.pairs.map((p) => p.pair[0]))}; the twin had already guessed ${quote(q.twinFake.pairs.map((p) => p.pair[1]))}. If the twin can predict an answer from ${esc(J)}'s activity, anyone with that data could give it: that's the AI signal.${own}`
-      : `The AI said ${quote(q.impostor)}: not what ${esc(V)} remembers, and not what the twin guessed either. No AI signal, but no match, and every miss costs a little: a fake that fits nothing never earns trust.`;
-    return `<div class="tag"><span>Months later · a random check</span><span>${isTwin ? "The AI fits the twin" : "The AI fits nothing"}</span></div>
+      ? again ? `${said} The kind of answer anyone's profile suggests, while ${esc(J)} and ${esc(V)} remember ${quote(q.real.pairs.filter((p) => p.kind === "specific").map((p) => p.pair[1]).slice(0, 2)) || "something else"}. Even one predicted answer counts against the AI, and it adds up check after check.`
+        : `${said} If the twin can predict an answer from ${esc(J)}'s activity, anyone with that data could give it: that's the AI signal.${own}`
+      : again ? `The AI said ${quote(q.impostor)}; ${esc(J)} and ${esc(V)} both said ${quote(q.real.pairs.filter((p) => p.kind === "specific").map((p) => p.pair[1]).slice(0, 2))}. No link to anything: a fake that only guesses loses a little at every check and never earns trust.`
+        : `The AI said ${quote(q.impostor)}: not what ${esc(V)} remembers, and not what the twin guessed either. No AI signal, but no match, and every miss costs a little.`;
+    return `<div class="tag"><span>Months later · a random check</span><span>${isTwin ? "The AI fits the twin" : "The AI fits nothing"}${of > 1 ? ` · ${k + 1} of ${of}` : ""}</span></div>
       <div class="q in">${esc(q.text)}</div>
       <div class="quad grow">
         <div class="who in d1"><h3><span class="dot"></span>${esc(J)}</h3>${chips(q.joining, (x) => cls(q.real.pairs, 0, x))}${res(q.real)}</div>
@@ -685,7 +827,6 @@ function build() {
         <div class="who tw in d3"><h3><span class="dot"></span>${esc(J)}'s twin</h3><span class="role">guesses first, from ${esc(J)}'s app activity only</span>${chips(q.twin, twinHit)}</div></div>
       <p class="why">${why}</p>${kinds(CHECK_KINDS, [...emmaKind, [isTwin ? "ai" : "none", "AI"]])}`;
   };
-  const cases = O.filter((q) => q.role !== "pass");
 
   // 6. the first check's verdict
   add(() => {
@@ -720,21 +861,21 @@ function build() {
   add((animate) => {
     const ex = Q.find((q) => q.twinFake.pairs.length);
     const exPair = ex?.twinFake.pairs[0]?.pair;
-    const flag = (k) => S.checksToFlag[k] == null ? "never flagged: memories can't be guessed from app activity" : S.checksToFlag[k] === 1 ? "flagged as AI at this check" : `at this rate, flagged as AI by random check ${S.checksToFlag[k]}`;
+    const flag = (k) => TS.checksToFlag[k] == null ? "never flagged: memories can't be guessed from app activity" : TS.checksToFlag[k] === 1 ? "flagged as AI at this check" : `at this rate, flagged as AI by random check ${TS.checksToFlag[k]}`;
     return `<div class="tag"><span>Months later · a random check</span><span>The twin</span></div>
       <h1 class="in">Now ${esc(J)}'s phone has a twin.</h1>
       <p class="in d1">It didn't exist when ${esc(J)} joined. Once ${esc(J)} passed, a small model on the phone started learning from ${esc(J)}'s activity in the apps ${esc(J)} uses, and nothing else. At every random check it guesses before any answer is shown. If it can predict you, your answers prove nothing.</p>
       <p class="in d2" style="margin-top:.4em">So say a fake got in anyway, or someone lets an AI answer for ${esc(J)}:</p>
       <div class="twinrows in d2">
         <span class="mut th">Answers the twin predicted</span>
-        <div class="tr"><b>${esc(J)}</b>${pips(n, animate ? 0 : S.twinHits.real, 0, true)}<b class="cnt">${S.twinHits.real} of ${n}</b><span class="note">${flag("real")}</span></div>
-        <div class="tr"><b>${esc(AI2)}</b>${pips(n, animate ? 0 : S.twinHits.fake, 0, true)}<b class="cnt no">${S.twinHits.fake} of ${n}</b><span class="note">${flag("fake")}</span></div>
+        <div class="tr"><b>${esc(J)}</b>${pips(n, animate ? 0 : TS.twinHits.real, 0, true, TS.n)}<b class="cnt">${TS.twinHits.real} of ${TS.n}</b><span class="note">${flag("real")}</span></div>
+        <div class="tr"><b>${esc(AI2)}</b>${pips(n, animate ? 0 : TS.twinHits.fake, 0, true, TS.n)}<b class="cnt no">${TS.twinHits.fake} of ${TS.n}</b><span class="note">${flag("fake")}</span></div>
       </div>
       ${exPair && !cases.length ? `<p class="ex in d3">“${esc(ex.text)}” The twin guessed <b>${esc(exPair[1])}</b>; the AI said <b>${esc(exPair[0])}</b>. It only knew what the twin knows.</p>` : ""}`;
-  }, { twin: true });
+  }, { twin: () => [TS.twinHits.real, TS.twinHits.fake] });
 
   // 9-10. two answers from that random check: the AI fits the twin, then it fits nothing
-  cases.forEach((q) => add(checkCase(q), { judge: true }));
+  cases.forEach((q) => { const same = cases.filter((x) => x.role === q.role); add(checkCase(q, same.indexOf(q), same.length), { judge: true }); });
 
   // detail: what one random check does to trust, answer by answer (proposed checks part; numbers from the formula)
   detail(() => {
@@ -769,7 +910,17 @@ function build() {
       <p class="cnote in d3">Per check with a partner who's already proven, once you've had ${p.minChecks} checks together. From the formula: real pairs match ${Math.round(p.a * 100)}% of the time, an AI guessing ${Math.round(p.c * 100)}%; a twin predicts a real person ${Math.round(p.b * 100)}%, an AI using their data ${Math.round(p.d * 100)}%.</p>`;
   }, { foot: () => "Proposed weights for the checks part of trust, computed from the twin formula (core/score.mjs)." });
 
-  // 9. the network: every check is evidence about one link; the network turns links into proof (5 clicks)
+  // how to read the network, on a small graph (3 clicks): dots and lines, trust flowing, a farm left out
+  add(() => `<div class="tag"><span>The network · how to read it</span><span>Diagram</span></div>
+    <h2 class="in" style="font-size:1.4em">Who knows you decides how much we trust you.</h2>
+    <div class="net in d1">
+      <div class="netmap"><div id="explsvg"></div></div>
+      <div class="side"><div class="caps" id="ecaps"></div>
+        <div class="nleg"><span><i class="sw" style="background:var(--panel);box-shadow:0 0 0 .14em var(--ink)"></i>root</span><span><i class="sw sq" style="border:.12em solid var(--mut)"></i>fake account</span><span>deeper green = more trust</span></div>
+      </div>
+    </div>`, explainSlide);
+
+  // the network: every check is evidence about one link; the network turns links into proof (6 clicks)
   add(() => `<div class="tag"><span>The network · one simulated year</span><span>Simulation</span></div>
     <h2 class="in" style="font-size:1.4em">One check proves one link. The network proves everyone.</h2>
     <div class="net in d1">
@@ -825,6 +976,12 @@ function build() {
       </div>
     </div>`;
   }, appsSlide);
+
+  // everyone at the end of the year, by risk: the gap between real people and fakes, then over 50 worlds
+  add(() => `<div class="tag"><span>Results · everyone, after one year</span><span>Simulation</span></div>
+    <h2 class="in" style="font-size:1.4em">Real people end up trusted. Fakes end up blocked.</h2>
+    <div class="gap in d1"><div id="gapsvg"></div><div class="wstats" id="wstats"></div></div>`,
+  { show: () => drawGap(), foot: () => `Simulation: world ${NET_SEED} after pruning, then 50 random worlds. Trust includes the proposed checks part.` });
 
   // detail: every case, as cards. Trust lines from the simulated year; the rest from measured results.
   const card = (c) => {
@@ -896,7 +1053,8 @@ function go(i, animate = true, step = 0) {
     }
     if (meta.twin) {
       const rows = $("stage").querySelectorAll(".tr .pips");
-      fill(rows[0], R.summary.twinHits.real, "red", ""); fill(rows[1], R.summary.twinHits.fake, "red", "");
+      const [r, f] = meta.twin();
+      fill(rows[0], r, "red", ""); fill(rows[1], f, "red", "");
     }
   };
   $("stage").classList.remove("judged");

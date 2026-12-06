@@ -24,6 +24,30 @@ if (cmd === "example") {
   console.log("Saved twin/stage-data/example.json\n");
 }
 
+// A random check months later, for the example: the same people, new questions (none from the joining check).
+// The stage takes its "the AI fits the twin" and "the AI fits nothing" cases from here.
+if (cmd === "checks") {
+  const ex = loadStage({ example: true })?.round;
+  if (!ex) { console.log("Make the example first: node twin/stage.mjs example"); process.exit(1); }
+  const sc = CAST.scenarios.find((s) => s.id === "friends");
+  const [a, b] = [CAST.people[sc.a], CAST.people[sc.b]];
+  const used = new Set(ex.questions.map((q) => q.text)), questions = [];
+  for (let seed = Number(arg) || 101; questions.length < 8 && seed < 400; seed++)
+    for (const q of pickQuestions(sc.relation, { a: a.name, b: b.name }, seed))
+      if (!used.has(q.text) && questions.length < 8) { used.add(q.text); questions.push(q); }
+  const n = questions.length;
+  const side = (me, other, s) => ({ kind: "human", me, other, relation: relationFor(sc.relation, s), questions });
+  console.log(`A random check: Emma and Jack answer ${n} new questions, an AI answers as Emma, her twin guesses, the judge decides...`);
+  const answers = await Promise.all([side(sc.a, sc.b, "a"), side(sc.b, sc.a, "b")].map((s) =>
+    chatJSON({ role: "player", ...playerPrompt(s), validate: cleanAnswers("answers", n), mock: () => mockPlayer(s, n) }).then((r) => r.data)));
+  const round = await buildStage({ questions, names: [a.name, b.name], relation: sc.relation, answers, publicLines: a.online, example: true });
+  ex.checks = { at: round.at, questions: round.questions, summary: round.summary, models: round.models };
+  saveStage(ex, { asExample: true });
+  console.log(`Saved the random check into twin/stage-data/example.json (models: ${JSON.stringify(round.models)})\n`);
+  for (const q of round.questions) console.log(`- ${q.text}\n    Emma ${q.joining.join(" | ")}\n    Jack ${q.vouching.join(" | ")}\n    AI   ${q.impostor.join(" | ")}  (matches Jack: ${q.fake.pairs.length}, twin hits: ${q.twinFake.pairs.length})\n    twin ${q.twin.join(" | ")}  (predicted Emma: ${q.twinReal.pairs.length})`);
+  process.exit(0);
+}
+
 const s = loadStage();
 if (!s) { console.log("No stage round yet: run  node twin/stage.mjs example"); process.exit(0); }
 const { round: r, recorded } = s, J = r.people.joining.name, V = r.people.vouching.name;

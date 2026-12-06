@@ -302,3 +302,19 @@ test("live: a missing key is reported before any call", async () => {
   assert.equal(publicConfig({ TWIN_PROVIDER: "groq", GROQ_API_KEY: "secret" }).judge.hasKey, true);
   assert.ok(!JSON.stringify(publicConfig({ TWIN_PROVIDER: "groq", GROQ_API_KEY: "secret" })).includes("secret"));
 });
+
+test("gateway: after a year, real people are trusted and fakes blocked (the stage's world 4)", async () => {
+  const { buildWorld } = await import("./core/world.mjs");
+  const { simulate } = await import("./core/sim.mjs");
+  const { band, endOfYear } = await import("./core/trust.mjs");
+  const { tallyWorld } = await import("./core/worlds.mjs");
+  const world = buildWorld({ seed: 4 }), e = endOfYear(world, simulate(world));
+  const real = e.filter((x) => x.side === "real"), fake = e.filter((x) => x.side === "fake");
+  assert.ok(real.length > 50 && fake.length === 30);
+  assert.ok(real.every((x) => band(x.v.risk) !== "high"), "no real person ends at high risk");
+  assert.ok(fake.every((x) => x.v.removed || band(x.v.risk) === "high"), "every fake ends removed or at high risk");
+  // the worker's tally counts every account once, in exactly one band
+  const t = tallyWorld(4);
+  for (const s of Object.values(t)) assert.equal(s.low + s.medium + s.high, s.n);
+  assert.equal(t.real.n + t.cheat.n + t.fake.n, e.length);
+});

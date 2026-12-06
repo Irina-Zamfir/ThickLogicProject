@@ -44,7 +44,9 @@ if (cmd === "checks") {
   ex.checks = { at: round.at, questions: round.questions, summary: round.summary, models: round.models };
   saveStage(ex, { asExample: true });
   console.log(`Saved the random check into twin/stage-data/example.json (models: ${JSON.stringify(round.models)})\n`);
-  for (const q of round.questions) console.log(`- ${q.text}\n    Emma ${q.joining.join(" | ")}\n    Jack ${q.vouching.join(" | ")}\n    AI   ${q.impostor.join(" | ")}  (matches Jack: ${q.fake.pairs.length}, twin hits: ${q.twinFake.pairs.length})\n    twin ${q.twin.join(" | ")}  (predicted Emma: ${q.twinReal.pairs.length})`);
+  // only specific pairs count, for matching and for the twin: a generic answer is no signal
+  const specific = (v) => v.pairs.filter((p) => p.kind === "specific").length;
+  for (const q of round.questions) console.log(`- ${q.text}\n    Emma ${q.joining.join(" | ")}\n    Jack ${q.vouching.join(" | ")}\n    AI   ${q.impostor.join(" | ")}  (matches Jack: ${specific(q.fake)}, twin hits: ${specific(q.twinFake)})\n    twin ${q.twin.join(" | ")}  (predicted Emma: ${specific(q.twinReal)})`);
   process.exit(0);
 }
 
@@ -58,8 +60,8 @@ r.questions.forEach((q, i) => {
   console.log(`   ${V.padEnd(16)} ${q.vouching.filter(Boolean).join(" | ")}`);
   console.log(`   ${mark(q.real)} ${J.padEnd(8)} ${q.joining.filter(Boolean).join(" | ")}`);
   console.log(`   ${mark(q.fake)} AI       ${q.impostor.filter(Boolean).join(" | ")}`);
-  console.log(`   twin             ${q.twin.filter(Boolean).join(" | ")}   (predicted ${J}: ${q.twinReal.kind ? "yes" : "no"}, the AI: ${q.twinFake.kind ? "yes" : "no"})\n`);
+  console.log(`   twin             ${q.twin.filter(Boolean).join(" | ")}   (predicted ${J}: ${q.twinReal.counts ? "yes" : "no"}, the AI: ${q.twinFake.counts ? "yes" : "no"})\n`);
 });
-const S = r.summary;
-console.log(`${J}: ${S.matches.real}/5 personal matches -> ${S.passes.real ? "joins" : "doesn't pass"}. The AI: ${S.matches.fake}/5 -> ${S.passes.fake ? "PASSES" : "rejected"}.`);
-console.log(`Twin predicted ${J} ${S.twinHits.real}/5 (${S.checksToFlag.real ? `flag after ${S.checksToFlag.real} checks` : "never flagged"}), the AI ${S.twinHits.fake}/5 (${S.checksToFlag.fake ? `flagged after ${S.checksToFlag.fake} check(s)` : "never flagged"}).`);
+const S = r.summary, n = r.questions.length;
+console.log(`${J}: ${S.matches.real}/${n} personal matches -> ${S.passes.real ? "joins" : "doesn't pass"}. The AI: ${S.matches.fake}/${n} -> ${S.passes.fake ? "PASSES" : "rejected"}.`);
+console.log(`Twin predicted ${J} ${S.twinHits.real}/${n} (${S.checksToFlag.real ? `flag after ${S.checksToFlag.real} checks` : "never flagged"}), the AI ${S.twinHits.fake}/${n} (${S.checksToFlag.fake ? `flagged after ${S.checksToFlag.fake} check(s)` : "never flagged"}).`);

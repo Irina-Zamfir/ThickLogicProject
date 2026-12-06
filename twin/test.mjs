@@ -287,6 +287,18 @@ test("stage: a finished two-person round becomes a judged stage round (mock)", a
   assert.equal(loadStage({ example: true }).round.questions.length, 5);
 });
 
+test("stage: a twin hit is a specific match only; a generic one is no signal either way", async () => {
+  const { twinSummary, loadStage } = await import("./live/stage.mjs");
+  const v = (kind) => ({ kind, counts: kind === "specific", pairs: kind ? [{ kind, pair: ["x", "x"] }] : [] });
+  const row = (real, fake) => ({ twinReal: v(real), twinFake: v(fake) });
+  const t = twinSummary([row(null, "specific"), row("generic", "generic"), row(null, "generic"), row(null, null), row(null, null)]);
+  assert.deepEqual(t.twinHits, { real: 0, fake: 1 });
+  // the example's random check: of the AI's 4 overlaps with the twin, only Helvellyn/Depot Climbing is specific
+  const ck = loadStage({ example: true }).round.checks;
+  assert.equal(ck.summary.twinHits.fake, 1);
+  assert.equal(ck.questions.filter((q) => q.twinFake.pairs.length).length, 4);
+});
+
 test("you vs AI: the profile is cleaned", () => {
   assert.throws(() => cleanProfile({ name: "", partner: { name: "x" } }), /name/);
   const p = cleanProfile({ name: " Me ", partner: { name: "You", relation: "boss", memories: "a\n\nb" }, public: "x\ny", attackers: [{ name: "A", knows: ["phone", "secrets"], prompt: "p" }, { name: "empty" }] });

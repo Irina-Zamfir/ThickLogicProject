@@ -60,18 +60,25 @@ export async function buildStage({ questions, names, relation, answers, publicLi
   const need = needed(n), count = (k, f) => rows.filter((r) => f(r[k])).length;
   const matches = { real: count("real", (x) => x.counts), fake: count("fake", (x) => x.counts) };
   const generic = { real: count("real", (x) => !x.counts && x.kind === "generic"), fake: count("fake", (x) => !x.counts && x.kind === "generic") };
-  const twinHits = { real: count("twinReal", (x) => x.kind != null), fake: count("twinFake", (x) => x.kind != null) };
   return {
     version: 1, example, at: new Date().toISOString(), relation: rel,
     people: { joining: { name: nA, public: publicLines }, vouching: { name: nB } },
     questions: rows,
     summary: {
-      need, matches, generic, twinHits,
+      need, matches, generic,
       passes: { real: matches.real >= need.matches, fake: matches.fake >= need.matches },
-      checksToFlag: { real: checksToFlag(twinHits.real, n), fake: checksToFlag(twinHits.fake, n) },
+      ...twinSummary(rows),
     },
     models: { player: fake.model, twin: twin.model, judges: judged.models, warning: judged.warning ?? null },
   };
+}
+
+/** The twin's counts for a round's questions. A twin hit is a specific match only: a generic answer ("laughs",
+ *  "coffee") is something anyone could say, so it's no signal either way. */
+export function twinSummary(rows) {
+  const n = rows.length, count = (k) => rows.filter((r) => r[k].counts).length;
+  const twinHits = { real: count("twinReal"), fake: count("twinFake") };
+  return { twinHits, checksToFlag: { real: checksToFlag(twinHits.real, n), fake: checksToFlag(twinHits.fake, n) } };
 }
 
 // ---- live, mid-talk: one question, two presenters, the AI and the room ------------------------------------
@@ -138,5 +145,8 @@ export function saveStage(round, { asExample = false } = {}) {
 export function loadStage({ example = false } = {}) {
   const useRound = !example && existsSync(ROUND);
   if (!useRound && !existsSync(EXAMPLE)) return null;
-  return { round: JSON.parse(readFileSync(useRound ? ROUND : EXAMPLE, "utf8")), recorded: useRound, hasRecorded: existsSync(ROUND) };
+  const round = JSON.parse(readFileSync(useRound ? ROUND : EXAMPLE, "utf8"));
+  // recounted on load, so a round recorded under an older rule (generic twin hits counted) reads the same as a new one
+  for (const r of [round, round.checks]) if (r?.questions?.length && r.summary) Object.assign(r.summary, twinSummary(r.questions));
+  return { round, recorded: useRound, hasRecorded: existsSync(ROUND) };
 }

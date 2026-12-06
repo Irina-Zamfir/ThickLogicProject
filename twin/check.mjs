@@ -74,8 +74,8 @@ async function main() {
     console.log(`  d  twin predicts the AI         ${pct(R.d.rate)}  (${R.d.yes}/${R.d.n})   simulation assumes ${pct(DEFAULTS.d)}`);
     console.log(`  farm pairs match each other     ${pct(res.farm.match)}   farm twins hit ${pct(res.farm.twin)}   (the network part handles these)`);
     const O = res.other, S = res.separation, f = (v) => (v == null ? "-" : v.toFixed(2));
-    console.log(`\n  Rules: matching counts only specific matches; the twin test counts generic ones too.`);
-    console.log(`  With the opposite rules: a ${pct(O.a.rate)}, b ${pct(O.b.rate)}, c ${pct(O.c.rate)}, d ${pct(O.d.rate)}`);
+    console.log(`\n  Rule: only specific matches count, with the partner and with the twin (a generic answer is no signal).`);
+    console.log(`  Counting generic matches too: a ${pct(O.a.rate)}, b ${pct(O.b.rate)}, c ${pct(O.c.rate)}, d ${pct(O.d.rate)}`);
     console.log(`  How well one question separates people from AI (log-ratio, bigger is better):`);
     console.log(`    matching   specific only ${f(S.match.specific)}   with generic ${f(S.match.any)}`);
     console.log(`    twin test  specific only ${f(S.twin.specific)}   with generic ${f(S.twin.any)}`);

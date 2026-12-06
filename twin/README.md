@@ -56,9 +56,9 @@ It reports **every** matching pair, not only the best one; the best decides whet
 | specific matches only | **2.55** | 0.41 |
 | generic matches too | 1.06 | **1.05** |
 
-The numbers are how well one question tells people from AI, as a log-ratio. So:
-- **Matching counts only specific matches.** A generic answer is just as easy for an AI to guess.
-- **The twin test counts generic matches too.** An AI is just as predictable when its answers are generic.
+The numbers are how well one question tells people from AI, as a log-ratio. The rule: **only specific matches count, with the partner and with the twin.** A generic answer is something anyone could say, so it's no signal either way. It doesn't prove a shared memory, and it doesn't show that an AI wrote it.
+- With the partner, a generic answer is just as easy for an AI to guess.
+- With the twin, the AI signal is an answer that came from the person's data: the twin predicted it, and the partner doesn't share it. In this measurement, counting generic twin hits too separated better (1.05 against 0.41), because an AI's generic answers are predictable as well. That was the rule before. It was dropped because "laughs" or "coffee" tells you nothing about who wrote it.
 
 **Tested** with `node twin/judge-eval.mjs` on hand-labelled cases in `live/judge-cases.json`:
 
@@ -125,7 +125,7 @@ While you type, the partner (an AI playing the real one, from their memories) an
 
 Tried on Groq, as Emma with Jack:
 - real, answering from her memories: 4 of 5 specific matches and 0 twin hits, so it passed;
-- impostor, answering from her online activity: 0 of 5 matches and 4 of 5 twin hits, so it failed.
+- impostor, answering from her online activity: 0 of 5 matches and 4 of 5 twin hits, so it failed. (Those twin hits were counted under the earlier rule, which included generic ones.)
 
 ## On stage: a round that's already judged
 A live check takes too long for a 5-minute talk. Open **http://localhost:8790/stage** instead: it plays back a round that was recorded and judged before the talk, one question at a time. Apart from the one live slide (a single question, with its own fallbacks), it makes no AI calls, so nothing can be slow or fail on stage.
@@ -141,8 +141,8 @@ The slides:
 
      If the AI can't answer within 30 seconds, its column says so. If the judge can't answer within 45 seconds, only identical answers count, and the slide says that too. Nothing is saved. Clicks and keys inside the round drive the round, while → still moves on when no box has focus;
 4. random checks: after joining, every link gets checked again at random times, all year;
-5. the twin: it didn't exist at joining. On the random checks it guesses first, and it predicts an AI answering as the person but not the person. Four random-check cases follow, with the twin's guesses in a fourth column:
-   - **the AI fits the twin**, 2 examples: the twin predicted the AI's answers, which is the AI signal. Examples with specific twin hits come first;
+5. the twin: it didn't exist at joining. On the random checks it guesses first, and it predicts an AI answering as the person but not the person. Up to four random-check cases follow, with the twin's guesses in a fourth column:
+   - **the AI fits the twin**, up to 2 examples: the twin predicted the AI's answers on something specific, which is the AI signal. A generic overlap is no signal, so it never makes a case. The example's random check has one (Helvellyn and Depot Climbing);
    - **the AI fits nothing**, 2 examples: no match with the partner and none with the twin. No AI signal, but every miss costs a little.
 
    They come from a random check recorded for the example: the same people, 8 new questions, the same pipeline (`node twin/stage.mjs checks`, saved as `checks` in `stage-data/example.json`). A recorded round has no random check, so it reuses its joining check's two misses instead. A strip shows the four outcomes an answer can have at a random check: matches the partner only (human), predicted by the twin only (AI signal), neither (costs a little), both (no signal);
@@ -172,7 +172,7 @@ The slides:
 
 Add `?short` to the address (`/stage?short`) to leave out the detail slides.
 
-Add `?pitch` (`/stage?pitch`) for the 5-minute pitch: 8 slides. A hook ("AI can tick this box"), then the idea on the round's clearest question. Then the live round, the twin (with one line from the random check), the small network, the year (it plays as the slide opens, then one click for the score), VideoApp and the close. The pitch says the simulation's results in words, without its figures. The run of show, with who says what, timings and fallbacks, is in [PITCH.md](PITCH.md).
+Add `?pitch` (`/stage?pitch`) for the 5-minute pitch: 8 slides. A hook ("AI can tick this box"), then the idea on the round's clearest question. Then the live round, the twin (the clearest case from the random check: the twin's guesses, the AI's answers, and what the two people both said), the small network, the year (it plays as the slide opens, then one click for the score), VideoApp and the close. The pitch says the simulation's results in words, without its figures. The run of show, with who says what, timings and fallbacks, is in [PITCH.md](PITCH.md).
 
 Keys, which suit a presentation clicker:
 - next: → or Space or Enter, or click. On the network slide, this plays the next part of the year, and a click during the animation finishes it;

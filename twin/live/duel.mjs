@@ -154,7 +154,7 @@ export async function finishDuel(state, yourAnswers, { save = true } = {}) {
     const rows = questions.map((_, i) => {
       const v = at(i, j), t = at(i, per - 1);
       // only a specific match counts; one on an answer your own twin also predicted could have been found online
-      const knowable = Boolean(v.counts && t.kind && key(t.pair[0]) === key(v.pair[0]));
+      const knowable = Boolean(v.counts && t.counts && key(t.pair[0]) === key(v.pair[0]));
       return { m: v.counts, pair: v.pair, kind: v.kind, knowable };
     });
     const matches = rows.filter((r) => r.m).length;
@@ -163,11 +163,11 @@ export async function finishDuel(state, yourAnswers, { save = true } = {}) {
       knowable: rows.filter((r) => r.knowable).length, points, verdict: points >= tau ? "passes" : points > 0 ? "gaining" : "fails" };
   });
   const twinV = questions.map((_, i) => at(i, per - 1));
-  // the twin test counts any match, generic too (see check.mjs)
-  const twinHits = twinV.filter((v) => v.kind).length;
+  // a twin hit is a specific match only: a generic answer ("pizza", "laughs") is no signal either way
+  const twinHits = twinV.filter((v) => v.counts).length;
   const result = {
     at: new Date().toISOString(), seed: state.seed, config: publicConfig(env), you: profile.name, partner: profile.partner,
-    questions, yours, twin: { guesses: twin.data, hits: twinV.map((v) => (v.kind ? v.pair : null)), count: twinHits, points: twinHits * -wts.beta + (n - twinHits) * wts.mu },
+    questions, yours, twin: { guesses: twin.data, hits: twinV.map((v) => (v.counts ? v.pair : null)), count: twinHits, points: twinHits * -wts.beta + (n - twinHits) * wts.mu },
     people: results, failed, tau, judges: { models: judged.models, disputes: judged.disputes, warning: judged.warning }, ms: Date.now() - state.started,
   };
   if (save) {

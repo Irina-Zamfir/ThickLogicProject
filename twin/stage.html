@@ -121,6 +121,11 @@ p{margin:0 0 .6em;max-width:46em}
 .ex{font-size:.72em;color:var(--mut);margin-top:1.2em}
 .ex b{color:var(--ink)}
 .twinrows{display:grid;grid-template-columns:auto auto auto 1fr;gap:.7em 1.1em;align-items:center;margin:1.4em 0 0}
+.twinex{font-size:.8em;margin-top:.9em}
+.twinex .q{font-size:1.25em;margin-bottom:.45em}
+.twinex .trio{gap:1.4vw}
+.twinex .who{padding:.6em .85em}
+.twinex .chips{flex-direction:row;flex-wrap:wrap}
 .twinrows .th{grid-column:1/-1;font-size:.7em;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .tr{display:contents}
 .tr .pips{font-size:1.3em}
@@ -819,10 +824,13 @@ function build() {
   //   the clearest passes first (most personal matches), then the question where the AI's answers fit
   //   the twin, then one where they fit nothing. At joining those two are plain misses; they come back
   //   after the twin slide as random-check cases, where the twin's guesses are shown.
-  const specific = (v) => v.pairs.filter((p) => p.kind === "specific").length;
+  // Only specific pairs count, for matching and for the twin: a generic answer ("laughs", "coffee") is no signal.
+  const spPairs = (v) => v.pairs.filter((p) => p.kind === "specific");
+  const specific = (v) => spPairs(v).length;
   const idx = Q.map((_, i) => i);
-  const twinCase = idx.filter((i) => Q[i].twinFake.pairs.length && !Q[i].fake.counts)
-    .sort((a, b) => Q[b].twinFake.pairs.length - Q[a].twinFake.pairs.length || a - b)[0];
+  const twinCase = idx.filter((i) => specific(Q[i].twinFake) && !Q[i].fake.counts)
+    .sort((a, b) => specific(Q[b].twinFake) - specific(Q[a].twinFake) || a - b)[0];
+  // "fits nothing" means no pair of any kind, generic included, so the slide can say "not what the twin guessed"
   const nothingCase = idx.filter((i) => i !== twinCase && !Q[i].fake.pairs.length && !Q[i].twinFake.pairs.length)
     .sort((a, b) => specific(Q[b].real) - specific(Q[a].real) || a - b)[0];
   const passes = idx.filter((i) => i !== twinCase && i !== nothingCase)
@@ -834,9 +842,9 @@ function build() {
   // case slides. A round without one (a recorded round) reuses the joining check's two misses instead.
   const CK = R.checks ?? null;
   const complete = (q) => [q.joining, q.vouching, q.impostor].every((xs) => xs.filter(Boolean).length >= 3);
-  const CQ = (CK?.questions ?? []).filter((q) => complete(q) && q.real.counts && !q.fake.counts && !q.twinReal.pairs.length);
-  const twinCases = CQ.filter((q) => q.twinFake.pairs.length)
-    .sort((a, b) => specific(b.twinFake) - specific(a.twinFake) || b.twinFake.pairs.length - a.twinFake.pairs.length || specific(b.real) - specific(a.real)).slice(0, 2);
+  const CQ = (CK?.questions ?? []).filter((q) => complete(q) && q.real.counts && !q.fake.counts && !q.twinReal.counts);
+  const twinCases = CQ.filter((q) => specific(q.twinFake))
+    .sort((a, b) => specific(b.twinFake) - specific(a.twinFake) || specific(b.real) - specific(a.real)).slice(0, 2);
   const nothingCases = CQ.filter((q) => !q.fake.pairs.length && !q.twinFake.pairs.length)
     .sort((a, b) => specific(b.real) - specific(a.real)).slice(0, 2);
   const reuse = !(twinCases.length && nothingCases.length);
@@ -856,7 +864,7 @@ function build() {
     ["human", "Matches the partner, the twin didn't guess it", "a shared memory: counts as human"],
     ["ai", "The twin guessed it, the partner doesn't share it", "it could come from the data: an AI signal"],
     ["none", "Matches neither", "a guess: no match, and a miss costs a little"],
-    ["both", "Matches both", "anyone could say it: no signal"],
+    ["both", "Matches both", "it's in the data: no signal"],
   ];
   const kinds = (list, tags) => `<div class="kinds in d3" style="grid-template-columns:repeat(${list.length},minmax(0,1fr))">${list.map(([k, when, means]) => {
     const who = tags.filter((t) => t[0] === k).map((t) => `<span class="whotag ${k}">${esc(t[1])}</span>`).join("");
@@ -900,7 +908,7 @@ function build() {
         <div class="who v in d2"><h3><span class="dot"></span>${esc(V)}</h3>${chips(q.vouching, vouch)}</div>
         <div class="who ai in d3"><h3><span class="dot"></span>${esc(AI)}</h3>${chips(q.impostor, (x) => cls(q.fake.pairs, 0, x))}${res(q.fake)}</div></div>`;
     const ai = q.fake.counts ? "The AI got lucky." : q.fake.kind === "generic" ? "The AI only matched something anyone could say."
-      : q.role === "twin" ? `The AI's ${quote(q.twinFake.pairs.map((p) => p.pair[0]))} sound right for ${esc(J)}, but ${esc(V)} doesn't remember them.${reuse ? " Keep them in mind: they come back." : ""}`
+      : q.role === "twin" ? `The AI's ${quote(spPairs(q.twinFake).map((p) => p.pair[0]))} sound right for ${esc(J)}, but ${esc(V)} doesn't remember them.${reuse ? " Keep them in mind: they come back." : ""}`
       : q.role === "nothing" ? `The AI said ${quote(q.impostor)}: nothing ${esc(V)} remembers.`
       : "The AI only had what's online, and missed.";
     return `${tag(`Question ${i + 1} of ${n}`)}<div class="q in">${esc(q.text)}</div>${cols}
@@ -912,11 +920,12 @@ function build() {
   const checkCase = (q, k, of) => () => {
     const isTwin = q.role === "twin", again = k > 0;
     const vouch = (x) => cls(q.real.pairs, 1, x) || cls(q.fake.pairs, 1, x);
-    const hit = (x) => (q.twinFake.pairs.some((p) => p.pair[0] === x) ? "t" : cls(q.fake.pairs, 0, x));
-    const twinHit = (x) => (q.twinFake.pairs.some((p) => p.pair[1] === x) ? "t" : "");
-    const emmaKind = q.real.counts ? [[q.twinReal.pairs.length ? "both" : "human", J]] : [];
+    const tp = spPairs(q.twinFake);
+    const hit = (x) => (tp.some((p) => p.pair[0] === x) ? "t" : cls(q.fake.pairs, 0, x));
+    const twinHit = (x) => (tp.some((p) => p.pair[1] === x) ? "t" : "");
+    const emmaKind = q.real.counts ? [[q.twinReal.counts ? "both" : "human", J]] : [];
     const own = emmaKind[0]?.[0] === "human" ? ` ${esc(J)}'s own answers: none predicted, remembered by ${esc(V)}.` : "";
-    const said = `The AI said ${quote(q.twinFake.pairs.map((p) => p.pair[0]))}; the twin had already guessed ${quote(q.twinFake.pairs.map((p) => p.pair[1]))}.`;
+    const said = `The AI said ${quote(tp.map((p) => p.pair[0]))}; the twin had already guessed ${quote(tp.map((p) => p.pair[1]))}.`;
     const why = isTwin
       ? again ? `${said} The kind of answer anyone's profile suggests, while ${esc(J)} and ${esc(V)} remember ${quote(q.real.pairs.filter((p) => p.kind === "specific").map((p) => p.pair[1]).slice(0, 2)) || "something else"}. Even one predicted answer counts against the AI, and it adds up check after check.`
         : `${said} If the twin can predict an answer from ${esc(J)}'s activity, anyone with that data could give it: that's the AI signal.${own}`
@@ -927,7 +936,7 @@ function build() {
       <div class="quad grow">
         <div class="who in d1"><h3><span class="dot"></span>${esc(J)}</h3>${chips(q.joining, (x) => cls(q.real.pairs, 0, x))}${res(q.real)}</div>
         <div class="who v in d2"><h3><span class="dot"></span>${esc(V)}</h3>${chips(q.vouching, vouch)}</div>
-        <div class="who ai in d3"><h3><span class="dot"></span>${esc(AI2)}</h3>${chips(q.impostor, hit)}${isTwin ? `<div class="res no">⚠ The twin predicted ${q.twinFake.pairs.length} of ${q.impostor.length}</div>` : '<div class="res no">✗ Fits nothing</div>'}</div>
+        <div class="who ai in d3"><h3><span class="dot"></span>${esc(AI2)}</h3>${chips(q.impostor, hit)}${isTwin ? `<div class="res no">⚠ The twin predicted ${tp.length} of ${q.impostor.filter(Boolean).length}</div>` : '<div class="res no">✗ Fits nothing</div>'}</div>
         <div class="who tw in d3"><h3><span class="dot"></span>${esc(J)}'s twin</h3><span class="role">guesses first, from ${esc(J)}'s app activity only</span>${chips(q.twin, twinHit)}</div></div>
       <p class="why">${why}</p>${kinds(CHECK_KINDS, [...emmaKind, [isTwin ? "ai" : "none", "AI"]])}`;
   };
@@ -1077,8 +1086,8 @@ function build() {
 
   // 8. later: the twin
   add((animate) => {
-    const ex = Q.find((q) => q.twinFake.pairs.length);
-    const exPair = ex?.twinFake.pairs[0]?.pair;
+    const ex = Q.find((q) => specific(q.twinFake));
+    const exPair = ex && spPairs(ex.twinFake)[0].pair;
     // the twin can only flag: by the formula it takes most answers predicted, check after check (core/score.mjs)
     const flag = (k) => {
       const hits = TS.twinHits[k], at = TS.checksToFlag[k], m = TS.matches[k];
@@ -1088,23 +1097,32 @@ function build() {
       const fails = TS.passes.fake ? "" : ": the check fails";
       return `${hits ? "the data gave it away" : "nothing predicted"}, and it ${m ? `matched ${esc(V)} on only ${m} of ${TS.n}` : `matched none of ${esc(V)}'s`}${fails}`;
     };
-    // the pitch has no case slides: one line from the clearest case instead
-    const tc = cases.find((q) => q.role === "twin" && q.twinFake.pairs.length);
-    const tcShared = tc ? tc.real.pairs.filter((p) => p.kind === "specific").map((p) => p.pair[1]).slice(0, 2) : [];
-    const pitchEx = PITCH && tc ? `<p class="ex in d3" style="max-width:none;margin-top:.9em">“${esc(tc.text)}” The AI said ${quote(tc.twinFake.pairs.map((p) => p.pair[0]), true)}: the twin had already guessed ${["it", "both", "all three"][Math.min(tc.twinFake.pairs.length, 3) - 1]}. ${esc(J)} and ${esc(V)} said ${quote(tcShared, true)}, which the twin never saw coming.</p>` : "";
+    // the pitch has no case slides: it shows the clearest case right here, in place of the counts
+    const tc = cases.find((q) => q.role === "twin" && specific(q.twinFake));
+    const tcHits = tc ? spPairs(tc.twinFake) : [];
+    const tcShared = tc ? spPairs(tc.real).map((p) => p.pair[1]).slice(0, 2) : [];
+    const one = tcHits.length === 1;
+    const pitchEx = PITCH && tc ? `<div class="twinex in d2">
+        <div class="q">${esc(tc.text)}</div>
+        <div class="trio">
+          <div class="who tw"><h3><span class="dot"></span>${esc(J)}'s twin</h3><span class="role">guesses first, from ${esc(J)}'s app activity</span>${chips(tc.twin, (x) => (tcHits.some((p) => p.pair[1] === x) ? "t" : ""))}</div>
+          <div class="who ai"><h3><span class="dot"></span>${esc(AI2)}</h3><span class="role">has everything in ${esc(J)}'s data</span>${chips(tc.impostor, (x) => (tcHits.some((p) => p.pair[0] === x) ? "t" : ""))}<div class="res no">⚠ The twin saw ${one ? "it" : "them"} coming</div></div>
+          <div class="who"><h3><span class="dot"></span>${esc(J)} &amp; ${esc(V)}</h3><span class="role">both said</span>${chips(tcShared, () => "m")}<div class="res ok">✓ The twin never guessed ${tcShared.length === 1 ? "it" : "them"}</div></div>
+        </div></div>
+      <p class="why">${quote(tcHits.map((p) => p.pair[0]), true)} came from ${esc(J)}'s data, and ${esc(V)} doesn't remember ${one ? "it" : "them"}: that's the AI signal. A generic answer would be no signal either way.</p>` : "";
     const intro = PITCH
-      ? `Staying in means random checks, all year. Once ${esc(J)} passed, a small model on ${esc(J)}'s phone started learning from ${esc(J)}'s activity in the apps. At every check it guesses first: an answer it can predict proves nothing. Say someone lets an AI answer for ${esc(J)}:`
+      ? `Once ${esc(J)} passed, a small model on the phone started learning from ${esc(J)}'s app activity. At every random check it guesses first: an answer it can predict proves nothing. Say an AI answers for ${esc(J)}:`
       : `It didn't exist when ${esc(J)} joined. Once ${esc(J)} passed, a small model on the phone started learning from ${esc(J)}'s activity in the apps ${esc(J)} uses, and nothing else. At every random check it guesses before any answer is shown. If it can predict you, your answers prove nothing.`;
     return `<div class="tag"><span>Months later · a random check</span><span>The twin</span></div>
       <h1 class="in"${PITCH ? ' style="font-size:2.2em"' : ""}>Now ${esc(J)}'s phone has a twin.</h1>
       <p class="in d1"${PITCH ? ' style="font-size:.9em;max-width:none"' : ""}>${intro}</p>
       ${PITCH ? "" : `<p class="in d2" style="margin-top:.4em">So say a fake got in anyway, or someone lets an AI answer for ${esc(J)}:</p>`}
-      <div class="twinrows in d2">
+      ${pitchEx || `<div class="twinrows in d2">
         <span class="mut th">Answers the twin predicted</span>
         <div class="tr"><b>${esc(J)}</b>${pips(n, animate ? 0 : TS.twinHits.real, 0, true, TS.n)}<b class="cnt">${TS.twinHits.real} of ${TS.n}</b><span class="note">${flag("real")}</span></div>
         <div class="tr"><b>${esc(AI2)}</b>${pips(n, animate ? 0 : TS.twinHits.fake, 0, true, TS.n)}<b class="cnt no">${TS.twinHits.fake} of ${TS.n}</b><span class="note">${flag("fake")}</span></div>
       </div>
-      ${exPair && !cases.length ? `<p class="ex in d3">“${esc(ex.text)}” The twin guessed <b>${esc(exPair[1])}</b>; the AI said <b>${esc(exPair[0])}</b>. It only knew what the twin knows.</p>` : pitchEx}`;
+      ${exPair && !cases.length ? `<p class="ex in d3">“${esc(ex.text)}” The twin guessed <b>${esc(exPair[1])}</b>; the AI said <b>${esc(exPair[0])}</b>. It only knew what the twin knows.</p>` : ""}`}`;
   }, { pitch: true, twin: () => [TS.twinHits.real, TS.twinHits.fake] });
 
   // 9-10. two answers from that random check: the AI fits the twin, then it fits nothing

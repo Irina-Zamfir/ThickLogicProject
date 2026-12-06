@@ -399,7 +399,7 @@
     },
     "twinHits": {
       "real": 0,
-      "fake": 4
+      "fake": 0
     },
     "passes": {
       "real": true,
@@ -407,7 +407,7 @@
     },
     "checksToFlag": {
       "real": null,
-      "fake": 2
+      "fake": null
     }
   },
   "models": {
@@ -918,7 +918,7 @@
       },
       "twinHits": {
         "real": 0,
-        "fake": 4
+        "fake": 1
       },
       "passes": {
         "real": true,

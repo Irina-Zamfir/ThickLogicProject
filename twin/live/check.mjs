@@ -42,12 +42,11 @@ export async function runCheck(id, { seed = Date.now() % 100000, save = true, en
   ]);
   const judged = await judge(comps, { env });
   const v = judged.verdicts;
-  // Matching the partner: only a specific match counts (a generic answer is just as easy to guess for an AI).
-  // The twin test: any match counts, generic too (an AI is just as predictable when it's generic). Measured:
-  // each rule separates people from AI better for its own half (node twin/check.mjs measure).
+  // Only a specific match counts, with the partner and with the twin alike: a generic answer is something anyone
+  // could say, so it's no signal either way. (measure still reports both rules, for comparison.)
   const rows = qs.map((_, i) => {
     const [m, pa1, pb1] = v.slice(i * 3, i * 3 + 3);
-    return { m: m.counts, p1: pa1.kind != null, p2: pb1.kind != null, why: { m: m.pair, pA: pa1.pair, pB: pb1.pair }, kind: { m: m.kind, pA: pa1.kind, pB: pb1.kind } };
+    return { m: m.counts, p1: pa1.counts, p2: pb1.counts, why: { m: m.pair, pA: pa1.pair, pB: pb1.pair }, kind: { m: m.kind, pA: pa1.kind, pB: pb1.kind } };
   });
   const wts = weights(DEFAULTS);
   const result = {
@@ -110,15 +109,15 @@ export async function measure(times = 3, { env, onCheck, save = true } = {}) {
     const rate = (x) => (x.n ? x.yes / x.n : null);
     const clamp = (v) => (v == null ? null : Math.min(0.95, Math.max(0.05, +v.toFixed(2))));
     const view = (x) => ({ ...x, rate: rate(x) });
-    // the rules in use: matching counts only specific matches, the twin test counts any match
-    const t = { a: T.a.s, c: T.c.s, b: T.b.g, d: T.d.g, farmM: T.farmM.s, farmP: T.farmP.g };
+    // the rule in use: only specific matches count, with the partner and with the twin
+    const t = { a: T.a.s, c: T.c.s, b: T.b.s, d: T.d.s, farmM: T.farmM.s, farmP: T.farmP.s };
     const est = { a: clamp(rate(t.a)), b: clamp(rate(t.b)), c: clamp(rate(t.c)), d: clamp(rate(t.d)) };
     // how much one question tells apart people from AI: the log-ratio of the two rates (bigger is better)
     const sep = (x, y) => (rate(x) != null && rate(y) != null ? Math.log(clamp(rate(x)) / clamp(rate(y))) : null);
     return {
       raw: Object.fromEntries(Object.entries(t).map(([k, x]) => [k, view(x)])),
-      // the other rule, for comparison
-      other: { a: view(T.a.g), c: view(T.c.g), b: view(T.b.s), d: view(T.d.s) },
+      // generic matches counted too, for comparison
+      other: { a: view(T.a.g), c: view(T.c.g), b: view(T.b.g), d: view(T.d.g) },
       separation: {
         match: { specific: sep(T.a.s, T.c.s), any: sep(T.a.g, T.c.g) },
         twin: { specific: sep(T.d.s, T.b.s), any: sep(T.d.g, T.b.g) },

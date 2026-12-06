@@ -414,8 +414,8 @@ function updateSetup() {
   $("onlineAWrap").hidden = joining;
   $("moreSum").textContent = joining ? `Give ${nB || "their"}${nB ? "'s" : ""} twin something to work with (optional)` : "Give the twins something to work with (optional)";
   $("moreText").textContent = joining
-    ? `${cap(a)} is new, so their phone has no history and no twin yet. ${cap(nB || "the person vouching")} has used the app for a while: their twin tries to predict their answers from their online life, and sees nothing else. Write a few things anyone could find about them: posts, check-ins, music, shopping. One per line. Leave it empty and the twin can only guess what's typical, which still catches generic answers.`
-    : "You've both used the app for a while, so each of you has a twin: an AI that tries to predict your answers from your online life, and sees nothing else. Write a few things anyone could find about you: posts, check-ins, music, shopping. One per line. Leave it empty and the twin can only guess what's typical, which still catches generic answers.";
+    ? `${cap(a)} is new, so their phone has no history and no twin yet. ${cap(nB || "the person vouching")} has used the app for a while: their twin tries to predict their answers from their online life, and sees nothing else. Write a few things anyone could find about them: posts, check-ins, music, shopping. One per line. Leave it empty and the twin can only guess what's typical, and a typical answer proves nothing either way.`
+    : "You've both used the app for a while, so each of you has a twin: an AI that tries to predict your answers from your online life, and sees nothing else. Write a few things anyone could find about you: posts, check-ins, music, shopping. One per line. Leave it empty and the twin can only guess what's typical, and a typical answer proves nothing either way.";
   $("onlineAL").textContent = `Online, about ${nA || "the first person"}`;
   $("onlineBL").textContent = `Online, about ${nB || (joining ? "the person vouching" : "the second person")}`;
 }
@@ -550,20 +550,22 @@ function renderResult(r) {
     const st = m.counts ? ["m", "✓ Personal match"] : gen ? ["g", "Same, but generic"] : ["n", "No match"];
     // every matched pair is marked, not only the best one
     const kindOf = (pairs, side, x) => pairs.find((p) => p.pair[side] === x)?.kind;
+    // a twin only "guessed" an answer on a specific match: a generic one ("pizza") is no signal
+    const guessed = (h, side, x) => h && kindOf(h.pairs, side, x) === "specific";
     const mine = (j) => (x) => {
       const k = kindOf(m.pairs, j, x);
-      return [k === "specific" ? "m" : k === "generic" ? "g" : "", row.twinHits[j] && kindOf(row.twinHits[j].pairs, 0, x) ? "t" : ""].join(" ");
+      return [k === "specific" ? "m" : k === "generic" ? "g" : "", guessed(row.twinHits[j], 0, x) ? "t" : ""].join(" ");
     };
     // the two people first, so they're easy to compare; then what the twins guessed
     const lines = row.answers.map((a, j) => `<dt>${esc(names[j])}</dt><dd>${chips(a, mine(j))}</dd>`).join("") +
       row.twins.map((t, j) => {
         if (!t) return "";
         const h = row.twinHits[j];
-        return `<dt class="tw">${esc(twinNames[j])}</dt><dd>${chips(t, (x) => (kindOf(h.pairs, 1, x) ? "t" : ""), true)}${h.counts ? ' <span class="hit">guessed it</span>' : ""}</dd>`;
+        return `<dt class="tw">${esc(twinNames[j])}</dt><dd>${chips(t, (x) => (guessed(h, 1, x) ? "t" : ""), true)}${h.counts ? ' <span class="hit">guessed it</span>' : ""}</dd>`;
       }).join("");
     // a twin "saw it coming" only if it predicted one of the answers that matched
     const matched = (j) => new Set(m.pairs.filter((p) => p.kind === "specific").map((p) => p.pair[j]));
-    const predicted = row.twinHits.some((h, j) => h && h.pairs.some((p) => matched(j).has(p.pair[0])));
+    const predicted = row.twinHits.some((h, j) => h && h.pairs.some((p) => p.kind === "specific" && matched(j).has(p.pair[0])));
     const why = m.counts && predicted ? "It counts, but a twin saw it coming: it's the kind of thing that's findable online."
       : gen ? "Anyone could say that, so it doesn't prove anything." : "";
     return `<div class="qcard"><div class="qhead"><h3>${i + 1}. ${esc(row.question)}</h3><span class="st ${st[0]}">${st[1]}</span></div>
@@ -574,7 +576,7 @@ function renderResult(r) {
   const w = r.weights, f = (x) => `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(2)}`;
   $("maths").innerHTML = `<p>Each personal match adds <b>${f(w.alpha)}</b> and each question without one adds <b>${f(w.delta)}</b>. A single check proves the bond at <b>${r.tau.toFixed(2)}</b>, which takes ${need.matches} matches of ${n}. This check: <b>${f(r.partnerHalf)}</b>.</p>
     <p>Each twin is scored on its own: an answer it predicted adds <b>${f(-w.beta)}</b>, one it missed adds <b>${f(w.mu)}</b>. At <b>−${r.tau.toFixed(2)}</b> (${need.twinHits} of ${n}) that person is flagged as an AI. The twin can only flag, never help: a high twin score adds nothing to the proof. A twin needs history on the phone, so it only exists after someone has used the app for a while: on a first check, the person joining has none, and this half is skipped for them. ${r.twinHalves.some((L) => L != null) ? `This check: ${r.twinHalves.map((L, j) => (L == null ? "" : `${esc(twinNames[j])} <b>${f(L)}</b>`)).filter(Boolean).join(", ")}.` : "This check had no twin."}</p>
-    <p>For the twin, any shared answer counts, generic ones too; for proof, only specific ones do. Both rules were measured on simulated people: see the README.</p>`;
+    <p>Only specific answers count, for proof and for the twin alike: a generic one ("pizza", "laughs") is something anyone could say, so it's no signal either way.</p>`;
 
   // what next
   $("actions").innerHTML = pairFlow

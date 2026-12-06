@@ -4,7 +4,7 @@ One browser tab: **http://localhost:8790/stage?pitch** (F for full screen). It h
 
 The story in one line: CAPTCHAs no longer stop AI, so prove you're human through the people who know you. We show it live, then show how it stays honest (random checks and the twin), how it holds up against fake accounts (the network), and how any app uses it (VideoApp). It's free public infrastructure.
 
-The pitch leaves out the simulation's figures and says what happens in words. The full deck, **/stage** (24 slides), keeps every number for questions afterwards.
+The pitch leaves out the simulation's figures and says what happens in words. The full deck, **/stage** (23 slides), keeps every number for questions afterwards.
 
 | who | does |
 |---|---|
@@ -59,8 +59,8 @@ The lines below are a guide. Say them in your own words, but keep the order.
 
 How to answer: short (1 to 3 words) and specific, like names, places and events, whatever comes to mind first. Don't agree on answers beforehand. The point is that it works for real.
 
-**4 · The twin, Alin (35 s).** The twin's guesses fill in after a moment.
-> Getting in is one check. Staying in means random checks, all year. And once you pass, a small model on your phone learns from your activity in your apps: your twin. At every check it guesses first. If it can predict an answer, that answer proves nothing. It predicted none of Emma's answers. But an AI answering for Emma said Helvellyn and Depot Climbing, and the twin had guessed both, because they come from Emma's data. Jack remembers something else entirely.
+**4 · The twin, Alin (35 s).** One question from a random check: the twin's guesses, the AI's answers, and what Emma and Jack both said. The red marks land a moment after the slide opens.
+> Getting in is one check. Staying in means random checks, all year. And once you pass, a small model on your phone learns from your activity in your apps: your twin. At every check it guesses first. If it can predict an answer, that answer proves nothing. It predicted none of Emma's answers. But an AI answering for Emma said Helvellyn and Depot Climbing, and the twin had guessed both, because they come from Emma's data. Jack remembers something else entirely. And an answer anyone could give, like "coffee", is no signal either way.
 
 **5 · How to read the network, Alin (30 s, 2 clicks).**
 > One check proves one link. A dot is a person, a line is a bond that keeps getting checked. *(click)* Trust starts at the roots, people vetted in person, and spreads along the lines. *(click)* A farm of fake accounts can vouch for each other all day, but trust only gets in through its one line to a real person, so it stays near zero. Getting more takes many real people vouching for it, and each one takes a strike when it's caught.
@@ -114,8 +114,8 @@ Each person owns some topics, so answers don't overlap. Answer in one or two sen
 | **Raisa** | the questions and the judge (how questions are picked, what counts as a match, misremembering), the live round |
 
 Open the full deck for the details; each link below jumps to a slide. Its figures come from a simulation; say so if you show them.
-- *How do you stop fake accounts vouching for each other?* Trust only flows in from real people, and pruning removes what can't re-verify: http://localhost:8790/stage#15 (the small network), then #16 (the year) and #17 (pruning).
-- *What does an app learn about me?* Only whether you're human, and a risk level. Never who vouched or what anyone answered: /stage#18 (what apps see), #19 (VideoApp).
-- *What if I misremember?* One question never decides, and a failed check fades over months: /stage#21 (the case cards).
+- *How do you stop fake accounts vouching for each other?* Trust only flows in from real people, and pruning removes what can't re-verify: http://localhost:8790/stage#14 (the small network), then #15 (the year) and #16 (pruning).
+- *What does an app learn about me?* Only whether you're human, and a risk level. Never who vouched or what anyone answered: /stage#17 (what apps see), #18 (VideoApp).
+- *What if I misremember?* One question never decides, and a failed check fades over months: /stage#20 (the case cards).
 - *No phone, or no twin?* Checks fall back to matching answers with real people; a twin can only flag, so nobody loses points without one.
 - *Who runs it, and who pays?* It's public infrastructure, free for people and apps, like roads.

@@ -86,8 +86,11 @@ const three = (xs) => Array.from({ length: 3 }, (_, i) => String(xs?.[i] ?? "").
 
 export function startLive({ profile, example = false, env, seed = Date.now() % 100000 } = {}) {
   const nA = profile.name, nB = profile.partner.name, relation = profile.partner.relation, rel = relationLabel(relation);
-  // the history and recent questions: the ones only shared life can answer
-  const questions = pickQuestions(relation, { a: nA, b: nB }, seed).slice(1, 4);
+  // the profile's own 3 cards if it has them (picked from the bank for the two people on stage), else the
+  // history and recent questions: the ones only shared life can answer
+  const fill = (t) => t.replaceAll("[NEWCOMER]", nA).replaceAll("[MEMBER]", nB);
+  const own = (profile.stage?.questions ?? []).map((text) => ({ text: fill(text) }));
+  const questions = own.length === 3 ? own : pickQuestions(relation, { a: nA, b: nB }, seed).slice(1, 4);
   const pending = chatJSON({ role: "player", ...impostorPrompt({ name: nA, other: nB, relation: rel, publicLines: profile.public, questions }),
     validate: cleanAnswers("answers", questions.length), mock: () => ({ answers: fromLines(profile.public, questions.length) }), env });
   pending.catch(() => {});  // reported when judging

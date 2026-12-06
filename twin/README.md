@@ -135,7 +135,7 @@ The slides:
 2. the 5 questions of the joining check, with the three sets of answers side by side; the matches light up and the score adds up. There is no twin yet: it is built only after someone passes, from their activity in the apps they use. The order is picked from the round's own judgements: first, three questions the real person passes, the one with the most personal matches first, then the other two. Each slide says which shared memory counted and what the AI got wrong. A strip under the answers shows the three outcomes an answer can have at joining (personal match, a match anyone could say, no match) and marks where the real person and the AI landed;
 3. who gets in;
    - **live, one question for real** (the only slide that calls AI). The person in `twin/me.json` joins and the partner named in it vouches: two of you on stage. If there's no `me.json`, the example profile is used (Matt and Josh). The slide works like this:
-     1. It deals three face-down question cards, and the room picks one. The AI posing as the joining person starts answering all three as soon as the cards are dealt, from the `public` lines in `me.json`, so it has answered before anyone chooses.
+     1. It deals three face-down question cards, and the room picks one. The cards are the 3 in `me.json` under `stage.questions` (`[NEWCOMER]` is the person joining, `[MEMBER]` the partner), or, without them, 3 history and recent questions from the bank for your relation. The AI posing as the joining person starts answering all three as soon as the cards are dealt, from the `public` lines in `me.json`, so it has answered before anyone chooses.
      2. Both of you type 3 answers into boxes that hide what's typed. The room shouts its own guesses as if it were the joining person, and those are typed in plain.
      3. The judge compares the joining person, the AI and the room with the person vouching.
 
@@ -164,12 +164,15 @@ The slides:
    - people proven by bond checks get a typical member's network score (1.0), because that's what the human-evidence seeds give a proven hamlet (`graph/README.md`).
 
    App activity isn't simulated. The `checks` part isn't in `risk.ts` yet: it needs the team to agree to it (gateway proposal, section 3);
+   - **VideoApp, live**: the demo app in `web/app/demo/videoapp`, in a frame (run it with `cd web; npm run dev`; another address with `?app=`). Sign in with ThickLogic, pick a demo account, and the app opens up by risk band: low gets everything, medium 3 videos and read-only comments, high is blocked. The app is drawn 920 px wide and scaled, so it keeps its side panel. After each page in the frame loads, the keys go back to the slides. If the app isn't running, the frame says how to start it;
    - *pruning (detail, shown before this slide):* flagged → re-verify within 48 hours → removed, or back in; then the cascade and the strikes, as built in `web/lib/defense.ts`, with what apps see at each step;
 9. results: one dot per account in world 4 at the end of the year, after pruning, placed by its risk, in three rows (real people, real accounts that cheat, fake accounts) over the low, medium and high bands. Under it, the same count over 50 random worlds: the share of real people at low risk, how many fake accounts end at high risk (and how many are removed), and the share of real people wrongly under review. The 50 worlds run in a worker (`core/worlds.mjs`) from the moment the page opens, so the numbers are ready by this slide. The trust formula is shared with the tests in `core/trust.mjs`;
    - *every case (detail, 2 slides):* "Real people stay in" and "Fakes get caught", 6 cards each. Each card has a trust line from the simulated year, after pruning, or a measured result: the first check's round, and the bought-vouches ring from `graph/tune_offline.py`. Where several people fit a case, the card shows the one the year treated worst;
 10. the close.
 
-Add `?short` to the address (`/stage?short`) to leave out the detail slides for a 5-minute talk.
+Add `?short` to the address (`/stage?short`) to leave out the detail slides.
+
+Add `?pitch` (`/stage?pitch`) for the 5-minute pitch: 8 slides. A hook ("AI can tick this box"), then the idea on the round's clearest question. Then the live round, the twin (with one line from the random check), the small network, the year (it plays as the slide opens, then one click for the score), VideoApp and the close. The pitch says the simulation's results in words, without its figures. The run of show, with who says what, timings and fallbacks, is in [PITCH.md](PITCH.md).
 
 Keys, which suit a presentation clicker:
 - next: → or Space or Enter, or click. On the network slide, this plays the next part of the year, and a click during the animation finishes it;
@@ -210,7 +213,7 @@ node twin/duel.mjs models    # the models your provider offers
 ```
 The page has the same thing, under **You vs AI**, with a form for your profile.
 
-Your profile is `twin/me.json`. To start it, copy `twin/me.example.json` (a made-up person) or fill in the form. It is git-ignored, and it is sent only to the AI provider set in `twin/.env`. Rounds are saved in `twin/runs/`.
+Your profile is `twin/me.json`. To start it, copy `twin/me.example.json` (a made-up person) or fill in the form. It is git-ignored, and it is sent only to the AI provider set in `twin/.env`. Rounds are saved in `twin/runs/`. The form doesn't show the stage's live cards (`stage.questions`), and saving it keeps them.
 
 Things to keep in mind:
 - The players are simulations of people. A model playing someone who has memories is not proof of what real people remember.
@@ -234,6 +237,7 @@ Things to keep in mind:
 | `live/duel.mjs`, `duel.mjs`, `me.example.json` | You vs AI: your profile, the AI people, a round, and its command line |
 | `demo.html`, `live/demo.mjs` | the interactive demo: check two real people, or play a made-up person as them or as an impostor |
 | `stage.html`, `live/stage.mjs`, `stage.mjs`, `stage-data/` | the stage demo: build, save and play back a judged round, and its command line |
+| `PITCH.md` | the 5-minute pitch (`/stage?pitch`): who says what, timings, clicks, fallbacks, a checklist |
 
 ## The formula
 Per question, judging H1: m = H1 matched H2, p = H1 matched their own twin T1. It's one likelihood ratio (human vs AI), split into two halves:

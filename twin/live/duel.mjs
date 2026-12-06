@@ -26,7 +26,9 @@ export function loadProfile() {
 }
 
 export function saveProfile(raw) {
-  const profile = cleanProfile(raw);
+  // the page doesn't edit the stage cards, so a save from it keeps the ones already in me.json
+  const old = raw?.stage === undefined && existsSync(ME) ? JSON.parse(readFileSync(ME, "utf8")) : null;
+  const profile = cleanProfile(old?.stage ? { ...raw, stage: old.stage } : raw);
   writeFileSync(ME, JSON.stringify(profile, null, 2));
   return profile;
 }
@@ -39,6 +41,8 @@ export function cleanProfile(raw) {
   const out = {
     name: str(raw?.name, 80), about: str(raw?.about, 1000), public: lines(raw?.public), phone: lines(raw?.phone),
     partner: { name: str(p.name, 80), relation: RELATIONS.includes(p.relation) ? p.relation : "friend", memories: lines(p.memories) },
+    // the stage's live slide: up to 3 question cards to deal (from the question bank; [NEWCOMER] = you, [MEMBER] = your partner)
+    stage: { questions: lines(raw?.stage?.questions).slice(0, 3) },
     attackers: (Array.isArray(raw?.attackers) ? raw.attackers : []).slice(0, 6).map((a, i) => ({
       name: str(a?.name, 60) || `Attacker ${i + 1}`,
       knows: (Array.isArray(a?.knows) ? a.knows : []).filter((k) => KNOWS.includes(k)),

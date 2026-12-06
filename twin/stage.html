@@ -262,6 +262,36 @@ p{margin:0 0 .6em;max-width:46em}
 .cnote{font-size:.52em;color:var(--mut);margin:.7em 0 0}
 .close{font-size:3.2em;line-height:1.05;letter-spacing:-.02em;font-weight:700;margin:0 0 .4em;max-width:14em}
 .close em{font-style:normal;color:var(--red)}
+/* the pitch: the hook, the idea, a real app through the gateway */
+.robot{position:relative;align-self:flex-start;display:inline-flex;align-items:center;gap:.7em;border:.12em solid var(--line);border-radius:.45em;background:var(--panel);padding:.6em 1.5em .6em .9em;font-size:1.15em;margin-bottom:1em}
+.robot i{width:1.4em;height:1.4em;border:.14em solid var(--mut);border-radius:.2em;display:grid;place-items:center;font-style:normal;font-weight:700;color:var(--green)}
+.robot i::before{content:"✓";opacity:0;animation:tick .2s .8s forwards}
+.robot::after{content:"";position:absolute;left:-6%;right:-6%;top:50%;border-top:.18em solid var(--red);transform:rotate(-7deg) scaleX(0);transform-origin:left center;animation:strike .4s 1.5s forwards}
+@keyframes tick{to{opacity:1}}
+@keyframes strike{to{transform:rotate(-7deg) scaleX(1)}}
+.hook h1{font-size:2.9em;margin-bottom:.25em}
+.hook p{font-size:1.1em;color:var(--mut)}
+.hook h2{margin:.5em 0 0;color:var(--red)}
+.idea h1{font-size:2.1em}
+.idea h1 em{font-style:normal;color:var(--red)}
+.idea .lead{font-size:.8em;max-width:52em}
+.idea .q{font-size:1.2em;margin:.6em 0 .45em}
+.idea .trio{align-items:start}
+.idea .why{font-size:.72em;margin-top:.9em}
+.vapp{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(0,1fr);gap:2.4vw;flex:1;min-height:0}
+.vframe{position:relative;border:.12em solid var(--line);border-radius:.7em;overflow:hidden;background:var(--panel);min-height:0}
+.vframe iframe{position:absolute;left:0;top:0;border:0;background:#fff;transform-origin:0 0}
+.voff{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:.5em;padding:2em;font-size:.75em;color:var(--mut);background:var(--panel)}
+.voff[hidden]{display:none}
+.voff b{color:var(--ink);font-size:1.2em}
+.voff code{font:700 .95em ui-monospace,Consolas,monospace}
+.vrules{font-size:.62em}
+.vrules li{grid-template-columns:4.4em 1fr}
+.vrules b{text-align:left}
+.amb{color:var(--amber)}
+.vfoot{font-size:.62em;color:var(--mut);margin:auto 0 0}
+.vfoot b{color:var(--ink)}
+@media(prefers-reduced-motion:reduce){.robot i::before{animation:none;opacity:1}.robot::after{animation:none;transform:rotate(-7deg)}}
 
 /* footer: where we are, and what this round is */
 .foot{position:fixed;left:5vw;right:5vw;bottom:2.2vh;display:flex;justify-content:space-between;align-items:center;font-size:.55em;color:var(--mut)}
@@ -286,7 +316,7 @@ p{margin:0 0 .6em;max-width:46em}
 </svg>
 <main id="stage" aria-live="polite"></main>
 <div class="foot"><span id="about"></span><span class="prog" id="prog"></span></div>
-<div class="help" id="help">→ / space / click: next (on the network slide, the next step of the year) · ← : back · F: full screen · T: light or dark · E: example round · ?: this help · add ?short to the address for the 5-minute version</div>
+<div class="help" id="help">→ / space / click: next (on the network slide, the next step of the year) · ← : back · F: full screen · T: light or dark · E: example round · ?: this help · add ?pitch to the address for the 5-minute pitch, ?short for the talk without detail slides</div>
 
 <script type="module">
 // The network slide runs the same simulation as the main page (core/*.mjs), in the browser.
@@ -307,6 +337,11 @@ let R = null, slides = [], at = 0, sub = 0, aboutText = "";
 const NET_SEED = 4;
 const PHASE = [0, 12, 24, 52, 52, 52];  // the week each click stops at: roots, towns, hamlet, farm, pruning, then the score
 const SCORE_STEP = 5;
+// ?pitch: the 5-minute pitch. The network plays the whole year in one click, then the score; simulation figures
+// are said in words (the pitch leaves out numbers the team hasn't confirmed).
+const PITCH = new URLSearchParams(location.search).has("pitch");
+const NET_STEPS = PITCH ? [3, SCORE_STEP] : PHASE.map((_, i) => i);
+const ph = () => NET_STEPS[Math.min(sub, NET_STEPS.length - 1)];
 const BAND_FILL = { low: "var(--human)", medium: "var(--checking)", high: "var(--ai)" };
 const W = 760, H = 600;
 const OK = (st) => st === "independent" || st === "proven";
@@ -507,8 +542,8 @@ function drawNet() {
 function setWeek(week) {
   const { world, run, pos, facts } = N, snap = run.timeline[week], forward = week > N.week, svg = $("netsvg");
   if (!svg?.firstChild) return;
-  const pr = sub >= 4 ? pruning() : null, gone = (pid) => Boolean(pr?.removed.has(pid));
-  const scored = sub >= SCORE_STEP;  // the last step: size and colour show the risk apps get (after pruning)
+  const pr = ph() >= 4 ? pruning() : null, gone = (pid) => Boolean(pr?.removed.has(pid));
+  const scored = ph() >= SCORE_STEP;  // the last step: size and colour show the risk apps get (after pruning)
   const n = { human: 0, checking: 0, ai: 0, absent: 0, removed: 0, low: 0, medium: 0, high: 0 };
   for (const g of svg.querySelectorAll(".node")) {
     const pid = g.dataset.id, st = snap.status[pid], p = world.byId.get(pid), body = g.querySelector(".body");
@@ -529,27 +564,28 @@ function setWeek(week) {
   for (const l of svg.querySelectorAll("line.link")) {
     const absent = snap.status[l.dataset.u] === "absent" || snap.status[l.dataset.v] === "absent";
     l.classList.toggle("absent", absent || gone(l.dataset.u) || gone(l.dataset.v));
-    l.classList.toggle("out", l.dataset.type === "out" && sub >= 2);
-    l.classList.toggle("story", l.dataset.type === "story" && sub >= 3);
+    l.classList.toggle("out", l.dataset.type === "out" && ph() >= 2);
+    l.classList.toggle("story", l.dataset.type === "story" && ph() >= 3);
   }
   svg.querySelector("#proof").innerHTML = Object.entries(snap.provers).flatMap(([x, ps]) => ps.map((j) => {
     const a = pos.get(j), b = pos.get(x);
     return `<line class="proof" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"/>`;
   })).join("");
-  svg.querySelector(".c-afh")?.classList.toggle("show", sub >= 1 && week >= facts.afhWeek);
-  svg.querySelector(".c-acc")?.classList.toggle("show", sub >= 3);
+  svg.querySelector(".c-afh")?.classList.toggle("show", ph() >= 1 && week >= facts.afhWeek);
+  svg.querySelector(".c-acc")?.classList.toggle("show", ph() >= 3);
   const accText = svg.querySelector(".c-acc text");
-  if (accText) accText.textContent = pr ? `Paid accomplice: ${pr.strikes.get(N.acc) ?? 0} strikes, can't vouch` : accText.dataset.text;
+  if (accText) accText.textContent = pr ? (PITCH ? "Paid accomplice: can't vouch any more" : `Paid accomplice: ${pr.strikes.get(N.acc) ?? 0} strikes, can't vouch`) : accText.dataset.text;
+  const B = (x) => (PITCH ? "" : `<b>${x}</b> `);  // the pitch shows the legend without the simulation's counts
   $("ncount").innerHTML = scored ? `<span class="wk">Risk</span>
-    <span><i class="sw" style="background:var(--human)"></i><b>${n.low}</b> low</span>
-    <span><i class="sw" style="background:var(--checking)"></i><b>${n.medium}</b> medium</span>
-    <span><i class="sw" style="background:var(--ai)"></i><b>${n.high}</b> high</span>
-    <span><i class="sw" style="border:.12em dashed var(--mut)"></i><b>${n.removed}</b> removed</span>`
+    <span><i class="sw" style="background:var(--human)"></i>${B(n.low)}low</span>
+    <span><i class="sw" style="background:var(--checking)"></i>${B(n.medium)}medium</span>
+    <span><i class="sw" style="background:var(--ai)"></i>${B(n.high)}high</span>
+    <span><i class="sw" style="border:.12em dashed var(--mut)"></i>${B(n.removed)}removed</span>`
     : `<span class="wk">${pr ? "Pruned" : `Week ${week}`}</span>
-    <span><i class="sw" style="background:var(--human)"></i><b>${n.human}</b> human</span>
-    <span><i class="sw" style="background:var(--checking)"></i><b>${n.checking}</b> checking</span>
-    <span><i class="sw" style="background:var(--ai)"></i><b>${n.ai}</b> called AI</span>
-    ${pr ? `<span><i class="sw" style="border:.12em dashed var(--mut)"></i><b>${n.removed}</b> removed</span>` : `<span><i class="sw" style="border:.12em solid var(--mut)"></i><b>${n.absent}</b> not joined</span>`}`;
+    <span><i class="sw" style="background:var(--human)"></i>${B(n.human)}human</span>
+    <span><i class="sw" style="background:var(--checking)"></i>${B(n.checking)}checking</span>
+    <span><i class="sw" style="background:var(--ai)"></i>${B(n.ai)}called AI</span>
+    ${pr ? `<span><i class="sw" style="border:.12em dashed var(--mut)"></i>${B(n.removed)}removed</span>` : `<span><i class="sw" style="border:.12em solid var(--mut)"></i>${B(n.absent)}not joined</span>`}`;
   N.week = week;
 }
 
@@ -571,8 +607,14 @@ function captions() {
       return `Colour now shows the risk each account gets from the gateway; a bigger dot means more trust. <b>${low} of ${real.length} real people are low risk</b>: apps can let them straight in, no CAPTCHA. <b>${blocked} of ${fake.length} fakes are high risk or removed.</b> A good score is earned with real links and passed checks.${(() => { const a = e.find((x) => x.id === N.acc); return a ? ` It can be lost too: the accomplice vouched for fakes and is at risk ${a.v.risk}.` : ""; })()}`;
     })()],
   ];
+  if (PITCH) {
+    // the same story in words: no simulation figures in the pitch
+    caps[3] = ["A simulated year", `The farm: AI accounts and a paid accomplice`, "Real people join and keep passing their checks, so trust spreads from the roots. The farm's accounts match each other perfectly, but a match only counts with a partner proven by someone they don't control. Nobody outside proves them, so they're called AI. The paid accomplice can't carry them for long, and takes the blame."];
+    caps[5] = ["Then", "The score: what apps get", "Called-AI accounts that can't re-verify are removed. Now colour shows the risk each account gets from the gateway, and a bigger dot means more trust. <b>Real people end up low risk</b>: apps let them straight in, no CAPTCHA. <b>The farm ends up high risk or gone.</b> A good score is earned with real links and passed checks, and lost by vouching for fakes."];
+  }
   // only the last two past steps stay listed, so the current one always has room
-  $("caps").innerHTML = caps.map(([when, title, body], k) => `<div class="cap ${k < sub - 2 ? "future" : k < sub ? "past" : k === sub ? "now" : "future"}"><small>${when}</small><h3>${title}</h3><p>${body}</p></div>`).join("");
+  const at = ph();
+  $("caps").innerHTML = caps.map(([when, title, body], k) => `<div class="cap ${k < at - 2 ? "future" : k < at ? "past" : k === at ? "now" : "future"}"><small>${when}</small><h3>${title}</h3><p>${body}</p></div>`).join("");
 }
 
 function stopNet() { if (N?.timer) { clearInterval(N.timer); N.timer = null; } }
@@ -586,9 +628,10 @@ function netTo(target, animate) {
   N.timer = setInterval(() => { setWeek(N.week + 1); if (N.week >= N.target) stopNet(); }, ms);
 }
 const netSlide = {
-  steps: PHASE.length,
-  show: (k, animate) => { drawNet(); setWeek(animate && k > 0 ? PHASE[k - 1] : PHASE[k]); netTo(PHASE[k], animate); },
-  step: (k, animate) => netTo(PHASE[k], animate),
+  steps: NET_STEPS.length,
+  // the pitch's first click plays the whole year from week 0
+  show: (k, animate) => { drawNet(); setWeek(animate ? (k > 0 ? PHASE[NET_STEPS[k - 1]] : 0) : PHASE[NET_STEPS[k]]); netTo(PHASE[NET_STEPS[k]], animate); },
+  step: (k, animate) => netTo(PHASE[NET_STEPS[k]], animate),
   busy: () => Boolean(N?.timer),
   skip: () => { stopNet(); setWeek(N.target); },
   foot: () => `Simulation: a made-up world of ${net().world.people.length} accounts over a year. Answers are modelled, not written by AI.`,
@@ -743,9 +786,21 @@ function build() {
   const tag = (right) => `<div class="tag"><span>First check · ${esc(J)} is joining</span><span>${right}</span></div>`;
 
   slides = [];
-  const add = (render, meta = {}) => slides.push({ render, meta });
+  // ?pitch keeps only the slides marked pitch: true, plus the pitch's own (the hook and the idea)
+  const add = (render, meta = {}) => { if (!PITCH || meta.pitch) slides.push({ render, meta }); };
+  const pitchOnly = (render, meta = {}) => { if (PITCH) slides.push({ render, meta }); };
   // ?short leaves out the detail slides (scoring, the pruning steps, the case cards) for a 5-minute talk
-  const detail = new URLSearchParams(location.search).has("short") ? () => {} : add;
+  const detail = new URLSearchParams(location.search).has("short") || PITCH ? () => {} : add;
+
+  // pitch: the problem, before anyone is introduced
+  pitchOnly(() => `<div class="tag"><span>ThickLogic</span><span>The problem</span></div>
+    <div class="hook grow center">
+      <div class="robot in" aria-label="An “I'm not a robot” checkbox, ticked, then crossed out"><i></i>I'm not a robot</div>
+      <h1 class="in d1">AI can tick this box.</h1>
+      <p class="in d2">And it has read everything you ever posted: your photos, your check-ins, your job.</p>
+      <h2 class="in d3">So how do you prove you're human?</h2>
+    </div>`, { foot: () => "ThickLogic: proof of being human, from the people who know you." });
+
   // 0. who's who
   add(() => `${tag("")}<h1 class="in">${esc(J)} wants to join.</h1>
     <p class="in d1">${esc(V)} already knows ${esc(J)}, so ${esc(V)} answers 5 questions about their life together. ${esc(J)} answers the same questions, separately.</p>
@@ -804,13 +859,34 @@ function build() {
     const who = tags.filter((t) => t[0] === k).map((t) => `<span class="whotag ${k}">${esc(t[1])}</span>`).join("");
     return `<div class="${k} ${who ? "on" : ""}">${who ? `<span class="whotags">${who}</span>` : ""}<b>${when}</b><span>${means}</span></div>`;
   }).join("")}</div>`;
-  const quote = (xs) => { const q = xs.map((x) => `“${esc(x)}”`); return q.length > 1 ? `${q.slice(0, -1).join(", ")} and ${q[q.length - 1]}` : q[0] ?? ""; };
+  const quote = (xs, bold = false) => {
+    const q = xs.map((x) => (bold ? `<b>“${esc(x)}”</b>` : `“${esc(x)}”`));
+    return q.length > 1 ? `${q.slice(0, -1).join(", ")} and ${q[q.length - 1]}` : q[0] ?? "";
+  };
   const joinKind = (v) => (v.counts ? "human" : v.kind === "generic" ? "both" : "none");
   const sharedWhy = (q) => {
     const sp = q.real.pairs.find((p) => p.kind === "specific");
     return sp ? `${quote([sp.pair[0]])} and ${quote([sp.pair[1]])}: ${esc(J)} and ${esc(V)} both remember it.`
       : `${esc(J)} and ${esc(V)} didn't match on this one. Passing needs ${S.need.matches} of ${n}.`;
   };
+
+  // pitch: the idea, on the clearest question of the round (the pass with the most personal matches)
+  const iq = O.find((q) => q.role === "pass" && q.real.counts && !q.fake.counts);
+  if (iq) pitchOnly(() => {
+    const vouch = (x) => cls(iq.real.pairs, 1, x) || cls(iq.fake.pairs, 1, x);
+    const shared = iq.real.pairs.filter((p) => p.kind === "specific").map((p) => p.pair[1]);
+    return `<div class="tag"><span>The idea</span><span>${R.example === false ? "A real check" : "An example: made-up people"}</span></div>
+      <div class="idea">
+      <h1 class="in">Not what you know. <em>Who knows you.</em></h1>
+      <p class="lead in d1">${esc(J)} joins, and ${esc(V)}, ${esc(J)}'s ${esc(R.relation)} already on the app, vouches. They answer the same questions about their life together, separately. Only answers the two of them share count; passing takes ${S.need.matches} of ${n}.</p>
+      <div class="q in d2">${esc(iq.text)}</div>
+      <div class="trio in d2">
+        <div class="who"><h3><span class="dot"></span>${esc(J)}</h3><span class="role">joining</span>${chips(iq.joining, (x) => cls(iq.real.pairs, 0, x))}${res(iq.real)}</div>
+        <div class="who v"><h3><span class="dot"></span>${esc(V)}</h3><span class="role">vouching</span>${chips(iq.vouching, vouch)}</div>
+        <div class="who ai"><h3><span class="dot"></span>${esc(AI)}</h3><span class="role">has read everything ${esc(J)} posted</span>${chips(iq.impostor, (x) => cls(iq.fake.pairs, 0, x))}${res(iq.fake)}</div></div>
+      <p class="why">Both remember ${quote(shared.slice(0, 2), true)}. The AI read everything ${esc(J)} posted and said ${quote(iq.impostor.filter(Boolean))}: nothing ${esc(V)} remembers. “Cake” or “the pub” match anyone, so they never count.</p>
+      </div>`;
+  }, { judge: true });
 
   O.forEach((q, i) => add((animate) => {
     const before = O.slice(0, i + 1);
@@ -935,6 +1011,7 @@ function build() {
       <div class="lrow"><span class="lnote">${r.local ? "The AI judge couldn't be reached, so only identical answers counted." : `Judged by ${esc(r.judges.join(" + "))}, just now.`}</span><button class="lbtn ghost" data-act="again">Another question</button></div>`;
   }
   add(() => `<div class="tag"><span>Live · right now</span><span>One question, for real</span></div><div id="live" class="live grow"></div>`, {
+    pitch: true,
     show: () => {
       const el = box();
       // clicks and typing here drive the round, not the slides
@@ -978,18 +1055,33 @@ function build() {
   add((animate) => {
     const ex = Q.find((q) => q.twinFake.pairs.length);
     const exPair = ex?.twinFake.pairs[0]?.pair;
-    const flag = (k) => TS.checksToFlag[k] == null ? "never flagged: memories can't be guessed from app activity" : TS.checksToFlag[k] === 1 ? "flagged as AI at this check" : `at this rate, flagged as AI by random check ${TS.checksToFlag[k]}`;
+    // the twin can only flag: by the formula it takes most answers predicted, check after check (core/score.mjs)
+    const flag = (k) => {
+      const hits = TS.twinHits[k], at = TS.checksToFlag[k], m = TS.matches[k];
+      if (at === 1) return "flagged as AI at this check";
+      if (at) return PITCH ? "keep that up and it's flagged as AI" : `at this rate, flagged as AI by random check ${at}`;
+      if (k === "real") return hits ? "a few predicted: not enough to flag anyone" : "nothing predicted: shared memories aren't in app data";
+      const fails = TS.passes.fake ? "" : ": the check fails";
+      return `${hits ? "the data gave it away" : "nothing predicted"}, and it ${m ? `matched ${esc(V)} on only ${m} of ${TS.n}` : `matched none of ${esc(V)}'s`}${fails}`;
+    };
+    // the pitch has no case slides: one line from the clearest case instead
+    const tc = cases.find((q) => q.role === "twin" && q.twinFake.pairs.length);
+    const tcShared = tc ? tc.real.pairs.filter((p) => p.kind === "specific").map((p) => p.pair[1]).slice(0, 2) : [];
+    const pitchEx = PITCH && tc ? `<p class="ex in d3" style="max-width:none;margin-top:.9em">“${esc(tc.text)}” The AI said ${quote(tc.twinFake.pairs.map((p) => p.pair[0]), true)}: the twin had already guessed ${["it", "both", "all three"][Math.min(tc.twinFake.pairs.length, 3) - 1]}. ${esc(J)} and ${esc(V)} said ${quote(tcShared, true)}, which the twin never saw coming.</p>` : "";
+    const intro = PITCH
+      ? `Staying in means random checks, all year. Once ${esc(J)} passed, a small model on ${esc(J)}'s phone started learning from ${esc(J)}'s activity in the apps. At every check it guesses first: an answer it can predict proves nothing. Say someone lets an AI answer for ${esc(J)}:`
+      : `It didn't exist when ${esc(J)} joined. Once ${esc(J)} passed, a small model on the phone started learning from ${esc(J)}'s activity in the apps ${esc(J)} uses, and nothing else. At every random check it guesses before any answer is shown. If it can predict you, your answers prove nothing.`;
     return `<div class="tag"><span>Months later · a random check</span><span>The twin</span></div>
-      <h1 class="in">Now ${esc(J)}'s phone has a twin.</h1>
-      <p class="in d1">It didn't exist when ${esc(J)} joined. Once ${esc(J)} passed, a small model on the phone started learning from ${esc(J)}'s activity in the apps ${esc(J)} uses, and nothing else. At every random check it guesses before any answer is shown. If it can predict you, your answers prove nothing.</p>
-      <p class="in d2" style="margin-top:.4em">So say a fake got in anyway, or someone lets an AI answer for ${esc(J)}:</p>
+      <h1 class="in"${PITCH ? ' style="font-size:2.2em"' : ""}>Now ${esc(J)}'s phone has a twin.</h1>
+      <p class="in d1"${PITCH ? ' style="font-size:.9em;max-width:none"' : ""}>${intro}</p>
+      ${PITCH ? "" : `<p class="in d2" style="margin-top:.4em">So say a fake got in anyway, or someone lets an AI answer for ${esc(J)}:</p>`}
       <div class="twinrows in d2">
         <span class="mut th">Answers the twin predicted</span>
         <div class="tr"><b>${esc(J)}</b>${pips(n, animate ? 0 : TS.twinHits.real, 0, true, TS.n)}<b class="cnt">${TS.twinHits.real} of ${TS.n}</b><span class="note">${flag("real")}</span></div>
         <div class="tr"><b>${esc(AI2)}</b>${pips(n, animate ? 0 : TS.twinHits.fake, 0, true, TS.n)}<b class="cnt no">${TS.twinHits.fake} of ${TS.n}</b><span class="note">${flag("fake")}</span></div>
       </div>
-      ${exPair && !cases.length ? `<p class="ex in d3">“${esc(ex.text)}” The twin guessed <b>${esc(exPair[1])}</b>; the AI said <b>${esc(exPair[0])}</b>. It only knew what the twin knows.</p>` : ""}`;
-  }, { twin: () => [TS.twinHits.real, TS.twinHits.fake] });
+      ${exPair && !cases.length ? `<p class="ex in d3">“${esc(ex.text)}” The twin guessed <b>${esc(exPair[1])}</b>; the AI said <b>${esc(exPair[0])}</b>. It only knew what the twin knows.</p>` : pitchEx}`;
+  }, { pitch: true, twin: () => [TS.twinHits.real, TS.twinHits.fake] });
 
   // 9-10. two answers from that random check: the AI fits the twin, then it fits nothing
   cases.forEach((q) => { const same = cases.filter((x) => x.role === q.role); add(checkCase(q, same.indexOf(q), same.length), { judge: true }); });
@@ -1035,7 +1127,7 @@ function build() {
       <div class="side"><div class="caps" id="ecaps"></div>
         <div class="nleg"><span><i class="sw" style="background:var(--panel);box-shadow:0 0 0 .14em var(--ink)"></i>root</span><span><i class="sw sq" style="border:.12em solid var(--mut)"></i>fake account</span><span>deeper green = more trust</span></div>
       </div>
-    </div>`, explainSlide);
+    </div>`, { ...explainSlide, pitch: true });
 
   // the network: every check is evidence about one link; the network turns links into proof (6 clicks)
   add(() => `<div class="tag"><span>The network · one simulated year</span><span>Simulation</span></div>
@@ -1045,7 +1137,7 @@ function build() {
       <div class="side"><div class="caps" id="caps"></div>
         <div class="nleg"><span><i class="sw" style="background:var(--human);box-shadow:0 0 0 .14em var(--ink)"></i>root</span><span><i class="sw sq" style="border:.12em solid var(--mut)"></i>AI account</span><span><i class="sw" style="background:radial-gradient(circle,var(--bg) 28%,var(--human) 34%)"></i>proven by checks</span><span>green line: who proved whom</span></div>
       </div>
-    </div>`, netSlide);
+    </div>`, { ...netSlide, pitch: true });
 
   // detail: pruning, step by step (web/lib/defense.ts), with what apps see at each step
   detail(() => {
@@ -1093,6 +1185,41 @@ function build() {
       </div>
     </div>`;
   }, appsSlide);
+
+  // the gateway, live: VideoApp (web/app/demo/videoapp, run with: cd web; npm run dev) signs in with ThickLogic.
+  // The app is drawn at a desktop width and scaled down, so it looks as it does in a browser.
+  const APP = new URLSearchParams(location.search).get("app") || "http://localhost:3000/demo/videoapp";
+  add(() => `<div class="tag"><span>The gateway · a real app</span><span>Live</span></div>
+    <h2 class="in" style="font-size:1.4em">Any app can ask: is this a human, and how sure are you?</h2>
+    <div class="vapp in d1" id="vapp">
+      <div class="vframe" id="vbox"><iframe id="vframe" src="${esc(APP)}" title="VideoApp, a demo app that signs in with ThickLogic"></iframe>
+        <div class="voff" id="voff" hidden><b>VideoApp isn't running.</b><span>Start it with <code>cd web; npm run dev</code>, then come back to this slide.</span><span>What it shows: “Sign in with ThickLogic”, a demo account, and the app opens up according to the risk it gets, as on the right.</span></div></div>
+      <div class="side">
+        <div class="ask"><small>What VideoApp gets</small><b>Is this a human, and how sure are you?</b>
+          <div class="resp"><code>human: yes</code><code>risk: low</code></div>
+          <p>Never who vouched, what anyone answered, or the graph.</p></div>
+        <ul class="rules vrules">
+          <li><b class="ok">Low</b><span>full access: watch, comment, upload</span></li>
+          <li><b class="amb">Medium</b><span>3 videos, comments read-only</span></li>
+          <li><b class="no">High</b><span>blocked until trust grows</span></li>
+        </ul>
+        <p class="vfoot">Each app sets its own rules; ThickLogic only answers. <b>No CAPTCHA, no ID, no face scan.</b></p>
+      </div>
+    </div>`, {
+    pitch: true,
+    show: () => {
+      const f = $("vframe"), boxEl = $("vbox");
+      // 920 px: just wider than VideoApp's 900 px breakpoint, so it keeps its side panel at the largest scale
+      const fit = () => { if (!f.isConnected) return removeEventListener("resize", fit); const s = boxEl.clientWidth / 920; f.style.width = "920px"; f.style.height = `${boxEl.clientHeight / s}px`; f.style.transform = `scale(${s})`; };
+      fit(); addEventListener("resize", fit);
+      // after each page in the app loads, the arrow keys and the clicker drive the slides again
+      f.addEventListener("load", () => setTimeout(() => { if (document.activeElement === f) f.blur(); window.focus(); }, 60));
+      // clicks beside the app don't change slides; they only take the keys back from it
+      $("vapp").addEventListener("click", (e) => { e.stopPropagation(); if (document.activeElement === f) f.blur(); window.focus(); });
+      fetch(APP, { mode: "no-cors", cache: "no-store" }).catch(() => { const o = $("voff"); if (o) o.hidden = false; });
+    },
+    foot: () => "Live: VideoApp, a demo app, signing in through the ThickLogic gateway with seeded demo accounts.",
+  });
 
   // everyone at the end of the year, by risk: the gap between real people and fakes, then over 50 worlds
   add(() => `<div class="tag"><span>Results · everyone, after one year</span><span>Simulation</span></div>
@@ -1143,7 +1270,8 @@ function build() {
 
   // 11. close
   add(() => `<div class="grow center"><div class="close in">Not what you know.<br><em>Who knows you.</em></div>
-    <p class="in d1 mut" style="font-size:1.1em">In 50 years you won't prove you're human with a password or your face. You'll prove it by having people who remember you.</p></div>`);
+    <p class="in d1 mut" style="font-size:1.1em">In 50 years you won't prove you're human with a password or your face. You'll prove it by having people who remember you.</p>
+    <p class="in d2" style="font-size:.85em;margin-top:.4em">ThickLogic is public infrastructure: free for every person and every app, funded like roads, replacing the CAPTCHA.</p></div>`, { pitch: true });
 }
 
 // The hash is "#slide" or "#slide.step" (the network slide has 4 steps), so a reload keeps your place.

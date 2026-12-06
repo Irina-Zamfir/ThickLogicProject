@@ -35,9 +35,10 @@ export async function runCheck(id, { seed = Date.now() % 100000, save = true, en
   const seen = { questions: qs, answersA: pa.data, answersB: pb.data, twinA: ta.data, twinB: tb.data };
   // per question, three blind comparisons: A with B, A with A's twin, B with B's twin
   const comps = qs.flatMap((q, i) => [
-    { question: q.text, a: seen.answersA[i], b: seen.answersB[i] },
-    { question: q.text, a: seen.answersA[i], b: seen.twinA[i] },
-    { question: q.text, a: seen.answersB[i], b: seen.twinB[i] },
+    // who wrote each side, so "my X" and "his X" line up (a twin writes as its person)
+    { question: q.text, a: seen.answersA[i], b: seen.answersB[i], who: [names.a, names.b] },
+    { question: q.text, a: seen.answersA[i], b: seen.twinA[i], who: [names.a, names.a] },
+    { question: q.text, a: seen.answersB[i], b: seen.twinB[i], who: [names.b, names.b] },
   ]);
   const judged = await judge(comps, { env });
   const v = judged.verdicts;

@@ -139,7 +139,9 @@ export async function finishDuel(state, yourAnswers, { save = true } = {}) {
   const theirs = ok.map((x) => x.r.data);
   // blind comparisons, per question: you with each AI person, then you with your twin
   const per = theirs.length + 1;
-  const comps = questions.flatMap((q, i) => [...theirs.map((t) => ({ question: q.text, a: yours[i], b: t[i] })), { question: q.text, a: yours[i], b: twin.data[i] }]);
+  // who wrote each side: the AI people all write as your partner, your twin writes as you
+  const me = profile.name, them = profile.partner.name;
+  const comps = questions.flatMap((q, i) => [...theirs.map((t) => ({ question: q.text, a: yours[i], b: t[i], who: [me, them] })), { question: q.text, a: yours[i], b: twin.data[i], who: [me, me] }]);
   const judged = await judge(comps, { env });
   const at = (i, j) => judged.verdicts[i * per + j];
 

@@ -8,10 +8,13 @@ import { norm } from "./prompts.mjs";
 
 export const JUDGE_SYSTEM = `You are the judge in a game that tells real relationships from fake ones. Two people who claim to know each other each answered the same question separately, with up to 3 short answers. People who really share a life tend to name the same specific things; strangers and bots can only guess the obvious ones. For each comparison, decide two things.
 
-1) Do they name the same thing? Look for one answer from A and one from B that clearly refer to the same particular person, place, object, event, habit, phrase or story. These all count as the same:
+1) Do they name the same thing? Look for answers from A and from B that clearly refer to the same particular person, place, object, event, habit, phrase or story. These all count as the same:
    - different wording or a different point of view on one event ("got lost on the night bus" = "the night bus to nowhere")
    - spelling mistakes, abbreviations, nicknames, short forms ("Bex" = "Rebecca's"; "the Swan" = "The Black Swan pub")
    - one side giving far more detail than the other ("the van" = "Uncle Jim's camper van that broke down in Wales")
+   - one side pointing at the same person or thing without naming it, when the details agree ("the new girl at work" = "Hannah, the new hire"; "her old flatmate" = "Ruth, my old flatmate")
+   - the same thing said by each writer from their own point of view. When you're told who wrote each side, read "I", "me", "my" as the writer, and "he", "she", "you" as the other person: if A is by Lee and B is by Kim, Lee's "my vintage car" = Kim's "Lee's old Mini" = Kim's "his car obsession", and Lee's "I always lose my keys" = Kim's "he's forever losing his keys".
+   These are NOT the same, even with identical words: "my" meaning two different people. Lee's "my mum" and Kim's "my mum" are two different mothers (unless they're siblings); Lee's "my bad back" and Kim's "my bad back" are two different backs.
    These are NOT the same:
    - different things on the same theme ("chess" vs "draughts", "blue mug" vs "blue hat")
    - things you could only connect by assuming a story nobody wrote ("Scotland" vs "the midges")
@@ -23,17 +26,21 @@ export const JUDGE_SYSTEM = `You are the judge in a game that tells real relatio
    - specific: a detail personal to these people that an outsider would rarely guess: a person or place from their own life (not a famous one), a particular object, a one-off event, an unusual habit, an inside joke or nickname.
    Judge it for the question asked: "Secret Santa" is generic for an office party, a named pub is specific for where you hang out.
 
-If several pairs match, report the most specific one. Judge every comparison on its own; ids and order mean nothing.
+Report every pair that matches, each with its own kind; each answer can be in one pair at most. Judge every comparison on its own; ids and order mean nothing.
 
-Reply with JSON only: {"results": [{"id": "c1", "a": 2, "b": 1, "kind": "specific"}, {"id": "c2", "a": null, "b": null, "kind": null}, ...]}, one entry per comparison. a and b are answer numbers (1 to 3); kind is "specific", "generic", or null when nothing matches.`;
+Reply with JSON only: {"results": [{"id": "c1", "matches": [{"a": 2, "b": 1, "kind": "specific"}, {"a": 3, "b": 3, "kind": "generic"}]}, {"id": "c2", "matches": []}, ...]}, one entry per comparison. a and b are answer numbers (1 to 3); kind is "specific" or "generic"; matches is empty when nothing matches.`;
 
-/** The prompt for a list of comparisons [{ id, question, a: [..3], b: [..3] }]. */
+/** The prompt for a list of comparisons [{ id, question, a: [..3], b: [..3], who?: [writer of a, writer of b] }]. */
 export function judgePrompt(items) {
   const side = (label, xs) => xs.map((x, i) => `  ${label}${i + 1}: ${x ? x : "(empty)"}`).join("\n");
-  return { system: JUDGE_SYSTEM, prompt: items.map((it) => `${it.id}. Question: ${it.question}\n${side("A", it.a)}\n${side("B", it.b)}`).join("\n\n") };
+  const by = (it) => (it.who?.[0] && it.who?.[1] ? `\nA is written by ${it.who[0]}, B by ${it.who[1]}.` : "");
+  return { system: JUDGE_SYSTEM, prompt: items.map((it) => `${it.id}. Question: ${it.question}${by(it)}\n${side("A", it.a)}\n${side("B", it.b)}`).join("\n\n") };
 }
 
-/** Checks the judge's reply: valid answer numbers that point at non-empty answers, or no match. */
+/**
+ * Checks the judge's reply: answer numbers that point at non-empty answers, each answer used once.
+ * Returns per comparison { kind, pair, counts, pairs }: pairs = every match, best first; kind/pair = the best one.
+ */
 export function cleanVerdicts(items) {
   return (data) => {
     const list = data?.results;
@@ -42,10 +49,18 @@ export function cleanVerdicts(items) {
     const missing = items.filter((it) => !byId.has(it.id)).length;
     if (missing > items.length / 4) throw new Error(`${missing} of ${items.length} comparisons missing`);
     return items.map((it) => {
-      const r = byId.get(it.id), a = Number(r?.a), b = Number(r?.b);
-      const kind = r?.kind === "specific" || r?.kind === "generic" ? r.kind : null;
-      const valid = kind && it.a[a - 1] && it.b[b - 1];
-      return valid ? { kind, pair: [it.a[a - 1], it.b[b - 1]], counts: kind === "specific" } : { kind: null, pair: null, counts: false };
+      const r = byId.get(it.id);
+      const raw = Array.isArray(r?.matches) ? r.matches : r?.kind ? [r] : []; // the old one-match shape still works
+      const usedA = new Set(), usedB = new Set(), pairs = [];
+      for (const x of raw) {
+        const a = Number(x?.a), b = Number(x?.b), kind = x?.kind === "specific" || x?.kind === "generic" ? x.kind : null;
+        if (!kind || !it.a[a - 1] || !it.b[b - 1] || usedA.has(a) || usedB.has(b)) continue;
+        usedA.add(a); usedB.add(b);
+        pairs.push({ kind, pair: [it.a[a - 1], it.b[b - 1]] });
+      }
+      pairs.sort((x, y) => (x.kind === y.kind ? 0 : x.kind === "specific" ? -1 : 1));
+      const best = pairs[0];
+      return best ? { kind: best.kind, pair: best.pair, counts: best.kind === "specific", pairs } : { kind: null, pair: null, counts: false, pairs: [] };
     });
   };
 }
@@ -54,8 +69,12 @@ export function cleanVerdicts(items) {
 function mockVerdicts(items) {
   const key = (s) => norm(String(s)).trim();
   return { results: items.map((it) => {
-    const i = it.a.findIndex((x) => x && it.b.some((y) => y && key(y) === key(x)));
-    return i < 0 ? { id: it.id, a: null, b: null, kind: null } : { id: it.id, a: i + 1, b: it.b.findIndex((y) => y && key(y) === key(it.a[i])) + 1, kind: "specific" };
+    const matches = [];
+    it.a.forEach((x, i) => {
+      const j = x ? it.b.findIndex((y) => y && key(y) === key(x)) : -1;
+      if (j >= 0) matches.push({ a: i + 1, b: j + 1, kind: "specific" });
+    });
+    return { id: it.id, matches };
   }) };
 }
 
@@ -81,13 +100,14 @@ export function secondJudge(env = currentEnv()) {
 }
 
 /**
- * Judges comparisons [{ question, a, b }]; returns verdicts [{ kind, pair, counts }] in the same order.
- * counts: only a specific match is evidence.
+ * Judges comparisons [{ question, a, b, who? }]; returns verdicts [{ kind, pair, counts, pairs }] in the same order.
+ * counts: only a specific match is evidence. who: [writer of a, writer of b], so "my X" and "his X" line up;
+ * a twin writes as its person, so naming the writers doesn't tell the judge who is a person and who a twin.
  * Two judges from different model families decide in parallel (their mistakes differ, and each has its own
  * rate limit); where they disagree on whether a match counts, the first model decides again, thinking harder.
  */
 export async function judge(comparisons, { env, chunk = 20 } = {}) {
-  const items = comparisons.map((c, i) => ({ id: `c${i + 1}`, question: c.question, a: c.a, b: c.b }));
+  const items = comparisons.map((c, i) => ({ id: `c${i + 1}`, question: c.question, a: c.a, b: c.b, who: c.who }));
   const base = env ?? currentEnv(), started = Date.now();
   const second = secondJudge(base);
   if (!second) {

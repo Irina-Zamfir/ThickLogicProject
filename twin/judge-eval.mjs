@@ -20,7 +20,7 @@ for (let run = 0; run < runs; run++) {
   const rng = makeRng(run + 1), order = [...cases];
   for (let i = order.length - 1; i > 0; i--) { const k = rng.int(i + 1); [order[i], order[k]] = [order[k], order[i]]; }
   // swap the sides of half the cases: A and B shouldn't matter
-  const comps = order.map((c, i) => (i % 2 ? { question: c.q, a: c.b, b: c.a } : { question: c.q, a: c.a, b: c.b }));
+  const comps = order.map((c, i) => (i % 2 ? { question: c.q, a: c.b, b: c.a, who: c.who && [c.who[1], c.who[0]] } : { question: c.q, a: c.a, b: c.b, who: c.who }));
   const { verdicts, ms, models, disputes, warning } = await judge(comps, { chunk });
   if (run === 0) console.log(`judges: ${models.join(" + ")}${models.length > 1 ? ", referee on disagreements" : ""}${warning ? `  ! ${warning}` : ""}`);
   const line = { main: { right: 0, n: 0 }, holdout: { right: 0, n: 0 } };

@@ -147,9 +147,9 @@ details.more[open] summary{margin-bottom:10px}
 .meter .c{font-size:15px}
 .meter .c b{font-size:20px;font-variant-numeric:tabular-nums}
 .qcard{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
-.qhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px}
-.qhead h3{font-size:16px;margin:0}
-.st{font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;border:1.5px solid currentColor;white-space:nowrap}
+.qhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:6px 10px;margin-bottom:8px}
+.qhead h3{font-size:16px;margin:0;flex:1 1 18em}
+.st{font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;border:1.5px solid currentColor;white-space:nowrap;flex:none}
 .st.m{color:var(--green)}.st.g{color:var(--mut);border-style:dashed}.st.n{color:var(--mut)}
 .lines{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px;font-size:15px;margin:0}
 .lines dt{color:var(--ink);font-weight:500;padding-top:2px}
@@ -503,15 +503,22 @@ function renderResult(r) {
   $("cards").innerHTML = r.rows.map((row, i) => {
     const m = row.match, gen = m.kind === "generic" && !m.counts;
     const st = m.counts ? ["m", "✓ Personal match"] : gen ? ["g", "Same, but generic"] : ["n", "No match"];
-    const mine = (j) => (x) => [m.pair && x === m.pair[j] ? (m.counts ? "m" : gen ? "g" : "") : "", row.twinHits[j]?.counts && x === row.twinHits[j].pair?.[0] ? "t" : ""].join(" ");
+    // every matched pair is marked, not only the best one
+    const kindOf = (pairs, side, x) => pairs.find((p) => p.pair[side] === x)?.kind;
+    const mine = (j) => (x) => {
+      const k = kindOf(m.pairs, j, x);
+      return [k === "specific" ? "m" : k === "generic" ? "g" : "", row.twinHits[j] && kindOf(row.twinHits[j].pairs, 0, x) ? "t" : ""].join(" ");
+    };
     // the two people first, so they're easy to compare; then what the twins guessed
     const lines = row.answers.map((a, j) => `<dt>${esc(names[j])}</dt><dd>${chips(a, mine(j))}</dd>`).join("") +
       row.twins.map((t, j) => {
         if (!t) return "";
         const h = row.twinHits[j];
-        return `<dt class="tw">${esc(twinNames[j])}</dt><dd>${chips(t, (x) => (h.counts && x === h.pair?.[1] ? "t" : ""), true)}${h.counts ? ' <span class="hit">guessed it</span>' : ""}</dd>`;
+        return `<dt class="tw">${esc(twinNames[j])}</dt><dd>${chips(t, (x) => (kindOf(h.pairs, 1, x) ? "t" : ""), true)}${h.counts ? ' <span class="hit">guessed it</span>' : ""}</dd>`;
       }).join("");
-    const predicted = row.twinHits.some((h) => h?.counts);
+    // a twin "saw it coming" only if it predicted one of the answers that matched
+    const matched = (j) => new Set(m.pairs.filter((p) => p.kind === "specific").map((p) => p.pair[j]));
+    const predicted = row.twinHits.some((h, j) => h && h.pairs.some((p) => matched(j).has(p.pair[0])));
     const why = m.counts && predicted ? "It counts, but a twin saw it coming: it's the kind of thing that's findable online."
       : gen ? "Anyone could say that, so it doesn't prove anything." : "";
     return `<div class="qcard"><div class="qhead"><h3>${i + 1}. ${esc(row.question)}</h3><span class="st ${st[0]}">${st[1]}</span></div>

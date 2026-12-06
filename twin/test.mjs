@@ -111,6 +111,21 @@ test("live: replies are cleaned and checked", () => {
   assert.deepEqual(v[0].pair, ["jar of lemon curd", "gran's lemon curd"]);
   assert.equal(v[1].kind, "generic");
   assert.throws(() => cleanVerdicts(items)({ results: [] }), /missing/);
+  // every match is kept, specific first; an answer can't be in two pairs; bad numbers are dropped
+  const two = [{ id: "c1", question: "q", a: ["tea", "my use of AI", "the maths teacher"], b: ["the maths teacher", "coffee", "Sam's use of AI"] }];
+  const [m] = cleanVerdicts(two)({ results: [{ id: "c1", matches: [{ a: 1, b: 2, kind: "generic" }, { a: 2, b: 3, kind: "specific" }, { a: 2, b: 1, kind: "specific" }, { a: 3, b: 1, kind: "specific" }, { a: 9, b: 1, kind: "specific" }] }] });
+  assert.equal(m.counts, true);
+  assert.deepEqual(m.pairs.map((p) => p.pair), [["my use of AI", "Sam's use of AI"], ["the maths teacher", "the maths teacher"], ["tea", "coffee"]]);
+  assert.deepEqual(m.pairs.map((p) => p.kind), ["specific", "specific", "generic"]);
+  assert.deepEqual(cleanVerdicts(two)({ results: [{ id: "c1", matches: [] }] })[0], { kind: null, pair: null, counts: false, pairs: [] });
+});
+
+test("live: the judge is told who wrote each side, never whether it's a person or a twin", async () => {
+  const { judgePrompt } = await import("./live/judge.mjs");
+  const p = judgePrompt([{ id: "c1", question: "q", a: ["x"], b: ["y"], who: ["Sam", "Sam"] }, { id: "c2", question: "q", a: ["x"], b: ["y"] }]).prompt;
+  assert.match(p, /c1\. Question: q\nA is written by Sam, B by Sam\./);
+  assert.match(p, /c2\. Question: q\n {2}A1: x/);
+  assert.doesNotMatch(p, /twin/i);
 });
 
 test("live: two judges, and a referee where they disagree", async () => {

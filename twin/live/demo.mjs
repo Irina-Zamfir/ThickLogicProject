@@ -83,7 +83,8 @@ export async function finishDemo(id, answers) {
   if (!r || r.kind !== "cast") throw fail(404, "That round expired. Start a new one.");
   const n = r.questions.length, yours = cleanSide(answers, n, "you");
   const [partner, twin] = await r.pending;
-  const verdicts = await judgeRounds(r.questions, (i) => [[yours[i], partner.data[i]], [yours[i], twin.data[i]]], r.env);
+  const me = CAST.people[r.you].name, them = CAST.people[r.partner].name;
+  const verdicts = await judgeRounds(r.questions, (i) => [[yours[i], partner.data[i], [me, them]], [yours[i], twin.data[i], [me, me]]], r.env);
   rounds.delete(id);
   const result = score({ questions: r.questions, answers: [yours, partner.data], twins: [twin.data, null], verdicts: verdicts.rows });
   return {
@@ -124,7 +125,8 @@ export async function finishPair(id, answers) {
   if (!Array.isArray(answers) || answers.length !== 2) throw fail(400, "Send both people's answers.");
   const [A, B] = answers.map((x, i) => cleanSide(x, n, r.people[i].name));
   const [tA, tB] = await r.pending;
-  const verdicts = await judgeRounds(r.questions, (i) => [[A[i], B[i]], [A[i], tA.data[i]], [B[i], tB.data[i]]], r.env);
+  const [nA, nB] = r.people.map((p) => p.name);
+  const verdicts = await judgeRounds(r.questions, (i) => [[A[i], B[i], [nA, nB]], [A[i], tA.data[i], [nA, nA]], [B[i], tB.data[i], [nB, nB]]], r.env);
   rounds.delete(id);
   const result = score({ questions: r.questions, answers: [A, B], twins: [tA.data, tB.data], verdicts: verdicts.rows });
   return {
@@ -146,11 +148,11 @@ function cleanSide(answers, n, who) {
   return out;
 }
 
-/** compare(i) gives the [a, b] lists to compare for question i; returns the verdicts per question, in that order. */
+/** compare(i) gives the [a, b, who] to compare for question i (who = their writers); returns the verdicts per question. */
 async function judgeRounds(questions, compare, env) {
   const per = questions.map((q, i) => compare(i));
   const k = per[0].length;
-  const judged = await judge(per.flatMap((cs, i) => cs.map(([a, b]) => ({ question: questions[i].text, a, b }))), { env });
+  const judged = await judge(per.flatMap((cs, i) => cs.map(([a, b, who]) => ({ question: questions[i].text, a, b, who }))), { env });
   return {
     rows: questions.map((_, i) => judged.verdicts.slice(i * k, i * k + k)),
     judges: { models: judged.models, disputes: judged.disputes, warning: judged.warning },
@@ -166,10 +168,11 @@ function score({ questions, answers, twins, verdicts }) {
   const twinAt = twins.map((t, j) => (t ? 1 + twins.slice(0, j).filter(Boolean).length : null)); // which verdict is twin j's
   const rows = questions.map((q, i) => {
     const m = verdicts[i][0];
-    const hits = twinAt.map((at) => (at == null ? null : { counts: verdicts[i][at].kind != null, kind: verdicts[i][at].kind, pair: verdicts[i][at].pair }));
+    const hit = (v) => ({ counts: v.kind != null, kind: v.kind, pair: v.pair, pairs: v.pairs ?? [] });
+    const hits = twinAt.map((at) => (at == null ? null : hit(verdicts[i][at])));
     return {
       question: q.text, answers: answers.map((a) => a[i]), twins: twins.map((t) => (t ? t[i] : null)),
-      match: { counts: m.counts, kind: m.kind, pair: m.pair }, twinHits: hits,
+      match: { counts: m.counts, kind: m.kind, pair: m.pair, pairs: m.pairs ?? [] }, twinHits: hits,
       points: { partner: m.counts ? w.alpha : w.delta, twins: hits.map((h) => (h ? (h.counts ? -w.beta : w.mu) : null)) },
     };
   });

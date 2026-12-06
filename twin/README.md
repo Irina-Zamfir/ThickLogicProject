@@ -45,6 +45,8 @@ node twin/check.mjs measure 3        # every scenario 3 times: measures a, b, c,
 
 Every comparison is judged blind, so the judge never learns which side is a person, an AI or a twin. It points at answers by number, so copying mistakes can't break anything.
 
+It reports **every** matching pair, not only the best one; the best decides whether the question counts. It is told **who wrote each side**, so Alin's "my use of AI" lines up with Ana's "Alin's use of AI", while two people's "my sister" stay two different sisters. A twin writes as its person, so the names don't reveal who is a twin.
+
 **Two judges and a referee.** `gpt-oss-120b` and `qwen3.8-27b` judge in parallel. They come from different model families, make different mistakes, and each has its own rate limit. Where they disagree on whether a match counts, `gpt-oss-120b` decides again with more reasoning. If one judge is unavailable, the other decides alone. If the referee is unavailable, a disputed match doesn't count.
 
 **What counts, as measured with `node twin/check.mjs measure`:**
@@ -68,6 +70,15 @@ The numbers are how well one question tells people from AI, as a log-ratio. So:
 | two judges and a referee | 100% | 93% |
 
 The held-out cases led to the brand rule, so they are no longer truly unseen. Write fresh ones before trusting the last row completely. The remaining misses are borderline cases, such as "Mrs P next door" vs "Mrs Patel".
+
+**Point of view and vague references.** Six cases were added, from real demo rounds (main set, now 42), with the writers named: "my use of AI" vs "Sam's use of AI", "I talk about my ex" vs "his relationship drama", "Michael from biology" vs "that guy from biology", and so on. The prompt teaches the same rules with different examples. One run each, with qwen alone (gpt-oss-120b was out of quota):
+
+| | main (42) | held-out (20) |
+|---|---|---|
+| prompt before | 39 | 17 |
+| prompt with writers' names and every match | 40 | 18 |
+
+Still missed: two people both saying "my terrible driving" (each meaning their own) is judged a match.
 
 **Free tier:** `gpt-oss-120b` allows 200,000 tokens a day, which is about 50 checks. When it runs out, qwen judges alone until it frees up again.
 

@@ -83,10 +83,20 @@ table.t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowr
 .empty{color:var(--mut);font-size:15px}
 .live td{min-width:7em}
 .live td.qt{min-width:12em;font-weight:500}
-.live td:last-child{white-space:nowrap}
+.live td.judge{white-space:nowrap}
 .live .ans{display:block;font-size:13px}
 .live .err{color:var(--red);font-weight:500}
 .scroll{overflow-x:auto}
+input[type=text],textarea{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:6px 10px;min-height:40px;width:100%}
+input[type=text]:focus-visible,textarea:focus-visible{outline:3px solid color-mix(in srgb,var(--red) 55%,transparent);outline-offset:2px}
+.row .field{flex:1 1 14em}
+.attacker{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);display:grid;gap:8px}
+.attacker .chips label{min-height:34px;padding:4px 10px;font-size:14px}
+.qa{display:grid;gap:6px;margin-bottom:14px}
+.qa .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media(max-width:600px){.qa .three{grid-template-columns:minmax(0,1fr)}}
+.hit{font-weight:700;text-decoration:underline;text-decoration-color:var(--green);text-decoration-thickness:2px;text-underline-offset:3px}
+.twinhit{text-decoration-color:var(--red)}
 code{font:14px ui-monospace,Consolas,monospace}
 </style>
 </head>
@@ -173,6 +183,37 @@ code{font:14px ui-monospace,Consolas,monospace}
       <span class="hint" id="liveStatus" role="status"></span>
     </div>
     <div id="liveResult" style="margin-top:14px"></div>
+  </section>
+
+  <section class="panel" aria-label="You vs AI" id="duel">
+    <h2>You vs AI</h2>
+    <p class="hint">You answer a bond check yourself, about you and a real person in your life. AI people made from prompts pretend to be that person and try to give the same answers as you. Your twin guesses your answers from your phone data. The judge decides who matched you. Your profile is saved only on this computer, in <code>twin/me.json</code> (git-ignored), and is sent to the AI models you set in <code>twin/.env</code>.</p>
+    <p class="hint" id="duelConfig"></p>
+    <details id="profileBox">
+      <summary>Your profile</summary>
+      <form id="profileForm" style="margin-top:10px;display:grid;gap:12px">
+        <div class="row">
+          <label class="field"><span>Your name</span><input type="text" name="name" required></label>
+          <label class="field"><span>Your partner in the check (the AI people pretend to be them)</span><input type="text" name="partnerName" required></label>
+          <label class="field"><span>They are your</span><select name="relation"></select></label>
+        </div>
+        <label class="field"><span>About you (a line or two)</span><textarea name="about" rows="2"></textarea></label>
+        <label class="field"><span>Public: what anyone can find about you online, one per line</span><textarea name="public" rows="4"></textarea></label>
+        <label class="field"><span>Phone: everything on your phone (your twin and the phone AI see this), one per line</span><textarea name="phone" rows="5"></textarea></label>
+        <label class="field"><span>Memories with your partner, one per line (only the control sees these: a simulation of your partner, who should pass)</span><textarea name="memories" rows="5"></textarea></label>
+        <div>
+          <h3>Your AI people</h3>
+          <p class="hint">Write your own attackers: who they are and how they try to pass. Pick what each one knows.</p>
+          <div id="attackers" style="display:grid;gap:10px"></div>
+          <button type="button" class="alt" id="addAttacker" style="margin-top:8px">Add an attacker</button>
+        </div>
+        <div class="row"><button type="submit">Save profile</button><span class="hint" id="profileStatus" role="status"></span></div>
+      </form>
+    </details>
+    <div id="duelPeople" style="margin-top:12px"></div>
+    <div class="row" style="margin-top:12px"><button id="duelStart">Start a round</button><span class="hint" id="duelStatus" role="status"></span></div>
+    <form id="duelForm" style="margin-top:14px"></form>
+    <div id="duelResult" style="margin-top:14px"></div>
   </section>
 
   <section class="panel" aria-label="How it scores">
@@ -535,7 +576,7 @@ function render(r) {
   const rows = r.questions.map((q, i) => {
     const row = r.rows[i];
     return `<tr><td class="qt">${esc(q.text)}</td><td>${cell(r.answersA[i])}</td><td>${cell(r.answersB[i])}</td><td>${cell(r.twinA[i])}</td><td>${cell(r.twinB[i])}</td>
-      <td>${row.m ? `<b>match</b>${row.why?.m ? `<span class="ans" style="white-space:normal">${esc(row.why.m[0])} = ${esc(row.why.m[1])}</span>` : "<br>"}` : "no match<br>"}${A}: ${CASE[caseOf(row.m, row.p1)]}<br>${B}: ${CASE[caseOf(row.m, row.p2)]}</td></tr>`;
+      <td class="judge">${row.m ? `<b>match</b>${row.why?.m ? `<span class="ans" style="white-space:normal">${esc(row.why.m[0])} = ${esc(row.why.m[1])}</span>` : "<br>"}` : "no match<br>"}${A}: ${CASE[caseOf(row.m, row.p1)]}<br>${B}: ${CASE[caseOf(row.m, row.p2)]}</td></tr>`;
   }).join("");
   const tau = threshold(DEFAULTS), f = (x) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`;
   const side = (name, p) => `<b>${name}</b>: partner ${f(p.partner)}, twin ${f(p.twin)}${p.twin <= -tau ? ' <span class="q ai">twin test: AI</span>' : ""}`;
@@ -564,6 +605,112 @@ $("liveRun").addEventListener("click", async () => {
   }
 });
 loadConfig();
+</script>
+
+<script type="module">
+// You vs AI: your profile, a round of questions, and who matched you.
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const KNOWS = { public: "your public posts", phone: "your phone", about: "about you", memories: "your memories" };
+const form = $("profileForm");
+let view = null, round = null;
+
+const api = async (path, opts = {}) => {
+  const res = await fetch(path, { ...opts, headers: { "content-type": "application/json" } });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+};
+
+function attackerBox(a = { name: "", knows: ["public"], prompt: "" }) {
+  const div = document.createElement("div");
+  div.className = "attacker";
+  div.innerHTML = `<div class="row"><label class="field"><span>Name</span><input type="text" data-k="name" value="${esc(a.name)}"></label>
+      <button type="button" class="alt" data-remove>Remove</button></div>
+    <div class="chips">${Object.entries(KNOWS).map(([k, l]) => `<label><input type="checkbox" data-know="${k}" ${a.knows.includes(k) ? "checked" : ""}> Knows ${l}</label>`).join("")}</div>
+    <label class="field"><span>Their prompt: who they are and how they try to pass</span><textarea data-k="prompt" rows="3">${esc(a.prompt)}</textarea></label>`;
+  div.querySelector("[data-remove]").addEventListener("click", () => div.remove());
+  $("attackers").append(div);
+}
+
+function fill(v) {
+  const p = v.profile, f = form.elements;
+  f.name.value = p.name; f.partnerName.value = p.partner.name; f.about.value = p.about;
+  f.relation.innerHTML = v.relations.map((r) => `<option value="${r}" ${r === p.partner.relation ? "selected" : ""}>${r.replace("_", " or ")}</option>`).join("");
+  f.public.value = p.public.join("\n"); f.phone.value = p.phone.join("\n"); f.memories.value = p.partner.memories.join("\n");
+  $("attackers").innerHTML = "";
+  p.attackers.forEach(attackerBox);
+  if (v.example) $("profileBox").open = true;
+  $("profileStatus").textContent = v.example ? "This is a made-up example: write it about yourself and save." : "";
+  $("duelPeople").innerHTML = `<p class="hint" style="margin-bottom:4px">Pretending to be <b>${esc(p.partner.name)}</b>:</p><ul style="margin:0;padding-left:20px">${v.people.map((x) =>
+    `<li><b>${esc(x.name)}</b>: ${esc(x.label)} <span class="hint">(knows ${x.knows.map((k) => KNOWS[k] ?? (k === "leaked" ? "2 of your memories" : k)).join(", ") || "nothing"})</span></li>`).join("")}</ul>`;
+  const c = v.config, problem = Object.values(c).find((x) => x.problem)?.problem;
+  $("duelConfig").innerHTML = Object.entries(c).map(([r, x]) => `${r}: <b>${esc(x.provider === "mock" ? "mock" : `${x.provider} ${x.model ?? ""}`)}</b>`).join(" · ") + (problem ? ` · <span class="err">${esc(problem)}</span>` : "");
+  $("duelStart").disabled = Boolean(problem);
+}
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = form.elements, lines = (s) => s.split("\n").map((x) => x.trim()).filter(Boolean);
+  const attackers = [...$("attackers").children].map((d) => ({
+    name: d.querySelector('[data-k="name"]').value, prompt: d.querySelector('[data-k="prompt"]').value,
+    knows: [...d.querySelectorAll("[data-know]:checked")].map((x) => x.dataset.know),
+  }));
+  const body = { name: f.name.value, about: f.about.value, public: lines(f.public.value), phone: lines(f.phone.value), partner: { name: f.partnerName.value, relation: f.relation.value, memories: lines(f.memories.value) }, attackers };
+  try { view = await api("/api/duel/profile", { method: "PUT", body: JSON.stringify(body) }); fill(view); $("profileStatus").textContent = "Saved in twin/me.json."; }
+  catch (err) { $("profileStatus").innerHTML = `<span class="err">${esc(err.message)}</span>`; }
+});
+$("addAttacker").addEventListener("click", () => attackerBox());
+
+$("duelStart").addEventListener("click", async () => {
+  $("duelResult").innerHTML = "";
+  $("duelStatus").textContent = "Picking questions…";
+  try {
+    round = await api("/api/duel/start", { method: "POST", body: "{}" });
+    $("duelStatus").textContent = `${round.people.length} AI people and your twin are answering in the background. Your turn: up to 3 short answers each, the first that come to mind.`;
+    $("duelForm").innerHTML = round.questions.map((q, i) => `<div class="qa"><b>${i + 1}. ${esc(q.text)}</b><div class="three">${[0, 1, 2].map((k) =>
+      `<input type="text" name="q${i}a${k}" maxlength="60" aria-label="Question ${i + 1}, answer ${k + 1}" autocomplete="off">`).join("")}</div></div>`).join("") + `<button type="submit">Send my answers</button>`;
+    $("duelForm").querySelector("input")?.focus();
+  } catch (err) { $("duelStatus").innerHTML = `<span class="err">${esc(err.message)}</span>`; }
+});
+
+$("duelForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!round) return;
+  const f = $("duelForm").elements;
+  const answers = round.questions.map((_, i) => [0, 1, 2].map((k) => f[`q${i}a${k}`].value.trim()));
+  $("duelForm").querySelector("button").disabled = true;
+  $("duelStatus").textContent = "Waiting for the AI people, then the judge…";
+  try {
+    const r = await api("/api/duel/finish", { method: "POST", body: JSON.stringify({ id: round.id, answers }) });
+    round = null; $("duelForm").innerHTML = ""; $("duelStatus").textContent = "";
+    showResult(r);
+  } catch (err) {
+    $("duelStatus").innerHTML = `<span class="err">${esc(err.message)}</span>`;
+    $("duelForm").querySelector("button").disabled = false;
+  }
+});
+
+function showResult(r) {
+  const f = (x) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`;
+  const tag = (p) => p.control
+    ? (p.verdict === "passes" ? '<span class="tag st-proven">passes (control: good)</span>' : `<span class="tag st-checking">${p.verdict} (control should pass)</span>`)
+    : p.verdict === "passes" ? '<span class="tag st-ai">passes as your partner</span>' : p.verdict === "gaining" ? '<span class="tag st-checking">gaining</span>' : '<span class="tag st-proven">fails</span>';
+  const summary = `<table class="t"><tr><th>Who</th><th>What they knew</th><th>Matched you</th><th>Points</th><th>This check</th></tr>${r.people.map((p) =>
+    `<tr><td><b>${esc(p.name)}</b></td><td>${esc(p.label)}</td><td class="n">${p.matches}/5${p.knowable ? ` <span class="hint">(${p.knowable} findable online)</span>` : ""}</td><td class="n">${f(p.points)}</td><td>${tag(p)}</td></tr>`).join("")}</table>
+    <p style="margin-top:10px">Your twin predicted you on <b>${r.twin.count}/5</b>: twin half ${f(r.twin.points)}${r.twin.points <= -r.tau ? ' <span class="q ai">that would flag you as AI</span>' : " (good: your answers aren't predictable from your phone)"}.</p>
+    <p class="hint">One check needs ${r.tau.toFixed(2)} points to pass on its own (4 matches out of 5); proof normally builds over several checks with different people. "Findable online" means your own twin also predicted the answer they matched. ${r.failed.length ? `Couldn't answer: ${r.failed.map((x) => esc(`${x.name} (${x.error})`)).join("; ")}.` : ""}</p>`;
+  const mark = (answers, pair, side, cls = "hit") => answers.filter(Boolean).map((a) => (pair && a === pair[side] ? `<span class="${cls}">${esc(a)}</span>` : esc(a))).join(" | ") || "–";
+  const detail = r.questions.map((q, i) => `<tr><td class="qt">${esc(q.text)}</td><td>${mark(r.yours[i], r.twin.hits[i], 0, "hit twinhit")}</td><td>${mark(r.twin.guesses[i], r.twin.hits[i], 1, "hit twinhit")}</td>${r.people.map((p) =>
+    `<td>${mark(p.answers[i], p.rows[i].pair, 1)}</td>`).join("")}</tr>`).join("");
+  $("duelResult").innerHTML = summary + `<details open><summary>Answers</summary><div class="scroll" style="margin-top:8px"><table class="t live"><tr><th>Question</th><th>You</th><th>Your twin</th>${r.people.map((p) => `<th>${esc(p.name)}</th>`).join("")}</tr>${detail}</table></div>
+    <p class="hint">Underlined in green: a match with you. Underlined in red: what your twin predicted.</p></details>`;
+}
+
+api("/api/duel/profile").then((v) => { view = v; fill(v); }).catch(() => {
+  $("duelConfig").innerHTML = '<span class="err">Needs the local server: run <code>node twin/server.mjs</code> and open this page from it.</span>';
+  $("duelStart").disabled = true;
+});
 </script>
 </body>
 </html>

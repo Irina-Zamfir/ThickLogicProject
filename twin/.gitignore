@@ -1,2 +1,4 @@
 .env
 runs/
+# your own profile for "You vs AI": personal, never committed
+me.json

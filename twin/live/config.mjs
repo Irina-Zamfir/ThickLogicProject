@@ -1,10 +1,15 @@
 // Which AI answers for each role, from twin/.env (git-ignored; see twin/.env.example).
 // Roles: player (simulates the people answering), twin (guesses from phone data), judge (decides matches).
 // Keys are read here and never printed or sent to the page.
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
 
 const ENV_FILE = new URL("../.env", import.meta.url);
-if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
+/** twin/.env, read fresh each time (so edits apply without a restart); real environment variables win. */
+export function currentEnv() {
+  const file = existsSync(ENV_FILE) ? parseEnv(readFileSync(ENV_FILE, "utf8")) : {};
+  return { ...file, ...process.env };
+}
 
 export const PROVIDERS = {
   mock: { label: "Mock (no AI, for testing the plumbing)", needsKey: false, defaultModel: "mock" },
@@ -16,7 +21,7 @@ export const PROVIDERS = {
 export const ROLES = ["player", "twin", "judge"];
 
 /** The provider, model and key for one role. Per-role settings override the shared ones. */
-export function roleConfig(role, env = process.env) {
+export function roleConfig(role, env = currentEnv()) {
   const up = role.toUpperCase();
   const provider = (env[`TWIN_${up}_PROVIDER`] || env.TWIN_PROVIDER || "mock").toLowerCase();
   const p = PROVIDERS[provider];
@@ -33,7 +38,7 @@ function problemWith(provider, p, model, key) {
 }
 
 /** What the page and the CLI may show: no keys, only whether one is set. */
-export function publicConfig(env = process.env) {
+export function publicConfig(env = currentEnv()) {
   return Object.fromEntries(ROLES.map((r) => {
     const c = roleConfig(r, env);
     return [r, { provider: c.provider, label: c.label, model: c.model, hasKey: Boolean(c.key), problem: c.problem }];

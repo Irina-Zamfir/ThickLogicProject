@@ -8,6 +8,8 @@ import { SCENARIOS as LIVE, measure, runCheck } from "./live/check.mjs";
 import { chatJSON, extractJson } from "./live/llm.mjs";
 import { cleanAnswers, cleanJudgement } from "./live/prompts.mjs";
 import { publicConfig } from "./live/config.mjs";
+import { cleanProfile, finishDuel, startDuel } from "./live/duel.mjs";
+import { readFileSync } from "node:fs";
 
 const wts = weights(DEFAULTS), tau = threshold(DEFAULTS);
 const scenario = (name) => SCENARIOS.find((s) => s.name === name);
@@ -126,6 +128,32 @@ test("live: talks the OpenAI chat format and retries once on an unusable reply",
   } finally {
     server.close();
   }
+});
+
+test("you vs AI: a round on mock: the control matches you, people who don't know you don't", async () => {
+  const profile = cleanProfile(JSON.parse(readFileSync(new URL("./me.example.json", import.meta.url), "utf8"))); // not your me.json
+  const duel = startDuel({ profile, env: MOCK, seed: 5 });
+  assert.equal(duel.questions.length, 5);
+  assert.ok(duel.people.some((p) => p.control) && duel.people.some((p) => p.custom));
+  // the mock control answers with words from the memories; answer with those to be matched
+  const control = (await duel.pending).answers[duel.people.findIndex((p) => p.control)].data;
+  const r = await finishDuel(duel, control.map((a) => [a[0], "something else", ""]), { save: false });
+  const by = (id) => r.people.find((p) => p.id === id);
+  assert.equal(by("control").matches, 5);
+  assert.equal(by("control").verdict, "passes");
+  assert.equal(by("guesser").matches, 0);
+  assert.ok(r.people.every((p) => p.answers.length === 5 && p.rows.length === 5));
+  assert.equal(r.twin.hits.length, 5);
+});
+
+test("you vs AI: the profile is cleaned", () => {
+  assert.throws(() => cleanProfile({ name: "", partner: { name: "x" } }), /name/);
+  const p = cleanProfile({ name: " Me ", partner: { name: "You", relation: "boss", memories: "a\n\nb" }, public: "x\ny", attackers: [{ name: "A", knows: ["phone", "secrets"], prompt: "p" }, { name: "empty" }] });
+  assert.equal(p.name, "Me");
+  assert.equal(p.partner.relation, "friend");
+  assert.deepEqual(p.partner.memories, ["a", "b"]);
+  assert.deepEqual(p.public, ["x", "y"]);
+  assert.deepEqual(p.attackers, [{ name: "A", knows: ["phone"], prompt: "p" }]);
 });
 
 test("live: a missing key is reported before any call", async () => {

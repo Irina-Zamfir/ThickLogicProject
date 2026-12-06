@@ -40,6 +40,34 @@ node twin/check.mjs measure 3        # every scenario 3 times: measures a, b, c,
 - **OpenRouter** (`:free` models, 50 requests a day): set `TWIN_PROVIDER=openrouter`, `OPENROUTER_API_KEY` and `TWIN_MODEL`.
 - **Mixing:** you can choose a provider per role with `TWIN_PLAYER_*`, `TWIN_TWIN_*` and `TWIN_JUDGE_*`. A good mix is a small local model for the people and twins, with a strong judge on Groq.
 
+## You vs AI
+You answer a bond check yourself, about you and a real person in your life. AI people made from prompts pretend to be that person and try to give the same answers as you. Your twin guesses your answers from your phone data, and the judge decides who matched you.
+
+The built-in AI people know more and more about you:
+
+| person | what they know |
+|---|---|
+| Dana | nothing |
+| Radu | your public posts |
+| Ioana | your public posts and 2 of your memories |
+| Agent | everything on your phone |
+| your own attackers | what you choose |
+| the control | your partner, simulated from your memories; should pass |
+
+The results show:
+- who matched you, and how many of those matches your twin also predicted (findable online);
+- each person's points for this one check;
+- whether your twin can predict you.
+
+```bash
+node twin/duel.mjs           # play in the terminal
+node twin/duel.mjs people    # who will try, and what each one knows
+node twin/duel.mjs models    # the models your provider offers
+```
+The page has the same thing, under **You vs AI**, with a form for your profile.
+
+Your profile is `twin/me.json`. To start it, copy `twin/me.example.json` (a made-up person) or fill in the form. It is git-ignored, and it is sent only to the AI provider set in `twin/.env`. Rounds are saved in `twin/runs/`.
+
 Things to keep in mind:
 - The players are simulations of people. A model playing someone who has memories is not proof of what real people remember.
 - The useful result is the gap between groups: a above c, and d above b. The exact numbers are less useful.
@@ -56,6 +84,7 @@ Things to keep in mind:
 | `page.html`, `server.mjs` | the page: network over time, a person's checks, proven share per group, a live check |
 | `live/` | live checks: `personas.json` (people, memories, phone data), `prompts.mjs` (questions, prompts, mock answers), `llm.mjs` (one client for Ollama, Groq and OpenRouter), `config.mjs` (`twin/.env`), `check.mjs` (one check, and `measure`) |
 | `check.mjs` | the live-check command line |
+| `live/duel.mjs`, `duel.mjs`, `me.example.json` | You vs AI: your profile, the AI people, a round, and its command line |
 
 ## The formula
 Per question, judging H1: m = H1 matched H2, p = H1 matched their own twin T1. It's one likelihood ratio (human vs AI), split into two halves:

@@ -1,7 +1,7 @@
 // One small client for Ollama, Groq and OpenRouter: all three speak the OpenAI chat format.
 // Asks for JSON, pulls the JSON out of the reply, checks it, and retries once if it doesn't parse.
 // The "mock" provider calls the given mock function instead, so tests need no AI and no network.
-import { roleConfig } from "./config.mjs";
+import { currentEnv, roleConfig } from "./config.mjs";
 
 export class LlmError extends Error {
   constructor(message, { status, retryAfter } = {}) { super(message); this.status = status; this.retryAfter = retryAfter; }
@@ -25,7 +25,7 @@ export function extractJson(text) {
 export async function chatJSON({ role, system, prompt, validate, mock, temperature = 0.7, timeoutMs, env }) {
   const cfg = roleConfig(role, env);
   // local models on a CPU are slow, and Ollama may queue parallel calls: give them longer
-  timeoutMs ??= Number((env ?? process.env).TWIN_TIMEOUT) * 1000 || (cfg.provider === "ollama" ? 600_000 : 90_000);
+  timeoutMs ??= Number((env ?? currentEnv()).TWIN_TIMEOUT) * 1000 || (cfg.provider === "ollama" ? 600_000 : 90_000);
   const started = Date.now();
   if (cfg.provider === "mock") return { data: validate(await mock()), ms: Date.now() - started, model: "mock" };
   if (cfg.problem) throw new LlmError(cfg.problem);
@@ -33,7 +33,7 @@ export async function chatJSON({ role, system, prompt, validate, mock, temperatu
   const messages = [{ role: "system", content: system }, { role: "user", content: prompt }];
   let lastError;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const content = await post(cfg, messages, temperature, timeoutMs);
+    const content = await postWithWaits(cfg, messages, temperature, timeoutMs);
     try {
       return { data: validate(extractJson(content)), ms: Date.now() - started, model: cfg.model };
     } catch (e) {
@@ -44,15 +44,40 @@ export async function chatJSON({ role, system, prompt, validate, mock, temperatu
   throw new LlmError(`${role}: ${cfg.provider} gave an unusable reply twice (${lastError.message})`);
 }
 
+/** The models a provider offers with this key (GET /models). */
+export async function listModels(role = "judge", env) {
+  const cfg = roleConfig(role, env);
+  if (cfg.provider === "mock") return ["mock"];
+  const res = await fetch(`${cfg.base}/models`, { headers: cfg.key ? { authorization: `Bearer ${cfg.key}` } : {}, signal: AbortSignal.timeout(20_000) });
+  if (!res.ok) throw new LlmError(`${cfg.provider}: couldn't list models (HTTP ${res.status})`, { status: res.status });
+  return ((await res.json()).data ?? []).map((m) => m.id).sort();
+}
+
+// Free tiers limit requests and tokens per minute: on a 429 that asks for a short wait, wait and try again.
+async function postWithWaits(cfg, messages, temperature, timeoutMs) {
+  for (let tries = 0; ; tries++) {
+    try {
+      return await post(cfg, messages, temperature, timeoutMs);
+    } catch (e) {
+      const wait = Number(e.retryAfter) || (e.status === 429 ? 10 : 0);
+      if (e.status !== 429 || tries >= 3 || wait > 65) throw e;
+      await new Promise((r) => setTimeout(r, (wait + 1) * 1000));
+    }
+  }
+}
+
 async function post(cfg, messages, temperature, timeoutMs) {
   const headers = { "content-type": "application/json" };
   if (cfg.key) headers.authorization = `Bearer ${cfg.key}`;
   if (cfg.provider === "openrouter") headers["x-title"] = "Twin check (local test)";
+  const body = { model: cfg.model, messages, temperature, response_format: { type: "json_object" } };
+  // gpt-oss models think before answering: little for the people and twins, more for the judge
+  if (/gpt-oss/.test(cfg.model) && cfg.provider !== "ollama") body.reasoning_effort = cfg.role === "judge" ? "medium" : "low";
   let res;
   try {
     res = await fetch(`${cfg.base}/chat/completions`, {
       method: "POST", headers, signal: AbortSignal.timeout(timeoutMs),
-      body: JSON.stringify({ model: cfg.model, messages, temperature, response_format: { type: "json_object" } }),
+      body: JSON.stringify(body),
     });
   } catch (e) {
     const hint = cfg.provider === "ollama" ? " Is Ollama running (ollama serve) and the model pulled?" : "";
@@ -65,8 +90,8 @@ async function post(cfg, messages, temperature, timeoutMs) {
     const what = res.status === 429 ? "rate limit reached" : res.status === 401 ? "the key was refused" : res.status === 404 ? `model "${cfg.model}" not found` : `HTTP ${res.status}`;
     throw new LlmError(`${cfg.provider}: ${what}${detail ? ` (${detail.slice(0, 200)})` : ""}${retryAfter ? `, retry after ${retryAfter}s` : ""}`, { status: res.status, retryAfter });
   }
-  const body = await res.json();
-  const content = body?.choices?.[0]?.message?.content;
+  const reply = await res.json();
+  const content = reply?.choices?.[0]?.message?.content;
   if (!content) throw new LlmError(`${cfg.provider}: empty reply`);
   return content;
 }

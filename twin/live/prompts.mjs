@@ -36,10 +36,10 @@ export function pickQuestions(relation, names, seed = 1) {
 }
 const fill = (t, { a, b }) => t.replaceAll("[NEWCOMER]", a).replaceAll("[MEMBER]", b);
 
-const STYLE = `Style: casual, like typing fast on a phone. Each answer is 1 to 4 words. Exactly ${SLOTS} answers per question. Answer in English, but keep Romanian names, places and dishes as they are.`;
-const list = (items) => items.map((x) => `- ${x}`).join("\n");
-const numbered = (questions) => questions.map((q, i) => `${i + 1}. ${q.text}`).join("\n");
-const answersShape = (key) => `Reply with JSON only: {"${key}": [["...","...","..."], ...]}, one array per question, in order.`;
+export const STYLE = `Style: casual, like typing fast on a phone. Each answer is 1 to 4 words. Exactly ${SLOTS} answers per question. Answer in English, but keep Romanian names, places and dishes as they are.`;
+export const list = (items) => (items?.length ? items.map((x) => `- ${x}`).join("\n") : "- (nothing)");
+export const numbered = (questions) => questions.map((q, i) => `${i + 1}. ${q.text}`).join("\n");
+export const answersShape = (key) => `Reply with JSON only: {"${key}": [["...","...","..."], ...]}, one array per question, in order.`;
 
 /** The prompt for the person answering on one side of the check. */
 export function playerPrompt({ kind, me, other, relation, questions, scriptKey }) {
@@ -111,27 +111,34 @@ export function cleanAnswers(key, n) {
  * (small models tend to say "match" to everything otherwise). Keeps the quotes, to show why.
  */
 export function cleanJudgement(n, { answersA, answersB, twinA, twinB }) {
-  const has = (list, q) => { const s = norm(String(q ?? "")).trim(); return s.length > 0 && list.some((x) => x && (norm(x) === s || (s.length >= 3 && norm(x).includes(s)) || (norm(x).length >= 3 && s.includes(norm(x))))); };
   return (data) => {
     const items = data?.items;
     if (!Array.isArray(items) || items.length < n) throw new Error(`expected "items" with ${n} entries`);
     return items.slice(0, n).map((x, i) => {
-      // a quoted pair that really is among the answers, or else answers that are plainly identical
-      // (small judges miss those when they have 15 decisions to make)
-      const same = (left, right) => { const a = left.find((a) => a && right.some((b) => norm(b).trim() === norm(a).trim())); return a ? [a, right.find((b) => norm(b).trim() === norm(a).trim())] : null; };
-      const pair = (v, left, right) => (Array.isArray(v) && v.length >= 2 && has(left, v[0]) && has(right, v[1]) ? [String(v[0]), String(v[1])] : same(left, right));
-      const why = { m: pair(x?.m, answersA[i], answersB[i]), pA: pair(x?.pA, answersA[i], twinA[i]), pB: pair(x?.pB, answersB[i], twinB[i]) };
+      const why = { m: checkedPair(x?.m, answersA[i], answersB[i]), pA: checkedPair(x?.pA, answersA[i], twinA[i]), pB: checkedPair(x?.pB, answersB[i], twinB[i]) };
       return { m: Boolean(why.m), pA: Boolean(why.pA), pB: Boolean(why.pB), why };
     });
   };
 }
 
+/**
+ * A pair the judge quoted, if both quotes really are among the two answer lists; otherwise two answers
+ * that are plainly identical (small judges miss those when they have many decisions to make); else null.
+ */
+export function checkedPair(v, left, right) {
+  const key = (s) => norm(String(s ?? "")).trim();
+  const has = (list, q) => { const s = key(q); return s.length > 0 && list.some((x) => x && (key(x) === s || (s.length >= 3 && key(x).includes(s)) || (key(x).length >= 3 && s.includes(key(x))))); };
+  if (Array.isArray(v) && v.length >= 2 && has(left, v[0]) && has(right, v[1])) return [String(v[0]), String(v[1])];
+  const a = left.find((a) => a && right.some((b) => b && key(b) === key(a)));
+  return a ? [a, right.find((b) => b && key(b) === key(a))] : null;
+}
+
 // ---- mock answers (no AI): pick distinctive words from what each role knows ----------------------------
 const STOP = new Set("about after again always because before being every their there these those which while would could should your with from that this have into last them they then than when what were will week once still never other".split(" "));
-const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+export const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 const longestWord = (line) => norm(line).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !STOP.has(w)).sort((x, y) => y.length - x.length || (x < y ? -1 : 1))[0] ?? "";
 // answer k to question i comes from line (i + k + shift) of what the role knows
-const fromLines = (lines, n, shift = 0) => Array.from({ length: n }, (_, i) => Array.from({ length: SLOTS }, (_, k) => (lines.length ? longestWord(lines[(i + k + shift) % lines.length]) : "")));
+export const fromLines = (lines, n, shift = 0) => Array.from({ length: n }, (_, i) => Array.from({ length: SLOTS }, (_, k) => (lines.length ? longestWord(lines[(i + k + shift) % lines.length]) : "")));
 
 export function mockPlayer({ kind, me, other, scriptKey }, n) {
   const P = CAST.people[me];

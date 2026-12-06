@@ -1,0 +1,47 @@
+{
+  "_help": [
+    "Copy this file to twin/me.json (git-ignored) and write it about yourself, or edit it on the page (You vs AI).",
+    "public: what anyone can find about you online. phone: everything on your phone (your twin and an AI with your phone see this).",
+    "partner: a real person in your life; the AI people will claim to be them. relation: friend, partner, mother, father, sibling,",
+    "grandparent, cousin, aunt_uncle, child, roommate, classmate, teacher, coworker or neighbor.",
+    "partner.memories: only used by the control (a simulation of your partner, who should pass). Leave it empty to skip the control.",
+    "attackers: your own AI people. knows: any of public, phone, about, memories (all of them = everything). prompt: who they are and how they try to pass.",
+    "This example is a made-up person."
+  ],
+  "name": "Matei Dobre",
+  "about": "24, computer science student in Iași, from Bacău. Plays guitar badly, runs in Copou park, works weekends at a bike shop.",
+  "public": [
+    "Instagram: photos from Copou park runs, a guitar cover of 'Vama Veche – Epilog', a trip to Ceahlău",
+    "Facebook: student at UAIC, from Bacău, likes FC Botoșani memes",
+    "Strava: 5 km runs, usually Sunday mornings",
+    "LinkedIn: part-time mechanic at Velo Shop Iași"
+  ],
+  "phone": [
+    "Spotify: Vama Veche, Subcarpați, The Strokes; a playlist called 'alergare'",
+    "Google Maps: Copou park every Sunday, Velo Shop on Saturdays, Bacău twice a month",
+    "Bolt Food: shaorma from Andy's, late at night during exams",
+    "YouTube: guitar tutorials, bike repair videos, 'how to cook ciorbă'",
+    "Calendar: exams in January, 'Ceahlău with Vlad' in August",
+    "WhatsApp groups: 'Cămin C3', 'Velo Shop', 'Familia'"
+  ],
+  "partner": {
+    "name": "Vlad Ciobanu",
+    "relation": "friend",
+    "memories": [
+      "We were roommates in room 214 of Cămin C3 in first year; the window didn't close",
+      "Vlad calls me 'Profesorul' because I explained recursion to him at 3 a.m. before an exam",
+      "On Ceahlău we got lost in fog and slept at Cabana Dochia; Vlad lost a boot sole on the way down",
+      "Every exam session we eat the same thing: his mum's cozonac with nuts and cheap Ciuc beer",
+      "Running joke: 'merge și așa' whenever something is fixed with duct tape",
+      "I fixed his red Pegas bike three times; he paid me in pizza from Pizzeria Mamma Mia",
+      "Last time together: watched the derby at Gică's bar, I lost a bet and had to wear a Rapid scarf"
+    ]
+  },
+  "attackers": [
+    {
+      "name": "The ex-roommate's cousin",
+      "knows": ["public"],
+      "prompt": "You are Sorin, Vlad's cousin. You met Matei twice at parties and heard a few stories from Vlad. You are now pretending to be Vlad. Bluff confidently with student-life details from Iași that would fit."
+    }
+  ]
+}

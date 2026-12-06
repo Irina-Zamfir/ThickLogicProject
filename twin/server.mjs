@@ -2,43 +2,85 @@
 //   node twin/server.mjs        then open http://localhost:8790
 // Only reachable from this computer (listens on 127.0.0.1). Re-reads page.html and core/*.mjs on every
 // request, so editing them only needs a reload (changes to live/*.mjs or twin/.env need a restart).
-//   GET  /api/live/config   which AI answers each role (no keys) and the scenarios
-//   POST /api/live/check    {"scenario": "friends"}: runs one live check (see twin/live/)
+//   GET  /api/live/config     which AI answers each role (no keys) and the scenarios
+//   POST /api/live/check      {"scenario": "friends"}: one live check between made-up people
+//   GET  /api/duel/profile    your profile (twin/me.json, or the example) and the AI people
+//   PUT  /api/duel/profile    save your profile to twin/me.json
+//   POST /api/duel/start      questions; the AI people and your twin start answering
+//   POST /api/duel/finish     {"id", "answers": [[...3], x5]}: the judge's verdict
 import { createServer } from "node:http";
 import { existsSync, readFileSync } from "node:fs";
 import { SCENARIOS, runCheck } from "./live/check.mjs";
 import { publicConfig } from "./live/config.mjs";
 import { CAST } from "./live/prompts.mjs";
+import { RELATIONS, finishDuel, getDuel, loadProfile, roster, saveProfile, startDuel } from "./live/duel.mjs";
 
 const PORT = Number(process.env.PORT || 8790);
 const here = (f) => new URL(f, import.meta.url);
 let busy = false; // one live check at a time: free tiers have small rate limits
 
+function profileView() {
+  const { profile, example } = loadProfile();
+  const people = roster(profile).map(({ name, label, knows, control, custom }) => ({ name, label, knows, control: Boolean(control), custom: Boolean(custom) }));
+  return { profile, example, people, relations: RELATIONS, config: publicConfig() };
+}
+
 createServer(async (req, res) => {
   const send = (status, type, body) => { res.writeHead(status, { "content-type": type, "cache-control": "no-store" }); res.end(body); };
   const json = (status, data) => send(status, "application/json; charset=utf-8", JSON.stringify(data));
   const url = new URL(req.url, "http://localhost");
+  const api = url.pathname.startsWith("/api/");
 
-  if (url.pathname === "/api/live/config" && req.method === "GET") {
-    const people = Object.fromEntries(Object.entries(CAST.people).map(([id, p]) => [id, p.name]));
-    return json(200, { config: publicConfig(), scenarios: SCENARIOS, people });
-  }
-  if (url.pathname === "/api/live/check" && req.method === "POST") {
-    // the page is served from this same address; refuse requests sent from other sites
+  // only answer to this computer's own names (stops other sites reaching it through DNS tricks),
+  // and refuse writes sent from other sites
+  if (api && !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host ?? "")) return json(403, { error: "Forbidden" });
+  if (api && req.method !== "GET") {
     const origin = req.headers.origin;
     if (origin && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return json(403, { error: "Forbidden" });
-    if (busy) return json(429, { error: "A check is already running." });
+  }
+  const readBody = async () => {
     let body = "";
-    for await (const chunk of req) { body += chunk; if (body.length > 10_000) return json(413, { error: "Too large" }); }
-    let id;
-    try { id = JSON.parse(body || "{}").scenario; } catch { return json(400, { error: "Send JSON: {\"scenario\": \"friends\"}" }); }
-    if (!SCENARIOS.some((s) => s.id === id)) return json(400, { error: `Unknown scenario. Try: ${SCENARIOS.map((s) => s.id).join(", ")}` });
-    busy = true;
-    try { return json(200, await runCheck(id)); }
-    catch (e) { return json(502, { error: e.message }); }
-    finally { busy = false; }
+    for await (const chunk of req) { body += chunk; if (body.length > 100_000) throw Object.assign(new Error("Too large"), { status: 413 }); }
+    try { return JSON.parse(body || "{}"); } catch { throw Object.assign(new Error("Send JSON."), { status: 400 }); }
+  };
+
+  try {
+    if (url.pathname === "/api/live/config" && req.method === "GET") {
+      const people = Object.fromEntries(Object.entries(CAST.people).map(([id, p]) => [id, p.name]));
+      return json(200, { config: publicConfig(), scenarios: SCENARIOS, people });
+    }
+    if (url.pathname === "/api/live/check" && req.method === "POST") {
+      const { scenario: id } = await readBody();
+      if (!SCENARIOS.some((s) => s.id === id)) return json(400, { error: `Unknown scenario. Try: ${SCENARIOS.map((s) => s.id).join(", ")}` });
+      if (busy) return json(429, { error: "A check is already running." });
+      busy = true;
+      try { return json(200, await runCheck(id)); }
+      catch (e) { return json(502, { error: e.message }); }
+      finally { busy = false; }
+    }
+    if (url.pathname === "/api/duel/profile" && req.method === "GET") return json(200, profileView());
+    if (url.pathname === "/api/duel/profile" && req.method === "PUT") {
+      try { saveProfile(await readBody()); } catch (e) { return json(e.status ?? 400, { error: e.message }); }
+      return json(200, profileView());
+    }
+    if (url.pathname === "/api/duel/start" && req.method === "POST") {
+      const problem = Object.values(publicConfig()).find((c) => c.problem)?.problem;
+      if (problem) return json(400, { error: problem });
+      const d = startDuel({ profile: loadProfile().profile });
+      return json(200, { id: d.id, questions: d.questions, people: d.people.map((p) => ({ name: p.name, label: p.label })) });
+    }
+    if (url.pathname === "/api/duel/finish" && req.method === "POST") {
+      const { id, answers } = await readBody();
+      const d = getDuel(id);
+      if (!d) return json(404, { error: "That round expired. Start a new one." });
+      try { return json(200, await finishDuel(d, answers)); }
+      catch (e) { return json(502, { error: e.message }); }
+    }
+  } catch (e) {
+    return json(e.status ?? 500, { error: e.message });
   }
 
+  if (api) return json(404, { error: "Not found" });
   if (req.method !== "GET") return send(405, "text/plain", "Method not allowed");
   if (url.pathname === "/" || url.pathname === "/index.html") return send(200, "text/html; charset=utf-8", readFileSync(here("./page.html")));
   const m = url.pathname.match(/^\/core\/([a-z]+\.mjs)$/);

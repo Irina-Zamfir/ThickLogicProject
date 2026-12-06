@@ -132,15 +132,14 @@ A live check takes too long for a 5-minute talk. Open **http://localhost:8790/st
 
 The slides:
 1. the cast: the person joining, the person vouching for them, and an AI posing as the joining person, with what is public about them;
-2. the 5 questions, with the answers side by side; the matches light up and the score adds up. The order is picked from the round's own judgements:
-   - first, three questions the real person passes and the AI misses. The one with the most personal matches comes first, and each slide says which shared memory made it count;
-   - then the case where **the AI fits the twin**: the question where the twin predicted most of the AI's answers. A fourth column shows the twin's guesses, and the slide explains why that is the AI signal;
-   - last, the case where **the AI fits nothing**: no match with the partner and none with the twin. No AI signal, but every miss costs a little.
-   
-   Under the answers, a strip shows the four possible outcomes for an answer: matches the partner only (human), predicted by the twin only (AI signal), neither (costs a little), both (no signal). It marks where the real person and the AI landed.
+2. the 5 questions of the joining check, with the three sets of answers side by side; the matches light up and the score adds up. There is no twin yet: it is built only after someone passes, from their activity in the apps they use. The order is picked from the round's own judgements: first, three questions the real person passes, the one with the most personal matches first; then the question the twin case will reuse, then the one the "fits nothing" case will reuse. Each slide says which shared memory counted and what the AI got wrong. A strip under the answers shows the three outcomes an answer can have at joining (personal match, a match anyone could say, no match) and marks where the real person and the AI landed;
 3. who gets in;
 4. random checks: after joining, every link gets checked again at random times, all year;
-5. the twin: on those random checks, it predicts the AI's answers but not the real person's;
+5. the twin: it didn't exist at joining. On the random checks it guesses first, and it predicts an AI answering as the person but not the person. Two random-check cases follow, using the same answers with the twin's guesses added in a fourth column:
+   - **the AI fits the twin:** the twin predicted the AI's answers, which is the AI signal;
+   - **the AI fits nothing:** no match with the partner and none with the twin. No AI signal, but every miss costs a little.
+
+   A strip shows the four outcomes an answer can have at a random check: matches the partner only (human), predicted by the twin only (AI signal), neither (costs a little), both (no signal);
    - *scoring (detail):* what one check does to trust. Each result from 5 of 5 matches down to 0 of 5 is shown with its change in trust, and each number of twin hits with how soon it flags. All values are computed from the formula. Four guardrails follow: only personal matches count, only proven partners count, checks give +20 at most, and a partner can't sink you;
 6. the network, in 5 clicks (the 5th is pruning: the farm accounts called AI are removed, and the accomplice gets a strike for each fake they vouched for): one simulated year of the same world as the main page, run in the browser (world 4, chosen because no group flickers between states mid-animation; its outcome is typical of the 50-world table below):
    - week 0: only the roots;

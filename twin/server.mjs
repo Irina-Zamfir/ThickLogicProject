@@ -8,12 +8,15 @@
 //   PUT  /api/duel/profile    save your profile to twin/me.json
 //   POST /api/duel/start      questions; the AI people and your twin start answering
 //   POST /api/duel/finish     {"id", "answers": [[...3], x5]}: the judge's verdict
+//   GET  /demo                the interactive demo: play one of the made-up people, as them or as an impostor
+//   GET  /api/demo/options, POST /api/demo/start {"pair","side","mode"}, POST /api/demo/finish {"id","answers"}
 import { createServer } from "node:http";
 import { existsSync, readFileSync } from "node:fs";
 import { SCENARIOS, runCheck } from "./live/check.mjs";
 import { publicConfig } from "./live/config.mjs";
 import { CAST } from "./live/prompts.mjs";
 import { RELATIONS, finishDuel, getDuel, loadProfile, roster, saveProfile, startDuel } from "./live/duel.mjs";
+import { demoOptions, finishDemo, startDemo } from "./live/demo.mjs";
 
 const PORT = Number(process.env.PORT || 8790);
 const here = (f) => new URL(f, import.meta.url);
@@ -58,6 +61,20 @@ createServer(async (req, res) => {
       catch (e) { return json(502, { error: e.message }); }
       finally { busy = false; }
     }
+    if (url.pathname === "/api/demo/options" && req.method === "GET") {
+      const problem = Object.values(publicConfig()).find((c) => c.problem)?.problem;
+      return json(200, { pairs: demoOptions(), config: publicConfig(), problem });
+    }
+    if (url.pathname === "/api/demo/start" && req.method === "POST") {
+      const problem = Object.values(publicConfig()).find((c) => c.problem)?.problem;
+      if (problem) return json(400, { error: problem });
+      const { pair, side, mode } = await readBody();
+      try { return json(200, startDemo({ pair, side, mode })); } catch (e) { return json(400, { error: e.message }); }
+    }
+    if (url.pathname === "/api/demo/finish" && req.method === "POST") {
+      const { id, answers } = await readBody();
+      try { return json(200, await finishDemo(id, answers)); } catch (e) { return json(e.status ?? 502, { error: e.message }); }
+    }
     if (url.pathname === "/api/duel/profile" && req.method === "GET") return json(200, profileView());
     if (url.pathname === "/api/duel/profile" && req.method === "PUT") {
       try { saveProfile(await readBody()); } catch (e) { return json(e.status ?? 400, { error: e.message }); }
@@ -83,6 +100,7 @@ createServer(async (req, res) => {
   if (api) return json(404, { error: "Not found" });
   if (req.method !== "GET") return send(405, "text/plain", "Method not allowed");
   if (url.pathname === "/" || url.pathname === "/index.html") return send(200, "text/html; charset=utf-8", readFileSync(here("./page.html")));
+  if (url.pathname === "/demo") return send(200, "text/html; charset=utf-8", readFileSync(here("./demo.html")));
   const m = url.pathname.match(/^\/core\/([a-z]+\.mjs)$/);
   if (m && existsSync(here(`./core/${m[1]}`))) return send(200, "text/javascript; charset=utf-8", readFileSync(here(`./core/${m[1]}`)));
   send(404, "text/plain", "Not found");

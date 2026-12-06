@@ -86,8 +86,9 @@ export function cleanAnswers(key, n) {
     const arr = data?.[key];
     if (!Array.isArray(arr) || arr.length < n) throw new Error(`expected "${key}" with ${n} arrays`);
     return arr.slice(0, n).map((a) => {
-      // "drink, laugh, eat" in one slot is 3 answers: split, then keep only the first 3 in all
-      const items = (Array.isArray(a) ? a : [a]).flatMap((x) => String(x ?? "").split(/[,;]/)).map((x) => x.trim().slice(0, 60)).filter(Boolean).slice(0, SLOTS);
+      // "drink, laugh, eat" in one slot is 3 answers: split, drop repeats ("Miss | Miss | Miss" when only one
+      // nickname is known), then keep only the first 3 in all
+      const items = [...new Map((Array.isArray(a) ? a : [a]).flatMap((x) => String(x ?? "").split(/[,;]/)).map((x) => x.trim().slice(0, 60)).filter(Boolean).map((x) => [x.toLowerCase(), x])).values()].slice(0, SLOTS);
       while (items.length < SLOTS) items.push("");
       return items;
     });

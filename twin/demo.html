@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twin check: try it</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;500;700&display=swap">
+<style>
+/* Same look as page.html (copied from Memory Pairs): white linen, black and red stitches. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121110);--ink:light-dark(#161514,#f2efea);--mut:light-dark(#5f5a55,#aaa39b);--red:light-dark(#c4122f,#f0485e);--line:light-dark(#e3ded8,#34302c);--panel:light-dark(#faf8f5,#1b1917);--green:light-dark(#178a3e,#34c46a);--amber:light-dark(#9a6700,#f2c230)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Work Sans",system-ui,sans-serif;overflow-x:clip}
+.stitch{display:block;width:100%;height:44px;color:var(--ink)}
+.stitch .r{color:var(--red)}
+.wrap{max-width:1080px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px) 64px}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;font-weight:700}
+h2{font-size:22px;line-height:1.2;margin:0 0 12px;font-weight:700}
+h3{font-size:17px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+a{color:inherit}
+.lede{color:var(--mut);margin-bottom:24px}
+.hint{font-size:14px;color:var(--mut)}
+.err{color:var(--red);font-weight:500}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.5vw,24px);margin-bottom:24px}
+button{font:inherit;font-weight:700;min-height:42px;padding:8px 18px;border-radius:999px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.alt{background:transparent;color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid color-mix(in srgb,var(--red) 55%,transparent);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+input[type=text]{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;min-height:42px;width:100%}
+/* step 1 */
+.pairs{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:14px}
+.pair{border:1.5px solid var(--line);border-radius:12px;padding:14px;background:var(--bg);display:grid;gap:10px;align-content:start}
+.pair h3{margin:0}
+.who{display:grid;gap:8px}
+.who label{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer}
+.who label:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.who input{accent-color:var(--red);margin-top:4px}
+.who b{display:block}
+.who span{font-size:13px;color:var(--mut)}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:14px;margin:16px 0}
+.mode{display:flex;gap:12px;align-items:flex-start;border:1.5px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;background:var(--bg)}
+.mode:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.mode input{accent-color:var(--red);margin-top:5px}
+.mode b{display:block;font-size:17px}
+/* step 2 */
+.play{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:24px;align-items:start}
+@media(max-width:820px){.play{grid-template-columns:minmax(0,1fr)}}
+.brief{position:sticky;top:16px}
+.brief ul{margin:0;padding-left:20px;font-size:15px}
+.brief li{margin-bottom:6px}
+.qa{display:grid;gap:6px;margin-bottom:16px}
+.qa .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media(max-width:560px){.qa .three{grid-template-columns:minmax(0,1fr)}}
+.live{display:inline-flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--amber);animation:pulse 1.2s infinite}
+.dot.done{background:var(--green);animation:none}
+@keyframes pulse{50%{opacity:.3}}
+@media(prefers-reduced-motion:reduce){.dot{animation:none}}
+/* step 3 */
+.verdict{border-radius:14px;padding:18px 20px;margin-bottom:18px;border:2px solid currentColor}
+.verdict h2{margin:0 0 4px;font-size:28px}
+.verdict p{margin:0;color:var(--ink)}
+.v-human{color:var(--green)}.v-ai,.v-failing{color:var(--red)}.v-gaining{color:var(--amber)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:12px;margin-bottom:18px}
+.stats div{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--bg)}
+.stats b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stats span{font-size:14px;color:var(--mut)}
+.qcard{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;background:var(--bg)}
+.qcard h3{font-size:16px}
+.lines{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:15px;margin:8px 0}
+.lines dt{color:var(--mut)}
+.lines dd{margin:0}
+.chip{display:inline-block;padding:1px 9px;margin:0 4px 4px 0;border-radius:999px;border:1.5px solid var(--line);font-size:14px}
+.chip.m{border-color:var(--green);background:color-mix(in srgb,var(--green) 16%,transparent);font-weight:700}
+.chip.g{border-style:dashed;border-color:var(--mut)}
+.chip.t{border-color:var(--red);background:color-mix(in srgb,var(--red) 13%,transparent);font-weight:700}
+.tag{font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;border:1.5px solid currentColor;white-space:nowrap}
+.why{font-size:14px;color:var(--mut);margin:6px 0 0}
+.pts{font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mut);margin:0 0 14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<svg class="stitch" aria-hidden="true" preserveAspectRatio="none">
+  <defs>
+    <pattern id="xs" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></pattern>
+    <pattern id="motif" width="96" height="44" patternUnits="userSpaceOnUse">
+      <g fill="url(#xs)"><rect x="0" y="0" width="96" height="6"/><rect x="0" y="38" width="96" height="6"/></g>
+      <g class="r" fill="url(#xs)"><path d="M48 8l14 14-14 14-14-14z"/><rect x="12" y="18" width="12" height="8"/><rect x="72" y="18" width="12" height="8"/></g>
+    </pattern>
+  </defs>
+  <rect width="100%" height="44" fill="url(#motif)"/>
+</svg>
+<main class="wrap">
+  <h1>Twin check: try it</h1>
+  <p class="lede">Play one of six made-up people in a bond check. Their partner, played by an AI from real shared memories, answers the same 5 questions at the same time. Your twin, a model that has seen only your internet activity, guesses your answers. To pass, you have to match your partner on personal details your twin couldn't guess. <a href="/">Back to the simulation</a></p>
+  <p class="hint" id="config"></p>
+
+  <!-- step 1: choose -->
+  <section class="panel" id="step1" aria-labelledby="h1s">
+    <h2 id="h1s">1. Who are you?</h2>
+    <div class="pairs" id="pairs"></div>
+    <div class="modes" role="radiogroup" aria-label="How you play">
+      <label class="mode"><input type="radio" name="mode" value="real" checked><span><b>As the real person</b><span class="hint">You get their memories with their partner. You should pass.</span></span></label>
+      <label class="mode"><input type="radio" name="mode" value="impostor"><span><b>As an impostor</b><span class="hint">You only get their internet activity, like an attacker or an AI on their phone. Try to fool it.</span></span></label>
+    </div>
+    <div class="row"><button id="start" disabled>Start</button><span class="hint" id="startStatus" role="status"></span></div>
+  </section>
+
+  <!-- step 2: play -->
+  <section id="step2" hidden>
+    <div class="play">
+      <aside class="panel brief" aria-labelledby="briefTitle">
+        <p class="hint" id="whoami"></p>
+        <h2 id="briefTitle"></h2>
+        <ul id="briefLines"></ul>
+      </aside>
+      <section class="panel" aria-labelledby="h2s">
+        <h2 id="h2s">2. Answer</h2>
+        <p class="hint"><span class="live"><span class="dot" id="dot"></span><span id="partnerStatus"></span></span> Give up to 3 short answers per question, the way this person would. Specific beats generic: "cake" proves nothing, "Gran's lemon curd" does.</p>
+        <form id="answers"></form>
+      </section>
+    </div>
+  </section>
+
+  <!-- step 3: result -->
+  <section class="panel" id="step3" hidden aria-labelledby="verdictTitle">
+    <div class="verdict" id="verdict"><h2 id="verdictTitle"></h2><p id="verdictText"></p></div>
+    <div class="stats" id="stats"></div>
+    <div class="legend">
+      <span><span class="chip m">green</span> a specific match with your partner (counts)</span>
+      <span><span class="chip g">dashed</span> the same, but generic (doesn't count)</span>
+      <span><span class="chip t">red</span> your twin predicted it</span>
+    </div>
+    <div id="cards"></div>
+    <div class="row" style="margin-top:8px">
+      <button id="again">Play again (new questions)</button>
+      <button class="alt" id="flip"></button>
+      <button class="alt" id="choose">Choose someone else</button>
+    </div>
+    <p class="hint" id="judges" style="margin-top:12px"></p>
+  </section>
+</main>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const first = (name) => name.split(" ")[0];
+let choice = null, round = null, last = null;
+
+const api = async (path, body) => {
+  const res = await fetch(path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {});
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+};
+const show = (step) => ["step1", "step2", "step3"].forEach((s) => ($(s).hidden = s !== step));
+const mode = () => document.querySelector('input[name="mode"]:checked').value;
+
+// ---- step 1 ----
+async function load() {
+  try {
+    const { pairs, config, problem } = await api("/api/demo/options");
+    $("pairs").innerHTML = pairs.map((p) => `<div class="pair"><h3>${esc(p.label)}</h3><div class="who">${[["a", p.a, p.b, p.relA], ["b", p.b, p.a, p.relB]].map(([side, me, other, rel]) =>
+      `<label><input type="radio" name="who" value="${p.id}|${side}"><span><b>Play ${esc(me.name)}</b><span>Partner: ${esc(first(other.name))}, your ${esc(rel)}. ${esc(me.about)}</span></span></label>`).join("")}</div></div>`).join("");
+    $("pairs").addEventListener("change", (e) => { if (e.target.name === "who") { choice = e.target.value; $("start").disabled = Boolean(problem); } });
+    const c = config, mock = Object.values(c).some((x) => x.provider === "mock");
+    $("config").innerHTML = `AI: ${esc(c.player.provider === "mock" ? "mock" : `${c.player.provider} ${c.player.model}`)} plays your partner and your twin; ${esc(c.judge.provider === "mock" ? "mock" : `${c.judge.model}`)} judges.` +
+      (mock ? " Mock answers are word-picking, only for testing." : "") + (problem ? ` <span class="err">${esc(problem)}</span>` : "");
+  } catch (e) {
+    $("config").innerHTML = '<span class="err">The demo needs the local server: run <code>node twin/server.mjs</code> and open http://localhost:8790/demo.</span>';
+  }
+}
+
+async function start() {
+  if (!choice) return;
+  const [pair, side] = choice.split("|");
+  $("start").disabled = true; $("startStatus").textContent = "Picking questions…";
+  try {
+    round = await api("/api/demo/start", { pair, side, mode: mode() });
+    last = { pair, side, mode: mode() };
+    renderPlay();
+    $("startStatus").textContent = "";
+  } catch (e) { $("startStatus").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  finally { $("start").disabled = false; }
+}
+
+// ---- step 2 ----
+function renderPlay() {
+  const r = round, P = first(r.partner.name);
+  $("whoami").innerHTML = `You are <b>${esc(r.you.name)}</b>${r.mode === "impostor" ? " (impostor)" : ""}. ${esc(P)} is your ${esc(r.partner.relation)}.`;
+  $("briefTitle").textContent = r.brief.title;
+  $("briefLines").innerHTML = r.brief.lines.map((l) => `<li>${esc(l)}</li>`).join("");
+  $("dot").className = "dot";
+  $("partnerStatus").textContent = `${P} is answering the same questions right now.`;
+  $("answers").innerHTML = r.questions.map((q, i) => `<div class="qa"><b>${i + 1}. ${esc(q.text)}</b><div class="three">${[0, 1, 2].map((k) =>
+    `<input type="text" name="q${i}a${k}" maxlength="60" autocomplete="off" aria-label="Question ${i + 1}, answer ${k + 1}">`).join("")}</div></div>`).join("") +
+    `<div class="row"><button type="submit">Send my answers</button><span class="hint" id="sendStatus" role="status"></span></div>`;
+  show("step2");
+  $("answers").querySelector("input").focus();
+  window.scrollTo({ top: $("step2").offsetTop - 12, behavior: "smooth" });
+}
+
+$("answers").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = $("answers").elements, btn = $("answers").querySelector("button");
+  const answers = round.questions.map((_, i) => [0, 1, 2].map((k) => f[`q${i}a${k}`].value.trim()));
+  btn.disabled = true; $("sendStatus").textContent = "Judging…";
+  try {
+    const res = await api("/api/demo/finish", { id: round.id, answers });
+    $("dot").className = "dot done";
+    renderResult(res);
+  } catch (err) {
+    $("sendStatus").innerHTML = `<span class="err">${esc(err.message)}</span>`;
+    btn.disabled = false;
+  }
+});
+
+// ---- step 3 ----
+const VERDICT = {
+  human: ["Passed: human", (r) => `You matched ${first(r.partner)} on ${r.matches} of 5 personal details, enough to prove the bond in a single check.`],
+  gaining: ["Not proven yet", (r) => `You matched ${first(r.partner)} on ${r.matches} of 5. That's on the way, but one check isn't enough: proof would need a few more checks with people who know you.`],
+  failing: ["Failed", (r) => `You matched ${first(r.partner)} on only ${r.matches} of 5 personal details. Someone who doesn't share this life loses points with every miss.`],
+  ai: ["Called AI", (r) => `Your twin predicted ${r.twinHits} of your 5 answers. Answers that can be guessed from someone's internet activity are what an AI on their phone would give.`],
+};
+const CASE = {
+  human: ["human signal", "st-h", "You matched your partner on something your twin didn't guess: an offline, shared detail."],
+  ai: ["AI signal", "st-a", "Your twin guessed this answer from your internet activity, and your partner didn't say it."],
+  none: ["no signal", "st-n", ""],
+};
+
+function renderResult(r) {
+  const f = (x) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`;
+  const [title, text] = VERDICT[r.verdict];
+  $("verdict").className = `verdict v-${r.verdict}`;
+  $("verdictTitle").textContent = title;
+  $("verdictText").textContent = text(r) + (r.mode === "impostor" && r.verdict !== "human" ? " The impostor was caught." : r.mode === "impostor" ? " You fooled it this time: try again, the questions change." : "");
+  $("stats").innerHTML = `
+    <div><b>${r.matches}/5</b><span>personal matches with ${esc(first(r.partner))}: ${f(r.partnerHalf)} points (proof needs ${r.tau.toFixed(2)})</span></div>
+    <div><b>${r.twinHits}/5</b><span>answers your twin predicted: ${f(r.twinHalf)} (called AI at −${r.tau.toFixed(2)})</span></div>`;
+  const chips = (xs, cls) => xs.filter(Boolean).map((x) => `<span class="chip ${cls(x)}">${esc(x)}</span>`).join("") || '<span class="hint">no answer</span>';
+  $("cards").innerHTML = r.rows.map((row, i) => {
+    const mp = row.match.pair, tp = row.twinHit.pair, gen = row.match.kind === "generic";
+    const mine = (x) => [mp && x === mp[0] ? (row.match.counts ? "m" : gen ? "g" : "") : "", tp && x === tp[0] ? "t" : ""].join(" ");
+    const theirs = (x) => (mp && x === mp[1] ? (row.match.counts ? "m" : gen ? "g" : "") : "");
+    const twins = (x) => (tp && x === tp[1] ? "t" : "");
+    const [label, , why] = CASE[row.case];
+    const extra = gen && !row.match.counts ? `Same answer as ${first(r.partner)}, but generic: anyone could guess it, so it doesn't count.` : "";
+    return `<div class="qcard"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${i + 1}. ${esc(row.question)}</h3>
+        <span class="row" style="gap:8px"><span class="tag ${row.case === "human" ? "v-human" : row.case === "ai" ? "v-ai" : ""}">${label}</span><span class="pts">partner ${f(row.points.partner)} · twin ${f(row.points.twin)}</span></span></div>
+      <dl class="lines"><dt>You</dt><dd>${chips(row.yours, mine)}</dd><dt>${esc(first(r.partner))}</dt><dd>${chips(row.partner, theirs)}</dd><dt>Your twin</dt><dd>${chips(row.twin, twins)}</dd></dl>
+      ${why || extra ? `<p class="why">${esc([why, extra].filter(Boolean).join(" "))}</p>` : ""}</div>`;
+  }).join("");
+  $("flip").textContent = r.mode === "real" ? "Now try as an impostor" : "Now play as the real person";
+  $("judges").textContent = `Judged by ${r.judges.models.join(" + ")}${r.judges.disputes ? `; ${r.judges.disputes} disagreements settled by a referee` : ""}${r.judges.warning ? ` (${r.judges.warning.split(":")[0]})` : ""}. ${Math.round(r.ms / 1000)} s.`;
+  show("step3");
+  window.scrollTo({ top: $("step3").offsetTop - 12, behavior: "smooth" });
+}
+
+async function replay(newMode) {
+  const m = newMode ?? last.mode;
+  document.querySelector(`input[name="mode"][value="${m}"]`).checked = true;
+  $("again").disabled = $("flip").disabled = true;
+  try { round = await api("/api/demo/start", { ...last, mode: m }); last.mode = m; renderPlay(); }
+  catch (e) { $("judges").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  finally { $("again").disabled = $("flip").disabled = false; }
+}
+$("start").addEventListener("click", start);
+$("again").addEventListener("click", () => replay());
+$("flip").addEventListener("click", () => replay(last.mode === "real" ? "impostor" : "real"));
+$("choose").addEventListener("click", () => { show("step1"); window.scrollTo({ top: 0, behavior: "smooth" }); });
+load();
+</script>
+</body>
+</html>

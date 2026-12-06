@@ -10,6 +10,7 @@ import { cleanAnswers } from "./live/prompts.mjs";
 import { cleanVerdicts, judge } from "./live/judge.mjs";
 import { publicConfig } from "./live/config.mjs";
 import { cleanProfile, finishDuel, startDuel } from "./live/duel.mjs";
+import { finishDemo, startDemo } from "./live/demo.mjs";
 import { readFileSync } from "node:fs";
 
 const wts = weights(DEFAULTS), tau = threshold(DEFAULTS);
@@ -174,6 +175,24 @@ test("you vs AI: a round on mock: the control matches you, people who don't know
   assert.equal(by("guesser").matches, 0);
   assert.ok(r.people.every((p) => p.answers.length === 5 && p.rows.length === 5));
   assert.equal(r.twin.hits.length, 5);
+});
+
+test("demo: the real person passes, an impostor with only internet activity is caught (mock)", async () => {
+  // mock players answer with words from what they know; answering with the partner's own mock answers = remembering the same things
+  const real = startDemo({ pair: "friends", side: "a", mode: "real", env: MOCK, seed: 3 });
+  assert.equal(real.brief.lines.length > 10, true, "the real person sees the shared memories");
+  const { mockPlayer } = await import("./live/prompts.mjs");
+  const partnerSays = mockPlayer({ kind: "human", me: "jack", other: "emma" }, 5).answers;
+  const r = await finishDemo(real.id, partnerSays.map((a) => [a[0], "", ""]));
+  assert.equal(r.matches, 5);
+  assert.equal(r.verdict, "human");
+  // the impostor sees only the internet activity; answering from it is exactly what the twin predicts
+  const fake = startDemo({ pair: "friends", side: "a", mode: "impostor", env: MOCK, seed: 3 });
+  assert.match(fake.brief.title, /internet activity/);
+  const { mockTwin } = await import("./live/prompts.mjs");
+  const f = await finishDemo(fake.id, mockTwin({ me: "emma" }, 5).guesses);
+  assert.equal(f.verdict, "ai");
+  await assert.rejects(finishDemo(fake.id, []), /expired/);
 });
 
 test("you vs AI: the profile is cleaned", () => {

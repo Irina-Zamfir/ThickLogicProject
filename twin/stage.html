@@ -74,6 +74,31 @@ p{margin:0 0 .6em;max-width:46em}
 .whotag.human{background:var(--green)}.whotag.ai{background:var(--red)}
 .judged .whotag{opacity:1}
 
+/* live, mid-talk: cards, hidden typing, the reveal */
+.live{display:flex;flex-direction:column;min-height:0}
+.live h2{font-size:1.4em;margin:0 0 .3em}
+.live .lead{font-size:.8em;margin:0}
+.live .knows{font-size:.62em;color:var(--mut);margin:.35em 0 0;padding-left:1.1em}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:1.6vw;margin-top:1em;flex:1;min-height:0;max-height:12em}
+.card{border:.14em solid var(--line);border-radius:.8em;background:var(--panel);padding:1em 1.2em;font:inherit;color:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;text-align:center;transition:opacity .4s,border-color .3s,transform .3s}
+.card:hover{border-color:var(--ink);transform:translateY(-.15em)}
+.card .num{font-size:2.6em;font-weight:700;color:var(--mut)}
+.lin{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.6vw;margin-top:.4em}
+.lin .who{font-size:.86em}
+.live input{font:inherit;font-size:.82em;width:100%;padding:.35em .65em;border:.12em solid var(--line);border-radius:.5em;background:var(--bg);color:var(--ink);margin-top:.4em;user-select:text;cursor:text}
+.live input:focus{outline:none;border-color:var(--ink)}
+.live input.hide{-webkit-text-security:disc}
+.who.rm{border-style:dashed}
+.rm .dot{background:transparent;border:.14em dashed var(--mut)}
+.lrow{display:flex;gap:1em;align-items:center;margin-top:.9em;flex-wrap:wrap}
+.lbtn{font:inherit;font-weight:700;font-size:.66em;padding:.5em 1.3em;border-radius:999px;border:.14em solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+.lbtn.ghost{background:transparent;color:var(--ink)}
+.lbtn:disabled{opacity:.35;cursor:default}
+.lnote{font-size:.58em;color:var(--mut)}
+.lerr{font-size:.7em;color:var(--red);font-weight:700}
+.wait{font-size:1em;font-weight:700;margin-top:1.5em;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+
 /* running tally */
 .tally{display:grid;grid-template-columns:1fr 1fr;gap:2.2vw;margin-top:.8em;font-size:.7em}
 .tally div{display:flex;align-items:center;gap:.6em}
@@ -839,6 +864,98 @@ function build() {
       <p class="ex in d2">Everything online about ${esc(J)}, and it still doesn't know what ${esc(J)} and ${esc(V)} lived through together.</p>`;
   });
 
+  // live: two presenters do one question for real (twin/me.json's person joins, their partner vouches).
+  // The room picks the question; the AI already answered all three; the room guesses too; the judge decides.
+  const LV = { data: null, loading: false, pick: null, phase: "deal", res: null, err: null };
+  const box = () => $("live");
+  const liveStart = async () => {
+    Object.assign(LV, { data: null, loading: true, pick: null, phase: "deal", res: null, err: null });
+    liveRender();
+    try {
+      const r = await fetch("/api/stage/live", { method: "POST" }), d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      LV.data = d;
+    } catch (e) { LV.err = e.message || "The server didn't answer. Is node twin/server.mjs running?"; }
+    LV.loading = false;
+    liveRender();
+  };
+  const liveJudge = async () => {
+    const get = (side) => [...box().querySelectorAll(`input[data-side="${side}"]`)].map((i) => i.value.trim());
+    const answers = { joining: get("joining"), vouching: get("vouching"), room: get("room") };
+    LV.phase = "judging"; LV.err = null; liveRender();
+    try {
+      const r = await fetch("/api/stage/live/judge", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: LV.data.id, question: LV.pick, ...answers }) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      LV.res = d; LV.phase = "reveal";
+    } catch (e) { LV.err = e.message; LV.phase = "answer"; }
+    liveRender();
+    if (LV.phase === "reveal") { $("stage").classList.remove("judged"); setTimeout(() => $("stage").classList.add("judged"), 1100); }
+  };
+  function liveRender() {
+    const el = box(); if (!el) return;
+    const d = LV.data, A = d ? first(d.names[0]) : "", B = d ? first(d.names[1]) : "";
+    const err = LV.err ? `<p class="lerr">${esc(LV.err)}</p>` : "";
+    if (!d) { el.innerHTML = LV.loading ? `<p class="wait">Dealing three questions…</p>` : `${err}<div class="lrow"><button class="lbtn" data-act="again">Try again</button></div>`; return; }
+    if (LV.phase === "deal") {
+      el.innerHTML = `<h2 class="in">Live: ${esc(A)} joins, ${esc(B)} vouches.</h2>
+        <p class="lead in d1">Pick a question, any of the three. <b>An AI posing as ${esc(A)} is answering all three right now</b>, from everything public about ${esc(A)}:</p>
+        <ul class="knows in d1">${d.public.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
+        <div class="cards in d2">${d.questions.map((_, i) => `<button class="card" data-act="pick" data-i="${i}"><span class="num">${i + 1}</span></button>`).join("")}</div>
+        ${d.example ? `<p class="lnote">Example profile (twin/me.example.json): write yours in twin/me.json, or on the main page under You vs AI.</p>` : ""}`;
+      return;
+    }
+    const q = `<div class="q">${esc(d.questions[LV.pick])}</div>`;
+    if (LV.phase === "answer") {
+      const inputs = (side, hide, ph) => [0, 1, 2].map((i) => `<input data-side="${side}" class="${hide ? "hide" : ""}" autocomplete="off" spellcheck="false" placeholder="${ph} ${i + 1}">`).join("");
+      el.innerHTML = `${q}<div class="lin">
+          <div class="who"><h3><span class="dot"></span>${esc(A)}</h3><span class="role">joining · hidden while typing</span>${inputs("joining", true, "answer")}</div>
+          <div class="who v"><h3><span class="dot"></span>${esc(B)}</h3><span class="role">vouching · hidden while typing</span>${inputs("vouching", true, "answer")}</div>
+          <div class="who rm"><h3><span class="dot"></span>The room</h3><span class="role">shout your guesses, as if you were ${esc(A)}</span>${inputs("room", false, "guess")}</div></div>
+        <div class="lrow"><button class="lbtn" data-act="reveal">Reveal and judge</button><span class="lnote">Tab or Enter moves to the next box. Nobody looks at the other's answers.</span></div>${err}`;
+      el.querySelector("input")?.focus();
+      return;
+    }
+    if (LV.phase === "judging") { el.innerHTML = `${q}<p class="wait">The judge is comparing every answer with ${esc(B)}'s…</p>`; return; }
+    // the reveal: everyone's answers against the person vouching
+    const r = LV.res, v = r.verdicts, sp = (x) => x?.pairs?.find((p) => p.kind === "specific");
+    const vouchCls = (x) => cls(v.real.pairs, 1, x) || (v.fake ? cls(v.fake.pairs, 1, x) : "") || (v.room ? cls(v.room.pairs, 1, x) : "");
+    const col = (klass, name, role, xs, verdict) => `<div class="who ${klass} in d1"><h3><span class="dot"></span>${name}</h3>${role ? `<span class="role">${role}</span>` : ""}${xs ? chips(xs, (x) => cls(verdict?.pairs ?? [], 0, x)) + (verdict ? res(verdict) : "") : '<span class="mut">no answer</span>'}</div>`;
+    const real = sp(v.real), lines = [
+      real ? `${quote([real.pair[0]])} and ${quote([real.pair[1]])}: only ${esc(A)} and ${esc(B)} share it.` : v.real.counts ? `${esc(A)} and ${esc(B)} matched.` : `No personal match this time: one question alone never decides, it takes ${S.need.matches} of ${n}.`,
+      r.impostor ? `The AI read everything public about ${esc(A)} and still ${v.fake?.counts ? "got one: it happens, which is why it takes several questions and random checks" : "missed"}.` : `The AI didn't answer in time (${esc(r.aiError ?? "")}).`,
+      r.room ? (v.room?.counts ? "Someone in the room got one: a good friend, maybe?" : "And nobody in this room could say it either.") : "",
+    ].filter(Boolean).join(" ");
+    el.innerHTML = `${q}<div class="quad">
+        ${col("", esc(A), "joining", r.joining, v.real)}
+        <div class="who v in d1"><h3><span class="dot"></span>${esc(B)}</h3><span class="role">vouching</span>${chips(r.vouching, vouchCls)}</div>
+        ${col("ai", `AI posing as ${esc(A)}`, "answered before you picked", r.impostor, v.fake)}
+        ${col("rm", "The room", "", r.room, v.room)}</div>
+      <p class="why">${lines}</p>
+      <div class="lrow"><span class="lnote">${r.local ? "The AI judge couldn't be reached, so only identical answers counted." : `Judged by ${esc(r.judges.join(" + "))}, just now.`}</span><button class="lbtn ghost" data-act="again">Another question</button></div>`;
+  }
+  add(() => `<div class="tag"><span>Live · right now</span><span>One question, for real</span></div><div id="live" class="live grow"></div>`, {
+    show: () => {
+      const el = box();
+      // clicks and typing here drive the round, not the slides
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const b = e.target.closest("[data-act]"); if (!b) return;
+        if (b.dataset.act === "pick") { LV.pick = Number(b.dataset.i); LV.phase = "answer"; liveRender(); }
+        else if (b.dataset.act === "reveal") liveJudge();
+        else if (b.dataset.act === "again") liveStart();
+      });
+      el.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" || !(e.target instanceof HTMLInputElement)) return;
+        e.preventDefault();
+        const all = [...el.querySelectorAll("input")], k = all.indexOf(e.target);
+        if (k < all.length - 1) all[k + 1].focus(); else liveJudge();
+      });
+      LV.data || LV.loading ? liveRender() : liveStart();
+    },
+    foot: () => "Live: typed on stage just now, judged by AI. Nothing here is recorded.",
+  });
+
   // 7. after joining: random checks, on every link, all year
   add(() => {
     const CK = [[0.9, "Tue 14:37"], [2.4, "Sat 09:12"], [3.4, "Thu 22:05"], [5.6, "Mon 07:48"], [7.2, "Fri 18:20"], [9.5, "Sun 11:03"], [11.2, "Wed 16:41"]];
@@ -1076,6 +1193,7 @@ function prev() {
 }
 addEventListener("keydown", (e) => {
   if (e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLButtonElement) return;  // typing on the live slide
   if (["ArrowRight", " ", "PageDown", "Enter", "ArrowDown"].includes(e.key)) { e.preventDefault(); next(); }
   else if (["ArrowLeft", "PageUp", "Backspace", "ArrowUp"].includes(e.key)) { e.preventDefault(); prev(); }
   else if (e.key === "Home") go(0, false);

@@ -303,6 +303,31 @@ test("live: a missing key is reported before any call", async () => {
   assert.ok(!JSON.stringify(publicConfig({ TWIN_PROVIDER: "groq", GROQ_API_KEY: "secret" })).includes("secret"));
 });
 
+test("stage live: three questions dealt, then the presenters, the AI and the room judged (mock)", async () => {
+  const { startLive, judgeLive } = await import("./live/stage.mjs");
+  const profile = { name: "Ana Pop", public: ["Instagram: hikes in the Apuseni", "Strava: Sunday runs"], partner: { name: "Bo Ionescu", relation: "friend" } };
+  const d = startLive({ profile, env: MOCK, seed: 3 });
+  assert.equal(d.questions.length, 3);
+  assert.deepEqual(d.names, ["Ana Pop", "Bo Ionescu"]);
+  await assert.rejects(judgeLive(d.id, { question: 0, joining: ["", "", ""], vouching: ["x"] }), /Both Ana Pop and Bo Ionescu/);
+  await assert.rejects(judgeLive("gone", { question: 0 }), /expired/);
+  const r = await judgeLive(d.id, { question: 1, joining: ["the blue tent", "pancakes", ""], vouching: ["The Blue Tent", "", ""], room: ["pizza", "", ""] });
+  assert.equal(r.verdicts.real.counts, true);
+  assert.equal(r.verdicts.room.counts, false);
+  assert.equal(r.impostor.length, 3);
+  // no guesses from the room: no room column
+  const r2 = await judgeLive(d.id, { question: 2, joining: ["a"], vouching: ["b"] });
+  assert.equal(r2.room, null);
+  assert.equal(r2.verdicts.room, undefined);
+  // on stage with no AI reachable: the AI's column says so, and only identical answers count
+  const off = startLive({ profile, env: { TWIN_PROVIDER: "groq" }, seed: 3 });
+  const r3 = await judgeLive(off.id, { question: 0, joining: ["blue tent", "x", ""], vouching: ["Blue tent", "", ""] });
+  assert.equal(r3.local, true);
+  assert.equal(r3.impostor, null);
+  assert.match(r3.aiError, /GROQ_API_KEY/);
+  assert.equal(r3.verdicts.real.counts, true);
+});
+
 test("gateway: after a year, real people are trusted and fakes blocked (the stage's world 4)", async () => {
   const { buildWorld } = await import("./core/world.mjs");
   const { simulate } = await import("./core/sim.mjs");

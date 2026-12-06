@@ -14,6 +14,9 @@
 //   check: "first" (the first person is joining and has no twin yet) or "random" (a later check; everyone has a twin)
 //   GET  /stage               the stage demo: a saved, judged round revealed question by question (no AI calls)
 //   GET  /api/stage[?example] the recorded round (or the example), POST /api/stage/save {"id","public"} records one
+//   POST /api/stage/live      the live slide: deals 3 questions (twin/me.json's person joins, their partner vouches);
+//                             the AI posing as the joiner starts answering all three at once
+//   POST /api/stage/live/judge {"id","question","joining","vouching","room"}: the judge's verdicts (exact match if the AI is down)
 import { createServer } from "node:http";
 import { existsSync, readFileSync } from "node:fs";
 import { SCENARIOS, runCheck } from "./live/check.mjs";
@@ -21,7 +24,7 @@ import { publicConfig } from "./live/config.mjs";
 import { CAST } from "./live/prompts.mjs";
 import { RELATIONS, finishDuel, getDuel, loadProfile, roster, saveProfile, startDuel } from "./live/duel.mjs";
 import { demoOptions, finishDemo, finishPair, finishedPair, startDemo, startPair } from "./live/demo.mjs";
-import { buildStage, loadStage, saveStage } from "./live/stage.mjs";
+import { buildStage, judgeLive, loadStage, saveStage, startLive } from "./live/stage.mjs";
 
 const PORT = Number(process.env.PORT || 8790);
 const here = (f) => new URL(f, import.meta.url);
@@ -97,6 +100,15 @@ createServer(async (req, res) => {
       try { const round = await buildStage({ ...f, publicLines }); saveStage(round); return json(200, { ok: true, summary: round.summary }); }
       catch (e) { return json(502, { error: e.message }); }
       finally { busy = false; }
+    }
+    if (url.pathname === "/api/stage/live" && req.method === "POST") {
+      try { const { profile, example } = loadProfile(); return json(200, startLive({ profile, example })); }
+      catch (e) { return json(400, { error: e.message }); }
+    }
+    if (url.pathname === "/api/stage/live/judge" && req.method === "POST") {
+      const { id, ...answers } = await readBody();
+      try { return json(200, await judgeLive(id, answers)); }
+      catch (e) { return json(400, { error: e.message }); }
     }
     if (url.pathname === "/api/duel/profile" && req.method === "GET") return json(200, profileView());
     if (url.pathname === "/api/duel/profile" && req.method === "PUT") {

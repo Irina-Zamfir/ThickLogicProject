@@ -128,12 +128,18 @@ Tried on Groq, as Emma with Jack:
 - impostor, answering from her online activity: 0 of 5 matches and 4 of 5 twin hits, so it failed.
 
 ## On stage: a round that's already judged
-A live check takes too long for a 5-minute talk. Open **http://localhost:8790/stage** instead: it plays back a round that was recorded and judged before the talk, one question at a time. It makes no AI calls, so nothing can be slow or fail on stage.
+A live check takes too long for a 5-minute talk. Open **http://localhost:8790/stage** instead: it plays back a round that was recorded and judged before the talk, one question at a time. Apart from the one live slide (a single question, with its own fallbacks), it makes no AI calls, so nothing can be slow or fail on stage.
 
 The slides:
 1. the cast: the person joining, the person vouching for them, and an AI posing as the joining person, with what is public about them;
 2. the 5 questions of the joining check, with the three sets of answers side by side; the matches light up and the score adds up. There is no twin yet: it is built only after someone passes, from their activity in the apps they use. The order is picked from the round's own judgements: first, three questions the real person passes, the one with the most personal matches first, then the other two. Each slide says which shared memory counted and what the AI got wrong. A strip under the answers shows the three outcomes an answer can have at joining (personal match, a match anyone could say, no match) and marks where the real person and the AI landed;
 3. who gets in;
+   - **live, one question for real** (the only slide that calls AI). The person in `twin/me.json` joins and the partner named in it vouches: two of you on stage. If there's no `me.json`, the example profile is used (Matt and Josh). The slide works like this:
+     1. It deals three face-down question cards, and the room picks one. The AI posing as the joining person starts answering all three as soon as the cards are dealt, from the `public` lines in `me.json`, so it has answered before anyone chooses.
+     2. Both of you type 3 answers into boxes that hide what's typed. The room shouts its own guesses as if it were the joining person, and those are typed in plain.
+     3. The judge compares the joining person, the AI and the room with the person vouching.
+
+     If the AI can't answer within 30 seconds, its column says so. If the judge can't answer within 45 seconds, only identical answers count, and the slide says that too. Nothing is saved. Clicks and keys inside the round drive the round, while → still moves on when no box has focus;
 4. random checks: after joining, every link gets checked again at random times, all year;
 5. the twin: it didn't exist at joining. On the random checks it guesses first, and it predicts an AI answering as the person but not the person. Four random-check cases follow, with the twin's guesses in a fourth column:
    - **the AI fits the twin**, 2 examples: the twin predicted the AI's answers, which is the AI signal. Examples with specific twin hits come first;

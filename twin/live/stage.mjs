@@ -7,8 +7,9 @@
 // A recorded round (stage-data/round.json) holds real people's answers and is git-ignored; the example
 // (stage-data/example.json, made-up people) is committed. Make the example again with: node twin/stage.mjs example
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { chatJSON } from "./llm.mjs";
-import { STYLE, answersShape, cleanAnswers, fromLines, list, numbered, twinPrompt, whoIsWho } from "./prompts.mjs";
+import { STYLE, answersShape, cleanAnswers, fromLines, list, numbered, pickQuestions, twinPrompt, whoIsWho } from "./prompts.mjs";
 import { judge } from "./judge.mjs";
 import { needed, relationLabel } from "./demo.mjs";
 import { DEFAULTS, threshold, weights } from "../core/score.mjs";
@@ -71,6 +72,48 @@ export async function buildStage({ questions, names, relation, answers, publicLi
     },
     models: { player: fake.model, twin: twin.model, judges: judged.models, warning: judged.warning ?? null },
   };
+}
+
+// ---- live, mid-talk: one question, two presenters, the AI and the room ------------------------------------
+// The person in twin/me.json joins, their partner vouches (or the example profile, Matt and Josh). Three
+// question cards are dealt; the AI posing as the joining person answers all three from their public lines
+// right away, before the room picks one. Then both presenters type, the room shouts its guesses, and the
+// judge compares each with the vouching person. If the AI can't be reached in time, an exact-match judge
+// decides instead and the answer says so.
+const lives = new Map();
+const within = (p, ms, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${what} took longer than ${ms / 1000} s`)), ms).unref?.())]);
+const three = (xs) => Array.from({ length: 3 }, (_, i) => String(xs?.[i] ?? "").trim().slice(0, 80));
+
+export function startLive({ profile, example = false, env, seed = Date.now() % 100000 } = {}) {
+  const nA = profile.name, nB = profile.partner.name, relation = profile.partner.relation, rel = relationLabel(relation);
+  // the history and recent questions: the ones only shared life can answer
+  const questions = pickQuestions(relation, { a: nA, b: nB }, seed).slice(1, 4);
+  const pending = chatJSON({ role: "player", ...impostorPrompt({ name: nA, other: nB, relation: rel, publicLines: profile.public, questions }),
+    validate: cleanAnswers("answers", questions.length), mock: () => ({ answers: fromLines(profile.public, questions.length) }), env });
+  pending.catch(() => {});  // reported when judging
+  const id = randomUUID();
+  lives.set(id, { questions, pending, names: [nA, nB], env });
+  setTimeout(() => lives.delete(id), 3_600_000).unref?.();
+  return { id, names: [nA, nB], relation: rel, public: profile.public.slice(0, 3), example, questions: questions.map((q) => q.text) };
+}
+
+export async function judgeLive(id, { question, joining, vouching, room } = {}) {
+  const s = lives.get(id);
+  if (!s) throw new Error("This live round has expired: reload the slide.");
+  const i = Number(question);
+  if (!(i >= 0 && i < s.questions.length)) throw new Error("Pick one of the three questions.");
+  const [nA, nB] = s.names, q = s.questions[i].text;
+  let impostor = null, aiError = null;
+  try { impostor = three((await within(s.pending, 30_000, "The AI")).data[i]); } catch (e) { aiError = e.message; }
+  const A = three(joining), B = three(vouching), Rm = three(room);
+  if (!A.some(Boolean) || !B.some(Boolean)) throw new Error(`Both ${nA} and ${nB} need to answer.`);
+  const sides = [["real", A], ["fake", impostor], ["room", Rm.some(Boolean) ? Rm : null]].filter(([, x]) => x);
+  const comps = sides.map(([, a]) => ({ question: q, a, b: B, who: [nA, nB] }));
+  let judged, local = false;
+  try { judged = await within(judge(comps, { env: s.env }), 45_000, "The judge"); }
+  catch { judged = await judge(comps, { env: { TWIN_PROVIDER: "mock" } }); local = true; }
+  const verdicts = Object.fromEntries(sides.map(([k], j) => [k, judged.verdicts[j]]));
+  return { question: q, joining: A, vouching: B, impostor, room: sides.some(([k]) => k === "room") ? Rm : null, verdicts, judges: local ? ["exact match only"] : judged.models, local, aiError };
 }
 
 export function saveStage(round, { asExample = false } = {}) {

@@ -5,10 +5,16 @@ import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 
 const ENV_FILE = new URL("../.env", import.meta.url);
-/** twin/.env, read fresh each time (so edits apply without a restart); real environment variables win. */
+const ROOT_ENV = new URL("../../.env", import.meta.url); // the project's own .env: only the AI keys are taken from it
+const ROOT_KEYS = ["GROQ_API_KEY", "OPENROUTER_API_KEY"];
+const read = (f) => (existsSync(f) ? parseEnv(readFileSync(f, "utf8")) : {});
+const filled = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => String(v ?? "").trim() !== ""));
+
+/** twin/.env, read fresh each time (so edits apply without a restart), over the AI keys in the project's .env;
+ *  real environment variables win. Empty values ("GROQ_API_KEY=") count as not set. */
 export function currentEnv() {
-  const file = existsSync(ENV_FILE) ? parseEnv(readFileSync(ENV_FILE, "utf8")) : {};
-  return { ...file, ...process.env };
+  const root = filled(read(ROOT_ENV)), keys = Object.fromEntries(ROOT_KEYS.filter((k) => root[k]).map((k) => [k, root[k]]));
+  return { ...keys, ...filled(read(ENV_FILE)), ...filled(process.env) };
 }
 
 export const PROVIDERS = {
@@ -33,7 +39,7 @@ export function roleConfig(role, env = currentEnv()) {
 
 function problemWith(provider, p, model, key) {
   if (!model) return `Set TWIN_MODEL (or the role's model) in twin/.env: ${provider} has no default model`;
-  if (p.needsKey && !key) return `Set ${p.keyVar} in twin/.env`;
+  if (p.needsKey && !key) return `Set ${p.keyVar} in twin/.env (or the project's .env)`;
   return null;
 }
 

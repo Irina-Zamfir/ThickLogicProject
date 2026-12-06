@@ -96,6 +96,9 @@ p{margin:0 0 .6em;max-width:46em}
 .lbtn:disabled{opacity:.35;cursor:default}
 .lnote{font-size:.58em;color:var(--mut)}
 .lerr{font-size:.7em;color:var(--red);font-weight:700}
+.aist{font-size:.62em;font-weight:700;padding:.3em .9em;border-radius:999px;border:.12em solid var(--line);color:var(--mut);white-space:nowrap}
+.aist.answering{animation:pulse 1.2s ease-in-out infinite}
+.aist.answered{color:var(--ink);border-color:var(--red)}
 .wait{font-size:1em;font-weight:700;margin-top:1.5em;animation:pulse 1.2s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.35}}
 
@@ -274,7 +277,7 @@ p{margin:0 0 .6em;max-width:46em}
 .hook h2{margin:.5em 0 0;color:var(--red)}
 .idea h1{font-size:2.1em}
 .idea h1 em{font-style:normal;color:var(--red)}
-.idea .lead{font-size:.8em;max-width:52em}
+.idea .lead{font-size:.8em;max-width:none}
 .idea .q{font-size:1.2em;margin:.6em 0 .45em}
 .idea .trio{align-items:start}
 .idea .why{font-size:.72em;margin-top:.9em}
@@ -316,7 +319,7 @@ p{margin:0 0 .6em;max-width:46em}
 </svg>
 <main id="stage" aria-live="polite"></main>
 <div class="foot"><span id="about"></span><span class="prog" id="prog"></span></div>
-<div class="help" id="help">→ / space / click: next (on the network slide, the next step of the year) · ← : back · F: full screen · T: light or dark · E: example round · ?: this help · add ?pitch to the address for the 5-minute pitch, ?short for the talk without detail slides</div>
+<div class="help" id="help">→ / space / click: next (on the network slide, the next step of the year) · ← : back · F: full screen · T: light or dark · E: example round · ?: this help · add ?pitch to the address for the 5-minute pitch (&amp;rehearse to practise the live round on other questions), ?short for the talk without detail slides</div>
 
 <script type="module">
 // The network slide runs the same simulation as the main page (core/*.mjs), in the browser.
@@ -878,7 +881,7 @@ function build() {
     return `<div class="tag"><span>The idea</span><span>${R.example === false ? "A real check" : "An example: made-up people"}</span></div>
       <div class="idea">
       <h1 class="in">Not what you know. <em>Who knows you.</em></h1>
-      <p class="lead in d1">${esc(J)} joins, and ${esc(V)}, ${esc(J)}'s ${esc(R.relation)} already on the app, vouches. They answer the same questions about their life together, separately. Only answers the two of them share count; passing takes ${S.need.matches} of ${n}.</p>
+      <p class="lead in d1">${esc(J)} wants to join; ${esc(V)}, already on the app, vouches. They answer the same questions about their life together, separately. Only answers they share count, and passing takes ${S.need.matches} of ${n}.</p>
       <div class="q in d2">${esc(iq.text)}</div>
       <div class="trio in d2">
         <div class="who"><h3><span class="dot"></span>${esc(J)}</h3><span class="role">joining</span>${chips(iq.joining, (x) => cls(iq.real.pairs, 0, x))}${res(iq.real)}</div>
@@ -942,18 +945,38 @@ function build() {
 
   // live: two presenters do one question for real (twin/me.json's person joins, their partner vouches).
   // The room picks the question; the AI already answered all three; the room guesses too; the judge decides.
-  const LV = { data: null, loading: false, pick: null, phase: "deal", res: null, err: null };
+  const LV = { data: null, loading: false, pick: null, phase: "deal", res: null, err: null, ai: "answering", t: 0 };
   const box = () => $("live");
+  // ?rehearse deals 3 other questions from the bank, so the real round's cards stay unrehearsed
+  const REHEARSE = new URLSearchParams(location.search).has("rehearse");
   const liveStart = async () => {
-    Object.assign(LV, { data: null, loading: true, pick: null, phase: "deal", res: null, err: null });
+    Object.assign(LV, { data: null, loading: true, pick: null, phase: "deal", res: null, err: null, ai: "answering" });
     liveRender();
     try {
-      const r = await fetch("/api/stage/live", { method: "POST" }), d = await r.json();
+      const r = await fetch(`/api/stage/live${REHEARSE ? "?rehearse" : ""}`, { method: "POST" }), d = await r.json();
       if (!r.ok) throw new Error(d.error);
       LV.data = d;
     } catch (e) { LV.err = e.message || "The server didn't answer. Is node twin/server.mjs running?"; }
     LV.loading = false;
     liveRender();
+    livePoll();
+  };
+  // the room sees the AI lock in its answers before anyone picks a card
+  const aiPill = () => {
+    if (!LV.data) return "";
+    const A = esc(first(LV.data.names[0]));
+    const text = LV.ai === "answered" ? `✓ The AI posing as ${A} has answered all three: locked in`
+      : LV.ai === "answering" ? `The AI posing as ${A} is answering all three…` : "The AI didn't answer: the round goes on without it";
+    return `<span class="aist ${LV.ai}">${text}</span>`;
+  };
+  const livePoll = async () => {
+    clearTimeout(LV.t);
+    if (!LV.data || LV.ai !== "answering" || !box()) return;
+    try { LV.ai = (await (await fetch(`/api/stage/live/status?id=${encodeURIComponent(LV.data.id)}`)).json()).ai ?? LV.ai; } catch {}
+    // only the pill changes: a full render would wipe what the presenters are typing
+    const pill = box()?.querySelector(".aist");
+    if (pill) pill.outerHTML = aiPill();
+    if (LV.ai === "answering") LV.t = setTimeout(livePoll, 1000);
   };
   const liveJudge = async () => {
     const get = (side) => [...box().querySelectorAll(`input[data-side="${side}"]`)].map((i) => i.value.trim());
@@ -975,9 +998,10 @@ function build() {
     if (!d) { el.innerHTML = LV.loading ? `<p class="wait">Dealing three questions…</p>` : `${err}<div class="lrow"><button class="lbtn" data-act="again">Try again</button></div>`; return; }
     if (LV.phase === "deal") {
       el.innerHTML = `<h2 class="in">Live: ${esc(A)} joins, ${esc(B)} vouches.</h2>
-        <p class="lead in d1">Pick a question, any of the three. <b>An AI posing as ${esc(A)} is answering all three right now</b>, from everything public about ${esc(A)}:</p>
+        <p class="lead in d1">Pick a question, any of the three. <b>An AI posing as ${esc(A)} answers all three before you pick</b>, from everything public about ${esc(A)}:</p>
         <ul class="knows in d1">${d.public.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
         <div class="cards in d2">${d.questions.map((_, i) => `<button class="card" data-act="pick" data-i="${i}"><span class="num">${i + 1}</span></button>`).join("")}</div>
+        <div class="lrow in d3">${aiPill()}${d.rehearse ? '<span class="lnote">Rehearsal: questions from the bank, never the 3 cards in twin/me.json.</span>' : ""}</div>
         ${d.example ? `<p class="lnote">Example profile (twin/me.example.json): write yours in twin/me.json, or on the main page under You vs AI.</p>` : ""}`;
       return;
     }
@@ -988,7 +1012,7 @@ function build() {
           <div class="who"><h3><span class="dot"></span>${esc(A)}</h3><span class="role">joining · hidden while typing</span>${inputs("joining", true, "answer")}</div>
           <div class="who v"><h3><span class="dot"></span>${esc(B)}</h3><span class="role">vouching · hidden while typing</span>${inputs("vouching", true, "answer")}</div>
           <div class="who rm"><h3><span class="dot"></span>The room</h3><span class="role">shout your guesses, as if you were ${esc(A)}</span>${inputs("room", false, "guess")}</div></div>
-        <div class="lrow"><button class="lbtn" data-act="reveal">Reveal and judge</button><span class="lnote">Tab or Enter moves to the next box. Nobody looks at the other's answers.</span></div>${err}`;
+        <div class="lrow"><button class="lbtn" data-act="reveal">Reveal and judge</button>${aiPill()}<span class="lnote">Tab or Enter moves to the next box.</span></div>${err}`;
       el.querySelector("input")?.focus();
       return;
     }
@@ -1028,7 +1052,7 @@ function build() {
         const all = [...el.querySelectorAll("input")], k = all.indexOf(e.target);
         if (k < all.length - 1) all[k + 1].focus(); else liveJudge();
       });
-      LV.data || LV.loading ? liveRender() : liveStart();
+      if (LV.data || LV.loading) { liveRender(); livePoll(); } else liveStart();
     },
     foot: () => "Live: typed on stage just now, judged by AI. Nothing here is recorded.",
   });
@@ -1271,7 +1295,8 @@ function build() {
   // 11. close
   add(() => `<div class="grow center"><div class="close in">Not what you know.<br><em>Who knows you.</em></div>
     <p class="in d1 mut" style="font-size:1.1em">In 50 years you won't prove you're human with a password or your face. You'll prove it by having people who remember you.</p>
-    <p class="in d2" style="font-size:.85em;margin-top:.4em">ThickLogic is public infrastructure: free for every person and every app, funded like roads, replacing the CAPTCHA.</p></div>`, { pitch: true });
+    <p class="in d2" style="font-size:.85em;margin-top:.4em">ThickLogic is public infrastructure: free for every person and every app, funded like roads, replacing the CAPTCHA.</p></div>`,
+  { pitch: true, foot: () => "ThickLogic: proof of being human, from the people who know you." });
 }
 
 // The hash is "#slide" or "#slide.step" (the network slide has 4 steps), so a reload keeps your place.

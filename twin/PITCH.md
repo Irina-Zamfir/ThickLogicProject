@@ -33,8 +33,8 @@ The lines below are a guide. Say them in your own words, but keep the order.
 **2 · The idea, Raisa (40 s).** The matches light up a second after the slide opens.
 > Our answer: not what you know, but who knows you. To join, someone already on the app vouches for you, and you both answer the same questions about your life together, separately. Emma joins, Jack vouches. Gifts: they both say the sourdough book and the Man City mug. An AI that read everything Emma ever posted said chalk bag, plant pot, book: plausible from Emma's shopping, but nothing Jack remembers. And "cake" or "the pub" would match anyone, so answers like that never count.
 
-**3 · Live round (80 s).** The AI starts answering all three cards the moment the slide opens.
-1. Raisa: "Let's do one for real. Alin joins; Irina, Alin's coworker, vouches. An AI posing as Alin has everything public about Alin, and it's answering all three questions right now." Ask someone in the room: "One, two or three?" Click that card.
+**3 · Live round (80 s).** The AI starts answering all three cards the moment the slide opens. A few seconds later the pill under the cards says **locked in**.
+1. Raisa: "Let's do one for real. Alin joins; Irina, Alin's coworker, vouches. An AI posing as Alin has everything public about Alin, and look: it has already locked in its answers to all three." Ask someone in the room: "One, two or three?" Click that card.
 2. Raisa reads the question aloud and asks the room to shout guesses, as if they were Alin.
 3. Alin types 3 answers (the boxes show only dots), then Irina types hers. Enter moves to the next box.
 4. Raisa types 3 of the room's guesses and clicks **Reveal and judge**. While the judge works (about 5 to 15 seconds): "The judge compares everyone with Irina's answers."
@@ -62,10 +62,11 @@ After Allow, the clicker works again. If it doesn't, click the panel on the righ
 ## When something goes wrong
 | what | do |
 |---|---|
-| the AI or the judge is slow | Nothing to do. After 30 s (AI) or 45 s (judge) the slide moves on by itself, counts only identical answers, and says so. Keep talking. |
+| the AI or the judge is slow | Nothing to do; keep talking. After 30 s the AI's column says it didn't answer in time. After 45 s the judge counts only identical answers, and the slide says so. |
 | no personal match between Alin and Irina | "One question never decides: it takes 4 of 5, and random checks after." Move on. Only click **Another question** if you're ahead of time; it costs about a minute. |
 | the AI matched | The slide says it: one lucky answer happens, which is why there are several questions and random checks. |
 | someone in the room matched | "Someone here knows Alin well. That's the point: people who know you can vouch, strangers can't." |
+| the pill says the AI didn't answer | Carry on. The AI's column will say so, and the round still compares Alin, Irina and the room. |
 | the live slide shows an error | Press → and carry on; offer it again during questions. |
 | VideoApp says it isn't running, or sign-in fails | Tell the story from the panel on the right (what the app gets, and what each risk level allows). |
 | no internet | The live round falls back to exact matches. VideoApp needs the database, so narrate from the panel. Fonts fall back to the system font. |
@@ -73,13 +74,13 @@ After Allow, the clicker works again. If it doesn't, click the panel on the righ
 ## Checklist
 **Before the day**
 - Rehearse the whole thing three times with a timer.
-- Rehearse the live round's mechanics on other questions, not the 3 cards in `twin/me.json` (`stage.questions`), so the real round stays unrehearsed. To get other cards, take the `stage` block out of `me.json` for the rehearsal (the slide then deals questions from the bank), and put it back afterwards.
+- Rehearse at **http://localhost:8790/stage?pitch&rehearse**. Its live round deals 3 other questions from the bank, different each time and never the 3 cards in `twin/me.json` (`stage.questions`), so the real round stays unrehearsed. Don't open the real live slide (`/stage?pitch` without `&rehearse`) to practise.
 - Don't run `node twin/stage.mjs example` or `checks` again before the pitch: the slides are built from the example as it is now.
 
 **30 minutes before**
 - Internet through a phone hotspot (the AI judge and the database both need it).
 - Start both servers: `node twin/server.mjs` and, in `web/`, `npm run dev`.
-- Warm up VideoApp: on its slide, sign in once all the way through, then **Sign out**. The first visit to each page compiles it, which is slow.
+- Warm up VideoApp: open its slide directly (http://localhost:8790/stage?pitch#6), sign in once all the way through, then **Sign out**. The first visit to each page compiles it, which is slow.
 - Laptop on power, notifications off, sleep off, browser zoom 100%.
 - Pick the theme for the projector with T (light is usually easier to read), then press Home to go back to slide 1.
 

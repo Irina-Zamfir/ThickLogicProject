@@ -326,6 +326,25 @@ test("stage live: three questions dealt, then the presenters, the AI and the roo
   assert.equal(r3.impostor, null);
   assert.match(r3.aiError, /GROQ_API_KEY/);
   assert.equal(r3.verdicts.real.counts, true);
+  // the slide shows when the AI's answers are in, before anyone picks a card
+  const { liveStatus } = await import("./live/stage.mjs");
+  assert.equal(liveStatus(d.id).ai, "answered");
+  assert.equal(liveStatus(off.id).ai, "failed");
+  assert.equal(liveStatus("gone").ai, "expired");
+});
+
+test("stage live: the profile's own 3 cards are dealt, and a rehearsal never deals them", async () => {
+  const { startLive } = await import("./live/stage.mjs");
+  const cards = ["Name 3 things from your last trip with [MEMBER].", "Describe [NEWCOMER] in 3 words.", "Name 3 things you two did last weekend."];
+  const profile = { name: "Ana", public: ["x"], partner: { name: "Bo", relation: "friend" }, stage: { questions: cards } };
+  const d = startLive({ profile, env: MOCK, seed: 3 });
+  assert.deepEqual(d.questions, ["Name 3 things from your last trip with Bo.", "Describe Ana in 3 words.", "Name 3 things you two did last weekend."]);
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const r = startLive({ profile, env: MOCK, seed, rehearse: true });
+    assert.equal(r.rehearse, true);
+    assert.equal(r.questions.length, 3);
+    assert.ok(r.questions.every((q) => !d.questions.includes(q)), `seed ${seed}: ${r.questions.join(" | ")}`);
+  }
 });
 
 test("gateway: after a year, real people are trusted and fakes blocked (the stage's world 4)", async () => {

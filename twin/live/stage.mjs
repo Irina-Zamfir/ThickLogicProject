@@ -84,20 +84,30 @@ const lives = new Map();
 const within = (p, ms, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${what} took longer than ${ms / 1000} s`)), ms).unref?.())]);
 const three = (xs) => Array.from({ length: 3 }, (_, i) => String(xs?.[i] ?? "").trim().slice(0, 80));
 
-export function startLive({ profile, example = false, env, seed = Date.now() % 100000 } = {}) {
+export function startLive({ profile, example = false, rehearse = false, env, seed = Date.now() % 100000 } = {}) {
   const nA = profile.name, nB = profile.partner.name, relation = profile.partner.relation, rel = relationLabel(relation);
   // the profile's own 3 cards if it has them (picked from the bank for the two people on stage), else the
-  // history and recent questions: the ones only shared life can answer
+  // history and recent questions: the ones only shared life can answer. A rehearsal never deals the own cards,
+  // so the real round stays unrehearsed: it takes 3 others from the bank, different each time.
   const fill = (t) => t.replaceAll("[NEWCOMER]", nA).replaceAll("[MEMBER]", nB);
-  const own = (profile.stage?.questions ?? []).map((text) => ({ text: fill(text) }));
-  const questions = own.length === 3 ? own : pickQuestions(relation, { a: nA, b: nB }, seed).slice(1, 4);
+  const cards = (profile.stage?.questions ?? []).map(fill);
+  const own = rehearse ? [] : cards.map((text) => ({ text }));
+  const bank = pickQuestions(relation, { a: nA, b: nB }, seed);
+  const questions = own.length === 3 ? own
+    : rehearse ? bank.filter((q) => !cards.includes(q.text)).slice(-3)
+    : bank.slice(1, 4);
   const pending = chatJSON({ role: "player", ...impostorPrompt({ name: nA, other: nB, relation: rel, publicLines: profile.public, questions }),
     validate: cleanAnswers("answers", questions.length), mock: () => ({ answers: fromLines(profile.public, questions.length) }), env });
-  pending.catch(() => {});  // reported when judging
-  const id = randomUUID();
-  lives.set(id, { questions, pending, names: [nA, nB], env });
+  const id = randomUUID(), s = { questions, pending, names: [nA, nB], env, ai: "answering" };
+  pending.then(() => { s.ai = "answered"; }, () => { s.ai = "failed"; });  // a failure is reported when judging
+  lives.set(id, s);
   setTimeout(() => lives.delete(id), 3_600_000).unref?.();
-  return { id, names: [nA, nB], relation: rel, public: profile.public.slice(0, 3), example, questions: questions.map((q) => q.text) };
+  return { id, names: [nA, nB], relation: rel, public: profile.public.slice(0, 3), example, rehearse, questions: questions.map((q) => q.text) };
+}
+
+/** Whether the AI posing as the joining person has answered all three cards yet. */
+export function liveStatus(id) {
+  return { ai: lives.get(id)?.ai ?? "expired" };
 }
 
 export async function judgeLive(id, { question, joining, vouching, room } = {}) {

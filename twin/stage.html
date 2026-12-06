@@ -101,10 +101,11 @@ p{margin:0 0 .6em;max-width:46em}
 #netsvg .node{transition:opacity .35s}
 #netsvg .body{transition:fill .45s,stroke .45s}
 #netsvg .node.absent{opacity:0}
+#netsvg .node.pruned{opacity:0;transition:opacity 1.4s}
 #netsvg .node.pop{animation:pop .55s cubic-bezier(.3,1.6,.5,1) both;transform-box:fill-box;transform-origin:center}
 @keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
 #netsvg line.link{stroke:var(--mut);stroke-opacity:.25;transition:stroke-opacity .35s}
-#netsvg line.link.absent{stroke-opacity:0}
+#netsvg line.link.absent{stroke-opacity:0!important}
 #netsvg line.link.out{stroke:var(--ink);stroke-width:4;stroke-opacity:.9}
 #netsvg line.link.story{stroke:var(--ai);stroke-width:2;stroke-dasharray:6 4;stroke-opacity:.85}
 #netsvg line.proof{stroke:var(--human);stroke-width:2.2;stroke-opacity:.85}
@@ -147,6 +148,44 @@ p{margin:0 0 .6em;max-width:46em}
 .rules{list-style:none;padding:0;margin:1em 0 0;display:flex;flex-direction:column;gap:.5em;font-size:.66em}
 .rules li{display:grid;grid-template-columns:2.8em 1fr;gap:.7em;align-items:baseline}
 .rules b{font-size:1.2em;text-align:right;font-variant-numeric:tabular-nums}
+/* scoring: one check, answer by answer */
+.score{display:grid;grid-template-columns:1fr 1fr;gap:3vw;margin-top:.3em}
+.sh{margin:0 0 .5em;font-size:.72em;display:flex;justify-content:space-between;gap:1em;text-transform:uppercase;letter-spacing:.06em}
+.srow{display:grid;grid-template-columns:auto 3.6em 4.4em 1fr;gap:.7em;align-items:center;font-size:.68em;margin-bottom:.3em}
+.srow b{font-size:1.25em;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.srow .pips{font-size:1.1em}
+.srow>span:last-child{font-size:.85em}
+.sfoot{font-size:.62em;margin:.8em 0 0}
+.guards{display:grid;grid-template-columns:repeat(4,1fr);gap:1.6vw;margin-top:1em;font-size:.62em}
+.guards div{border-top:.18em solid var(--line);padding-top:.5em;color:var(--mut)}
+.guards b{display:block;color:var(--ink);font-size:1.08em;margin-bottom:.15em}
+/* pruning: the steps */
+.flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto 1fr;gap:.6em .7em;margin-top:.5em}
+.fbox{border:.12em solid var(--line);border-radius:.7em;background:var(--panel);padding:.7em .9em;font-size:.62em;display:flex;flex-direction:column;gap:.3em}
+.fbox small{color:var(--red);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:.78em}
+.fbox h3{margin:0;font-size:1.35em;line-height:1.15}
+.fbox p{margin:0;color:var(--mut)}
+.fbox code{margin-top:auto;white-space:nowrap;font:700 .84em ui-monospace,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:.4em;padding:.15em .5em;align-self:flex-start}
+.fbox.no{border-color:var(--red)}.fbox.ok{border-color:var(--green)}
+.arr,.down{align-self:center;justify-self:center;font-size:1.2em;color:var(--mut);font-weight:700}
+.down{grid-column:3;grid-row:2;line-height:1}
+.fbox.pass{grid-column:3;grid-row:3}
+.fnote{grid-column:5/8;grid-row:2/4;font-size:.62em;display:flex;flex-direction:column;gap:.6em;padding-top:.4em}
+.fnote.left{grid-column:1;grid-row:2/4}
+.fnote p{margin:0}
+/* every case: cards */
+.cases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr;gap:1.2vw;flex:1;min-height:0}
+.case{border:.12em solid var(--line);border-radius:.7em;background:var(--panel);padding:.55em .8em;display:flex;flex-direction:column;gap:.25em;font-size:.6em;min-height:0;overflow:hidden}
+.chd{display:flex;justify-content:space-between;gap:.6em;align-items:flex-start}
+.case h3{margin:0;font-size:1.12em;line-height:1.2;flex:1}
+.badge{flex:none;font-size:.7em;font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;padding:.1em .55em;border-radius:999px;border:.12em solid currentColor}
+.case p{margin:0;color:var(--mut);line-height:1.3}
+.spark{width:100%;height:auto;margin-top:auto;display:block}
+.fact{margin-top:auto;display:flex;align-items:baseline;gap:.5em}
+.fact b{font-size:2.2em;line-height:1.1;white-space:nowrap}
+.fact span{color:var(--mut)}
+.cres{font-weight:700}
+.cnote{font-size:.52em;color:var(--mut);margin:.7em 0 0}
 .close{font-size:3.2em;line-height:1.05;letter-spacing:-.02em;font-weight:700;margin:0 0 .4em;max-width:14em}
 .close em{font-style:normal;color:var(--red)}
 
@@ -173,13 +212,13 @@ p{margin:0 0 .6em;max-width:46em}
 </svg>
 <main id="stage" aria-live="polite"></main>
 <div class="foot"><span id="about"></span><span class="prog" id="prog"></span></div>
-<div class="help" id="help">→ / space / click: next (on the network slide, the next step of the year) · ← : back · F: full screen · T: light or dark · E: example round · ?: this help</div>
+<div class="help" id="help">→ / space / click: next (on the network slide, the next step of the year) · ← : back · F: full screen · T: light or dark · E: example round · ?: this help · add ?short to the address for the 5-minute version</div>
 
 <script type="module">
 // The network slide runs the same simulation as the main page (core/*.mjs), in the browser.
 import { buildWorld } from "/core/world.mjs";
 import { simulate } from "/core/sim.mjs";
-import { threshold } from "/core/score.mjs";
+import { threshold, weights } from "/core/score.mjs";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -190,7 +229,7 @@ let R = null, slides = [], at = 0, sub = 0, aboutText = "";
 // World 4 tells the usual story (see the README's 50-world table) without a group flickering between states
 // mid-animation, which reads as a glitch on a projector.
 const NET_SEED = 4;
-const PHASE = [0, 12, 24, 52];      // the week each click stops at: roots, towns, hamlet, farm
+const PHASE = [0, 12, 24, 52, 52];  // the week each click stops at: roots, towns, hamlet, farm, then pruning
 const W = 760, H = 600;
 const OK = (st) => st === "independent" || st === "proven";
 const FILL = { independent: "var(--human)", proven: "var(--human)", checking: "var(--checking)", ai: "var(--ai)", absent: "var(--bg)" };
@@ -257,23 +296,70 @@ function net() {
 //                    each failure blamed on you costs 10 (like an upheld abuse report) and fades with
 //                    the blame's half-life. The twin calling you AI is 3 failures at once.
 // Risk = 100 - trust; called AI = under review, risk at least 80 (RISK_FLAGGED_MIN). App activity isn't simulated.
-const TRUST = { vouchesMax: 50, vouchFull: 8, voucherFull: 0.8, networkMax: 30, networkFull: 1.2, checksMax: 20, checksMin: -40, perFailure: 10, flaggedMin: 80 };
+// After pruning (web/lib/defense.ts): removed = not human, risk 100. Everyone who vouched for a removed account
+// gets a strike: +10 risk and 0.2 off their network score; 2 strikes and they can't vouch (+15 risk).
+const TRUST = {
+  vouchesMax: 50, vouchFull: 8, voucherFull: 0.8, networkMax: 30, networkFull: 1.2, checksMax: 20, checksMin: -40,
+  perFailure: 10, flaggedMin: 80, perStrike: 10, strikePenalty: 0.2, restrictAt: 2, restricted: 15, reverifyHours: 48, vouchesRequired: 5,
+};
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
-function appView(id, s) {
+
+// Pruning at the end of the year: the farm accounts called AI can't re-verify (no real member outside the
+// farm knows them), so they're removed. Real people called AI (the griefer, the person an AI answered for)
+// can re-verify themselves, so they stay under review here.
+function pruning() {
+  if (N.pruned) return N.pruned;
+  const { world, run } = N, last = run.timeline[run.timeline.length - 1];
+  const removed = new Set(N.farm.filter((p) => last.status[p.id] === "ai").map((p) => p.id));
+  const strikes = new Map();
+  for (const id of removed) for (const j of world.adj.get(id)) if (!removed.has(j)) strikes.set(j, (strikes.get(j) ?? 0) + 1);
+  return (N.pruned = { removed, strikes });
+}
+
+function appView(id, s, pruned = false) {
   const { world, tau } = N, p = world.byId.get(id), st = s.status[id];
   if (st === "absent") return null;
-  const review = st === "ai";
-  if (p.root) return { trust: 100, risk: review ? TRUST.flaggedMin : 0, review };
+  if (pruned && pruning().removed.has(id)) return { trust: 0, risk: 100, review: false, removed: true, strikes: 0 };
+  const review = st === "ai", strikes = pruned ? pruning().strikes.get(id) ?? 0 : 0;
+  if (p.root) return { trust: 100, risk: review ? TRUST.flaggedMin : 0, review, strikes };
   const score = (j) => (s.status[j] === "proven" ? Math.max(s.root[j], 1) : s.root[j]);
-  const vw = [...world.adj.get(id)].filter((j) => s.status[j] !== "absent").reduce((t, j) => t + (world.byId.get(j).root ? 1 : clamp(score(j) / TRUST.voucherFull, 0, 1)), 0);
+  const vw = [...world.adj.get(id)].filter((j) => s.status[j] !== "absent" && !(pruned && pruning().removed.has(j)))
+    .reduce((t, j) => t + (world.byId.get(j).root ? 1 : clamp(score(j) / TRUST.voucherFull, 0, 1)), 0);
   const vouches = TRUST.vouchesMax * clamp(vw / TRUST.vouchFull, 0, 1);
-  const network = TRUST.networkMax * clamp(score(id) / TRUST.networkFull, 0, 1);
+  const network = TRUST.networkMax * clamp((score(id) - TRUST.strikePenalty * strikes) / TRUST.networkFull, 0, 1);
   const evidence = s.S[id] + s.blame[id] * N.run.params.lambda;  // S has blame taken off already: add it back, then charge per failure
   const checks = clamp(TRUST.checksMax * clamp(evidence / (4 * tau), 0, 1) - TRUST.perFailure * s.blame[id], TRUST.checksMin, TRUST.checksMax);
   const trust = Math.round(clamp(vouches + network + checks, 0, 100));
-  return { trust, risk: review ? Math.max(TRUST.flaggedMin, 100 - trust) : 100 - trust, review };
+  let risk = 100 - trust + TRUST.perStrike * strikes + (strikes >= TRUST.restrictAt ? TRUST.restricted : 0);
+  if (review) risk = Math.max(TRUST.flaggedMin, risk);
+  return { trust, risk: Math.round(clamp(risk, 0, 100)), review, strikes };
 }
 const band = (risk) => (risk >= 70 ? "high" : risk >= 45 ? "medium" : "low");
+const answer = (v) => v.removed ? "removed · not human" : v.review ? `under review · risk ${v.risk}` : `risk ${v.risk} · ${band(v.risk)}${v.strikes >= TRUST.restrictAt ? " · can't vouch" : ""}`;
+
+// A person's trust line over the year: solid while a member, dashed once called AI (under review). The dashed
+// part starts at the last solid point, so the line never breaks.
+function trustLine(id, upTo, x, y, color, width) {
+  const pts = N.run.timeline.slice(0, upTo + 1).map((s) => ({ w: s.round, v: appView(id, s) })).filter((q) => q.v);
+  if (!pts.length) return "";
+  const P = (q) => `${x(q.w).toFixed(1)} ${y(q.v.trust).toFixed(1)}`;
+  const seg = (test) => pts.map((q, i) => {
+    if (!test(q)) return "";
+    const prev = pts[i - 1];
+    return prev && test(prev) ? `L${P(q)}` : prev ? `M${P(prev)}L${P(q)}` : `M${P(q)}`;
+  }).join("");
+  const solid = seg((q) => !q.v.review), dashed = seg((q) => q.v.review), end = pts[pts.length - 1];
+  return `<path d="${solid}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round"/>
+    ${dashed ? `<path d="${dashed}" fill="none" stroke="${color}" stroke-width="${width}" stroke-dasharray="${width * 2} ${width * 1.7}"/>` : ""}
+    <circle cx="${x(end.w).toFixed(1)}" cy="${y(end.v.trust).toFixed(1)}" r="${width * 1.7}" fill="${color}" stroke="var(--bg)" stroke-width="${width * 0.7}"/>`;
+}
+// a small version for the case cards: the risk bands behind one person's year
+function spark(id, color = "var(--ink)") {
+  const w = 400, h = 70, x = (wk) => 4 + (wk / 52) * (w - 14), y = (t) => 5 + ((100 - t) / 100) * (h - 10);
+  const zones = [[100, 55, "var(--human)"], [55, 30, "var(--checking)"], [30, 0, "var(--ai)"]]
+    .map(([hi, lo, c]) => `<rect x="${x(0)}" y="${y(hi)}" width="${x(52) - x(0)}" height="${y(lo) - y(hi)}" fill="${c}" fill-opacity=".1"/>`).join("");
+  return `<svg viewBox="0 0 ${w} ${h}" class="spark" role="img" aria-label="Trust over the year">${zones}${trustLine(id, 52, x, y, color, 3)}</svg>`;
+}
 
 // four people worth following, picked from the run by what happened to them
 function appPeople() {
@@ -290,38 +376,40 @@ function appPeople() {
   ].map((x, i) => ({ ...x, color: `var(--c${i + 1})` }));
 }
 
+// one person per case for the case cards. Where several fit, the one the year treated worst, so the cards
+// never cherry-pick a good outcome (the ordinary member is the median).
+function casePeople() {
+  const { world, run } = N, last = run.timeline[run.timeline.length - 1];
+  const after = (id) => appView(id, last, true);
+  const worst = (ps) => (ps.length ? ps.reduce((a, b) => (after(b.id).trust < after(a.id).trust ? b : a)).id : null);
+  const humans = world.people.filter((p) => p.group.startsWith("town") && !p.root && p.kind === "human" && OK(last.status[p.id]))
+    .sort((a, b) => after(a.id).trust - after(b.id).trust);
+  const griefer = world.people.find((p) => p.kind === "griefer");
+  const partners = griefer ? [...world.adj.get(griefer.id)].map((j) => world.byId.get(j)).filter((p) => p.kind === "human" && !p.root) : [];
+  const ap = appPeople();
+  return {
+    ordinary: humans[humans.length >> 1]?.id, slipper: ap[0].id, hamlet: ap[1].id,
+    victim: worst(world.people.filter((p) => p.kind === "victim")), partner: worst(partners),
+    afh: N.afh, farm: ap[3].id, acc: N.acc, griefer: griefer?.id,
+  };
+}
+
 const CW = 960, CH = 520, CM = { l: 150, r: 250, t: 16, b: 44 };
 const cx = (w) => CM.l + (w / 52) * (CW - CM.l - CM.r), cy = (t) => CM.t + ((100 - t) / 100) * (CH - CM.t - CM.b);
 let A = null;  // the chart's animation state
 function drawApps(upTo) {
   const tl = N.run.timeline, people = A.people;
-  const lines = people.map((pp) => {
-    const pts = tl.slice(0, upTo + 1).map((s) => ({ w: s.round, v: appView(pp.id, s) })).filter((x) => x.v);
-    if (!pts.length) return "";
-    // solid while a member, dashed once called AI (under review); the dashed part starts at the last solid point
-    const P = (q) => `${cx(q.w).toFixed(1)} ${cy(q.v.trust).toFixed(1)}`;
-    const seg = (test) => pts.map((x, i) => {
-      if (!test(x)) return "";
-      const prev = pts[i - 1];
-      return prev && test(prev) ? `L${P(x)}` : prev ? `M${P(prev)}L${P(x)}` : `M${P(x)}`;
-    }).join("");
-    const solid = seg((x) => !x.v.review), dashed = seg((x) => x.v.review);
-    const end = pts[pts.length - 1];
-    return `<path d="${solid}" fill="none" stroke="${pp.color}" stroke-width="3.5" stroke-linejoin="round"/>
-      ${dashed ? `<path d="${dashed}" fill="none" stroke="${pp.color}" stroke-width="3.5" stroke-dasharray="7 6"/>` : ""}
-      <circle cx="${cx(end.w).toFixed(1)}" cy="${cy(end.v.trust).toFixed(1)}" r="6" fill="${pp.color}" stroke="var(--bg)" stroke-width="2.5"/>`;
-  }).join("");
-  // end labels (the gateway's answer for each), only once the year has played; nudged apart if they'd collide
+  const lines = people.map((pp) => trustLine(pp.id, upTo, cx, cy, pp.color, 3.5)).join("");
+  // end labels (the gateway's answer for each, after pruning), only once the year has played; nudged apart if they'd collide
   let labels = "";
   if (upTo >= 52) {
-    const ends = people.map((pp) => ({ pp, v: appView(pp.id, tl[52]) })).sort((a, b) => b.v.trust - a.v.trust);
+    const ends = people.map((pp) => ({ pp, v: appView(pp.id, tl[52]), after: appView(pp.id, tl[52], true) })).sort((a, b) => b.v.trust - a.v.trust);
     let lastY = -Infinity;
     for (const e of ends) {
       const y = Math.min(Math.max(cy(e.v.trust), lastY + 68), CH - 46); lastY = y;  // 3 lines each, kept inside the chart
-      const answer = e.v.review ? `under review · risk ${e.v.risk}` : `risk ${e.v.risk} · ${band(e.v.risk)}`;
       const lx = cx(52) + 20;
       labels += `<circle cx="${lx}" cy="${(y - 10).toFixed(1)}" r="6" fill="${e.pp.color}"/>
-        <text x="${lx + 13}" y="${(y - 4).toFixed(1)}" class="lab"><tspan font-weight="700">${e.pp.name}</tspan><tspan x="${lx + 13}" dy="21" class="sub">${e.pp.note}</tspan><tspan x="${lx + 13}" dy="20" class="sub">${answer}</tspan></text>`;
+        <text x="${lx + 13}" y="${(y - 4).toFixed(1)}" class="lab"><tspan font-weight="700">${e.pp.name}</tspan><tspan x="${lx + 13}" dy="21" class="sub">${e.pp.note}</tspan><tspan x="${lx + 13}" dy="20" class="sub">${answer(e.after)}</tspan></text>`;
     }
   }
   $("appsvg").querySelector("#lines").innerHTML = lines + labels;
@@ -375,7 +463,7 @@ function drawNet() {
   // two people worth pointing at: the AI answering for a real person (caught by the twin), and the accomplice
   const callout = (pid, cls, text) => {
     const q = pos.get(pid), left = q.x > W / 2, tx = left ? q.x - 16 : q.x + 16;
-    return `<g class="callout ${cls}"><circle cx="${q.x}" cy="${q.y}" r="13" fill="none" stroke="var(--ink)" stroke-width="2.5"/><text x="${tx}" y="${q.y + 5}" text-anchor="${left ? "end" : "start"}">${text}</text></g>`;
+    return `<g class="callout ${cls}"><circle cx="${q.x}" cy="${q.y}" r="13" fill="none" stroke="var(--ink)" stroke-width="2.5"/><text x="${tx}" y="${q.y + 5}" text-anchor="${left ? "end" : "start"}" data-text="${text}">${text}</text></g>`;
   };
   $("netsvg").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="The network over one simulated year">${areas}<g id="links">${links}</g><g id="proof"></g><g>${nodes}</g>${afh ? callout(afh, "c-afh", "AI answering for a real person") : ""}${acc ? callout(acc, "c-acc", "Paid accomplice") : ""}</svg>`;
   N.week = -1;
@@ -384,10 +472,12 @@ function drawNet() {
 function setWeek(week) {
   const { world, run, pos, facts } = N, snap = run.timeline[week], forward = week > N.week, svg = $("netsvg");
   if (!svg?.firstChild) return;
-  const n = { human: 0, checking: 0, ai: 0, absent: 0 };
+  const pr = sub >= 4 ? pruning() : null, gone = (pid) => Boolean(pr?.removed.has(pid));
+  const n = { human: 0, checking: 0, ai: 0, absent: 0, removed: 0 };
   for (const g of svg.querySelectorAll(".node")) {
     const pid = g.dataset.id, st = snap.status[pid], p = world.byId.get(pid), body = g.querySelector(".body");
-    n[OK(st) ? "human" : st]++;
+    n[gone(pid) ? "removed" : OK(st) ? "human" : st]++;
+    g.classList.toggle("pruned", gone(pid));
     const was = g.classList.contains("absent");
     g.classList.toggle("absent", st === "absent");
     if (was && st !== "absent" && forward && N.week >= 0) { g.classList.remove("pop"); void g.getBBox(); g.classList.add("pop"); }
@@ -398,7 +488,7 @@ function setWeek(week) {
   }
   for (const l of svg.querySelectorAll("line.link")) {
     const absent = snap.status[l.dataset.u] === "absent" || snap.status[l.dataset.v] === "absent";
-    l.classList.toggle("absent", absent);
+    l.classList.toggle("absent", absent || gone(l.dataset.u) || gone(l.dataset.v));
     l.classList.toggle("out", l.dataset.type === "out" && sub >= 2);
     l.classList.toggle("story", l.dataset.type === "story" && sub >= 3);
   }
@@ -408,11 +498,13 @@ function setWeek(week) {
   })).join("");
   svg.querySelector(".c-afh")?.classList.toggle("show", sub >= 1 && week >= facts.afhWeek);
   svg.querySelector(".c-acc")?.classList.toggle("show", sub >= 3);
-  $("ncount").innerHTML = `<span class="wk">Week ${week}</span>
+  const accText = svg.querySelector(".c-acc text");
+  if (accText) accText.textContent = pr ? `Paid accomplice: ${pr.strikes.get(N.acc) ?? 0} strikes, can't vouch` : accText.dataset.text;
+  $("ncount").innerHTML = `<span class="wk">${pr ? "Pruned" : `Week ${week}`}</span>
     <span><i class="sw" style="background:var(--human)"></i><b>${n.human}</b> human</span>
     <span><i class="sw" style="background:var(--checking)"></i><b>${n.checking}</b> checking</span>
     <span><i class="sw" style="background:var(--ai)"></i><b>${n.ai}</b> called AI</span>
-    <span><i class="sw" style="border:.12em solid var(--mut)"></i><b>${n.absent}</b> not joined</span>`;
+    ${pr ? `<span><i class="sw" style="border:.12em dashed var(--mut)"></i><b>${n.removed}</b> removed</span>` : `<span><i class="sw" style="border:.12em solid var(--mut)"></i><b>${n.absent}</b> not joined</span>`}`;
   N.week = week;
 }
 
@@ -424,6 +516,10 @@ function captions() {
     [`Weeks 1–${PHASE[1]}`, "People join, and random checks begin", `Every link gets checked at random times. Trust spreads out from the roots along links that keep passing.${f.afhWeek > 0 && f.afhWeek <= PHASE[1] ? ` In week ${f.afhWeek}, a person's own twin caught an AI answering for them.` : ""}`],
     [`Weeks ${PHASE[1]}–${PHASE[2]}`, "The hamlet: one link to everyone else", `${hamlet.length} people far from the rest. Their checks keep passing, so proof walks in through that single link (green lines): ${f.hamletAt} of ${hamlet.length} proven by week ${f.hamletWeek}.`],
     [`Weeks ${PHASE[2]}–${PHASE[3]}`, `The farm: ${farm.length} AI accounts and a paid accomplice`, `They match each other perfectly, but a match only counts if the partner was proven by someone they don't control. No proof within ${run.params.proveWindow} weeks of joining means called AI: ${f.farmAi} of ${farm.length} by week ${f.farmWeek}.${kept}`],
+    ["Then", "Pruning: flag, re-verify, remove", (() => {
+      const pr = pruning(), s = pr.strikes.get(N.acc) ?? 0;
+      return `Everyone called AI is frozen and has ${TRUST.reverifyHours} hours to re-verify with a real member outside the group. The farm can't: ${pr.removed.size} accounts removed, their vouches revoked. The accomplice gets a strike for each fake they vouched for: ${s}, so no more vouching. Real people called AI can pass it.`;
+    })()],
   ];
   $("caps").innerHTML = caps.map(([when, title, body], k) => `<div class="cap ${k < sub ? "past" : k === sub ? "now" : "future"}"><small>${when}</small><h3>${title}</h3><p>${body}</p></div>`).join("");
 }
@@ -476,6 +572,8 @@ function build() {
 
   slides = [];
   const add = (render, meta = {}) => slides.push({ render, meta });
+  // ?short leaves out the detail slides (scoring, the pruning steps, the case cards) for a 5-minute talk
+  const detail = new URLSearchParams(location.search).has("short") ? () => {} : add;
   // 0. who's who
   add(() => `${tag("")}<h1 class="in">${esc(J)} wants to join.</h1>
     <p class="in d1">${esc(V)} already knows ${esc(J)}, so ${esc(V)} answers 5 questions about their life together. ${esc(J)} answers the same questions, separately.</p>
@@ -546,7 +644,40 @@ function build() {
       ${exPair ? `<p class="ex in d3">“${esc(ex.text)}” The twin guessed <b>${esc(exPair[1])}</b>; the AI said <b>${esc(exPair[0])}</b>. It only knew what the twin knows.</p>` : ""}`;
   }, { twin: true });
 
-  // 9. the network: every check is evidence about one link; the network turns links into proof (4 clicks)
+  // detail: what one random check does to trust, answer by answer (proposed checks part; numbers from the formula)
+  detail(() => {
+    const p = net().run.params, w = weights(p), tau = N.tau, q = p.questions;
+    const toTrust = (ev) => (TRUST.checksMax * ev) / (4 * tau);
+    const fmt = (x) => { const r = Math.round(x); return r > 0 ? `+${r}` : r < 0 ? `−${-r}` : "0"; };
+    const dots = (k, cls) => `<span class="pips">${Array.from({ length: q }, (_, i) => `<i class="pip ${i < k ? cls : ""}">${i < k && cls === "on" ? "✓" : ""}</i>`).join("")}</span>`;
+    const rows = Array.from({ length: q + 1 }, (_, i) => q - i).map((m) => {
+      const d = toTrust(w.alpha * m + w.delta * (q - m));
+      return `<div class="srow">${dots(m, "on")}<span>${m} of ${q}</span><b class="${Math.round(d) > 0 ? "ok" : Math.round(d) < 0 ? "no" : "mut"}">${fmt(d)}</b>
+        <span class="mut">${m === 0 ? `a failed check: ${fmt(d - TRUST.perFailure)} if it's your fault` : ""}</span></div>`;
+    }).join("");
+    const flagAt = (h) => { const L = -w.beta * h + w.mu * (q - h); return L < 0 ? Math.ceil(tau / -L) : null; };
+    const trow = (h, label) => {
+      const at = flagAt(h);
+      return `<div class="srow">${dots(h, "red")}<span>${label ?? `${h} of ${q}`}</span><b class="${at ? "no" : "mut"}">${at === 1 ? "now" : at ? `check ${at}` : "never"}</b><span class="mut">${at === 1 ? "under review at once" : at ? "under review by then" : "nothing to see"}</span></div>`;
+    };
+    const lowest = Array.from({ length: q + 1 }, (_, h) => h).filter((h) => !flagAt(h)).pop();
+    return `<div class="tag"><span>Scoring · one random check</span><span>Proposed weights</span></div>
+      <h2 class="in" style="font-size:1.4em">Every answer moves the number.</h2>
+      <div class="score in d1">
+        <div><h3 class="sh">Answers that match your partner's <span class="mut">trust</span></h3>${rows}</div>
+        <div><h3 class="sh">Answers your own twin predicted <span class="mut">flagged</span></h3>${[q, q - 1, q - 2].filter((h) => h > lowest).map((h) => trow(h)).join("")}${trow(lowest, `0–${lowest}`)}
+          <p class="mut sfoot">The twin can only flag. A twin that never guesses right gives no credit, so lying about it gains nothing.</p></div>
+      </div>
+      <div class="guards in d2">
+        <div><b>Only personal matches count.</b>“Pizza” or “my mum” matches anyone.</div>
+        <div><b>Only proven partners count.</b>Two fake accounts agreeing with each other earn nothing.</div>
+        <div><b>Checks give +${TRUST.checksMax} at most.</b>You can't answer your way to full trust.</div>
+        <div><b>Your partner can't sink you.</b>At most ${p.perPairCap} of their failures count; failing with everyone makes them the suspect.</div>
+      </div>
+      <p class="cnote in d3">Per check with a partner who's already proven, once you've had ${p.minChecks} checks together. From the formula: real pairs match ${Math.round(p.a * 100)}% of the time, an AI guessing ${Math.round(p.c * 100)}%; a twin predicts a real person ${Math.round(p.b * 100)}%, an AI using their data ${Math.round(p.d * 100)}%.</p>`;
+  }, { foot: () => "Proposed weights for the checks part of trust, computed from the twin formula (core/score.mjs)." });
+
+  // 9. the network: every check is evidence about one link; the network turns links into proof (5 clicks)
   add(() => `<div class="tag"><span>The network · one simulated year</span><span>Simulation</span></div>
     <h2 class="in" style="font-size:1.4em">One check proves one link. The network proves everyone.</h2>
     <div class="net in d1">
@@ -555,6 +686,30 @@ function build() {
         <div class="nleg"><span><i class="sw" style="background:var(--human);box-shadow:0 0 0 .14em var(--ink)"></i>root</span><span><i class="sw sq" style="border:.12em solid var(--mut)"></i>AI account</span><span><i class="sw" style="background:radial-gradient(circle,var(--bg) 28%,var(--human) 34%)"></i>proven by checks</span><span>green line: who proved whom</span></div>
       </div>
     </div>`, netSlide);
+
+  // detail: pruning, step by step (web/lib/defense.ts), with what apps see at each step
+  detail(() => {
+    net();
+    const pr = pruning(), s = pr.strikes.get(N.acc) ?? 0;
+    return `<div class="tag"><span>Pruning · what happens to a suspect</span><span>As built in the app</span></div>
+      <h2 class="in" style="font-size:1.4em">Suspicion freezes you. Only failing re-verification removes you.</h2>
+      <div class="flow in d1">
+        <div class="fbox"><small>1 · Flagged</small><h3>Frozen</h3><p>The network or the twin flags a group. Nobody in it can vouch.</p><code>under review · risk 80+</code></div>
+        <div class="arr">→</div>
+        <div class="fbox"><small>2 · Re-verify</small><h3>${TRUST.reverifyHours} hours</h3><p>A check with a real member outside the group: the same bar as joining.</p></div>
+        <div class="arr">→</div>
+        <div class="fbox no"><small>3 · Fail</small><h3>Removed</h3><p>Not human in any app. Every vouch they gave or got is revoked.</p><code>human: no · risk 100</code></div>
+        <div class="arr">→</div>
+        <div class="fbox"><small>4 · Who vouched</small><h3>A strike each</h3><p>+${TRUST.perStrike} risk and ${TRUST.strikePenalty} off their network score. ${TRUST.restrictAt} strikes, or being the bridge into the group: no more vouching.</p><code>risk +${TRUST.perStrike} · can't vouch</code></div>
+        <div class="down">↓</div>
+        <div class="fbox ok pass"><small>Pass</small><h3>Back in</h3><p>Flag cleared, vouching back.</p><code>member · trust +15</code></div>
+        <div class="fnote">
+          <p><b>The cascade.</b> Anyone left with fewer than ${TRUST.vouchesRequired} vouches goes back to pending until a real member vouches again.</p>
+          <p><b>Mistakes can be undone.</b> Nothing is deleted. Roots are never removed, but lose direct adding after 2 of their adds are removed.</p>
+        </div>
+        <div class="fnote left"><p><b>In the simulated year:</b> ${pr.removed.size} farm accounts removed. The accomplice took ${s} strikes and can't vouch any more.</p></div>
+      </div>`;
+  }, { foot: () => "The steps as built in the app (web/lib/defense.ts). The numbers on the left come from the simulated year." });
 
   // 10. what apps see: the gateway turns all of it into one answer, and checks move it
   add(() => {
@@ -578,6 +733,47 @@ function build() {
       </div>
     </div>`;
   }, appsSlide);
+
+  // detail: every case, as cards. Trust lines from the simulated year; the rest from measured results.
+  const card = (c) => {
+    const last = N.run.timeline[N.run.timeline.length - 1];
+    return `<div class="case"><div class="chd"><h3>${c.title}</h3><span class="badge ${c.good ? "ok" : "no"}">${c.badge}</span></div>
+      <p>${c.text}</p>
+      ${c.id ? spark(c.id) : `<div class="fact"><b>${c.fact}</b><span>${c.factSub}</span></div>`}
+      <div class="cres">${c.res ?? answer(appView(c.id, last, true))}</div></div>`;
+  };
+  detail(() => {
+    net();
+    const C = casePeople();
+    const cards = [
+      { title: "An ordinary member", id: C.ordinary, text: "Vouched in by people who know them. Their checks keep passing." },
+      { title: "Someone who misremembers", id: C.slipper, text: "Failed checks pull trust down. It climbs back as the blame fades." },
+      { title: "A remote hamlet", id: C.hamlet, text: `${N.hamlet.length} people with one link to everyone else. Checks prove them through it.` },
+      { title: "Tricked into vouching for a fake", id: C.victim, text: "Checks with the fake fail, but the fake has no support, so the blame lands on it. One strike when it's removed." },
+      { title: "The partner of a griefer", id: C.partner, text: `Wrong answers on purpose can't sink you: ${N.run.params.perPairCap} failures per partner at most.` },
+      { title: "No twin: an old phone, or the web", fact: "0", factSub: "points lost: a twin can only flag", text: "Checks fall back to matching answers with real people.", res: "nothing lost" },
+    ].filter((c) => c.id !== null);
+    return `<div class="tag"><span>Every case · real people</span><span>Simulation: the same year</span></div>
+      <h2 class="in" style="font-size:1.4em">Real people stay in.</h2>
+      <div class="cases in d1">${cards.map((c) => card({ good: true, badge: "stays human", ...c })).join("")}</div>
+      <p class="cnote in d2">Where several people fit a case, the card shows the one the year treated worst. The ordinary member is the median.</p>`;
+  }, { foot: () => "Simulation: the same made-up year, after pruning. Trust uses the app's formula plus the proposed checks part." });
+  detail(() => {
+    net();
+    const C = casePeople(), pr = pruning(), n = Q.length;
+    const cards = [
+      { title: "An AI that read everything", fact: `${S.matches.fake} of ${n}`, factSub: "personal matches in the round you saw", text: "Online life isn't shared life.", res: S.passes.fake ? "got in" : "rejected at the first check", badge: S.passes.fake ? "got in" : "rejected", good: !S.passes.fake },
+      { title: "An AI answering for a real person", id: C.afh, text: `Its answers come from the person's own data, so their twin predicts them. Caught in week ${N.facts.afhWeek}.` },
+      { title: `A farm of ${N.farm.length} AI accounts`, id: C.farm, text: `They vouch for and match each other, but nobody outside proves them. ${pr.removed.size} of ${N.farm.length} removed.` },
+      { title: "A paid accomplice", id: C.acc, text: `A real member vouching for fakes. Covers only a few, and takes a strike for each one removed: ${pr.strikes.get(N.acc) ?? 0}.`, badge: "can't vouch" },
+      { title: "A griefer", id: C.griefer, text: "Fails with everyone on purpose, so the failures land on them, not on their partners." },
+      { title: "A ring that buys vouches", fact: "50 of 50", factSub: "test networks still flag the whole ring", text: "Bought vouches get it past SybilRank, but its members know almost nobody outside. A second detector catches that.", res: "flagged, and no real person with it" },
+    ].filter((c) => c.id !== null);
+    return `<div class="tag"><span>Every case · attacks</span><span>Simulation and graph tests</span></div>
+      <h2 class="in" style="font-size:1.4em">Fakes get caught.</h2>
+      <div class="cases in d1">${cards.map((c) => card({ good: true, badge: "caught", ...c })).join("")}</div>
+      <p class="cnote in d2">The ring result is from graph/tune_offline.py (24 bought vouches, 50 random networks). Designed, not built yet: stolen phones (a new device triggers a check with a bond partner) and rented or sold accounts (the twin stops predicting its owner).</p>`;
+  }, { foot: () => "Simulation: the same made-up year, after pruning, and the graph tests." });
 
   // 11. close
   add(() => `<div class="grow center"><div class="close in">Not what you know.<br><em>Who knows you.</em></div>

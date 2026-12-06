@@ -136,7 +136,8 @@ The slides:
 3. who gets in;
 4. random checks: after joining, every link gets checked again at random times, all year;
 5. the twin: on those random checks, it predicts the AI's answers but not the real person's;
-6. the network, in 4 clicks: one simulated year of the same world as the main page, run in the browser (world 4, chosen because no group flickers between states mid-animation; its outcome is typical of the 50-world table below):
+   - *scoring (detail):* what one check does to trust. Each result from 5 of 5 matches down to 0 of 5 is shown with its change in trust, and each number of twin hits with how soon it flags. All values are computed from the formula. Four guardrails follow: only personal matches count, only proven partners count, checks give +20 at most, and a partner can't sink you;
+6. the network, in 5 clicks (the 5th is pruning: the farm accounts called AI are removed, and the accomplice gets a strike for each fake they vouched for): one simulated year of the same world as the main page, run in the browser (world 4, chosen because no group flickers between states mid-animation; its outcome is typical of the 50-world table below):
    - week 0: only the roots;
    - weeks 1–12: people join, and trust spreads from the roots. The twin catches an AI answering for a real person;
    - weeks 12–24: the hamlet is proven through its one link out;
@@ -150,7 +151,11 @@ The slides:
    - people proven by bond checks get a typical member's network score (1.0), because that's what the human-evidence seeds give a proven hamlet (`graph/README.md`).
 
    App activity isn't simulated. The `checks` part isn't in `risk.ts` yet: it needs the team to agree to it (gateway proposal, section 3);
+   - *pruning (detail, shown before this slide):* flagged → re-verify within 48 hours → removed, or back in; then the cascade and the strikes, as built in `web/lib/defense.ts`, with what apps see at each step;
+   - *every case (detail, 2 slides):* "Real people stay in" and "Fakes get caught", 6 cards each. Each card has a trust line from the simulated year, after pruning, or a measured result: the first check's round, and the bought-vouches ring from `graph/tune_offline.py`. Where several people fit a case, the card shows the one the year treated worst;
 8. the close.
+
+Add `?short` to the address (`/stage?short`) to leave out the detail slides for a 5-minute talk.
 
 Keys, which suit a presentation clicker:
 - next: → or Space or Enter, or click. On the network slide, this plays the next part of the year, and a click during the animation finishes it;

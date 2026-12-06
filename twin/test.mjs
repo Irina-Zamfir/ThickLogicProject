@@ -239,6 +239,27 @@ test("demo: two real people, each with their own twin (mock)", async () => {
   assert.deepEqual(needed(5), { matches: 4, twinHits: 5 });
 });
 
+test("demo: in a first check the person joining has no twin yet; the one vouching does", async () => {
+  const { mockTwin } = await import("./live/prompts.mjs");
+  const online = ["Instagram: sourdough loaves every weekend", "Spotify: Fontaines DC on repeat", "Strava: parkrun in Heaton Park"];
+  assert.throws(() => startPair({ names: ["Ana", "Bo"], check: "sometime" }), /first check or a random/);
+  // Ana is joining and answers only with what's online: with no twin, nothing can flag her
+  const r = startPair({ names: ["Ana", "Bo"], online: [online, []], check: "first", env: MOCK, seed: 5 });
+  assert.deepEqual(r.people.map((p) => p.twin), [false, true]);
+  const ana = mockTwin({ me: { name: "Ana", online } }, 5).guesses;
+  const p = await finishPair(r.id, [ana, ana]);
+  assert.equal(p.check, "first");
+  assert.equal(p.twinHits[0], null);
+  assert.equal(p.rows[0].twins[0], null);
+  assert.notEqual(p.verdict, "ai");
+  // made-up person, first check: no twin, only the partner's answers decide
+  const c = startDemo({ pair: "friends", side: "a", mode: "impostor", check: "first", env: MOCK, seed: 3 });
+  assert.equal(c.twin, false);
+  const f = await finishDemo(c.id, mockTwin({ me: "emma" }, 5).guesses);
+  assert.deepEqual(f.twinHits, [null, null]);
+  assert.notEqual(f.verdict, "ai");
+});
+
 test("you vs AI: the profile is cleaned", () => {
   assert.throws(() => cleanProfile({ name: "", partner: { name: "x" } }), /name/);
   const p = cleanProfile({ name: " Me ", partner: { name: "You", relation: "boss", memories: "a\n\nb" }, public: "x\ny", attackers: [{ name: "A", knows: ["phone", "secrets"], prompt: "p" }, { name: "empty" }] });

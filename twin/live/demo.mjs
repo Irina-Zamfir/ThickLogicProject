@@ -5,6 +5,10 @@
 //          your twin guesses your answers from the same internet activity
 //   pair:  two real people on one device, taking turns; each one's twin sees only what was typed in as
 //          their online life (or nothing, and then guesses what's typical)
+// Either way, the check is one of two kinds:
+//   first:  someone is joining. Their phone has no history yet, so they have no twin; only the match with
+//           the person vouching for them counts (that person is already on the app, so their twin exists)
+//   random: a later check at a random time; everyone involved has a twin
 // The judge and the formula are the same as everywhere else; both return the same result shape.
 import { randomUUID } from "node:crypto";
 import { chatJSON } from "./llm.mjs";
@@ -14,6 +18,7 @@ import { RELATIONS } from "./duel.mjs";
 import { DEFAULTS, threshold, weights } from "../core/score.mjs";
 
 const PAIRS = CAST.scenarios.filter((s) => s.real);
+const CHECKS = ["first", "random"];
 const rounds = new Map(); // id -> round, kept in memory for an hour
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
@@ -48,18 +53,20 @@ function keep(round) {
 
 // ---- cast: play a made-up person ------------------------------------------------------------------------
 /** Starts a round; the partner and your twin answer in the background while you type. */
-export function startDemo({ pair, side = "a", mode = "real", seed = Date.now() % 100000, env } = {}) {
+export function startDemo({ pair, side = "a", mode = "real", check = "random", seed = Date.now() % 100000, env } = {}) {
   const sc = PAIRS.find((s) => s.id === pair);
   if (!sc) throw fail(400, "Unknown pair.");
   if (!["a", "b"].includes(side) || !["real", "impostor"].includes(mode)) throw fail(400, "Pick a side and a mode.");
+  if (!CHECKS.includes(check)) throw fail(400, "Pick a first check or a random check.");
   const you = side === "a" ? sc.a : sc.b, partner = side === "a" ? sc.b : sc.a;
   const questions = pickQuestions(sc.relation, { a: CAST.people[sc.a].name, b: CAST.people[sc.b].name }, seed);
   const n = questions.length;
   const partnerSide = { kind: "human", me: partner, other: you, relation: relationFor(sc.relation, side === "a" ? "b" : "a"), questions };
   const yourSide = { me: you, other: partner, relation: relationFor(sc.relation, side), questions };
+  // in a first check you're the one joining: no history on your phone yet, so no twin
   const pending = Promise.all([
     chatJSON({ role: "player", ...playerPrompt(partnerSide), validate: cleanAnswers("answers", n), mock: () => mockPlayer(partnerSide, n), env }),
-    chatJSON({ role: "twin", ...twinPrompt(yourSide), validate: cleanAnswers("guesses", n), mock: () => mockTwin(yourSide, n), temperature: 0.3, env }),
+    check === "first" ? null : chatJSON({ role: "twin", ...twinPrompt(yourSide), validate: cleanAnswers("guesses", n), mock: () => mockTwin(yourSide, n), temperature: 0.3, env }),
   ]);
   pending.catch(() => {}); // errors are reported when you finish
   const P = CAST.people[you], O = CAST.people[partner];
@@ -70,9 +77,9 @@ export function startDemo({ pair, side = "a", mode = "real", seed = Date.now() %
     ? [{ title: `What you and ${O.name.split(" ")[0]} both remember`, lines: shared }, { title: "In your own words", lines: own }].filter((g) => g.lines.length)
     : [{ title: `${P.name}'s internet activity`, lines: P.online }];
   const brief = { title: mode === "real" ? `Your memories with ${O.name}` : `${P.name}'s internet activity (all you have)`, lines: groups.flatMap((g) => g.lines), groups };
-  const { id } = keep({ id: randomUUID(), kind: "cast", mode, you, partner, questions, pending, env, started: Date.now() });
+  const { id } = keep({ id: randomUUID(), kind: "cast", mode, check, you, partner, questions, pending, env, started: Date.now() });
   return {
-    id, mode, questions, need: needed(n), brief,
+    id, mode, check, twin: check !== "first", questions, need: needed(n), brief,
     you: { id: you, name: P.name, about: P.about }, partner: { id: partner, name: O.name, relation: relationFor(sc.relation, side) },
   };
 }
@@ -84,11 +91,11 @@ export async function finishDemo(id, answers) {
   const n = r.questions.length, yours = cleanSide(answers, n, "you");
   const [partner, twin] = await r.pending;
   const me = CAST.people[r.you].name, them = CAST.people[r.partner].name;
-  const verdicts = await judgeRounds(r.questions, (i) => [[yours[i], partner.data[i], [me, them]], [yours[i], twin.data[i], [me, me]]], r.env);
+  const verdicts = await judgeRounds(r.questions, (i) => [[yours[i], partner.data[i], [me, them]], ...(twin ? [[yours[i], twin.data[i], [me, me]]] : [])], r.env);
   rounds.delete(id);
-  const result = score({ questions: r.questions, answers: [yours, partner.data], twins: [twin.data, null], verdicts: verdicts.rows });
+  const result = score({ questions: r.questions, answers: [yours, partner.data], twins: [twin?.data ?? null, null], verdicts: verdicts.rows });
   return {
-    kind: "cast", mode: r.mode, you: CAST.people[r.you].name, partner: CAST.people[r.partner].name,
+    kind: "cast", mode: r.mode, check: r.check, you: CAST.people[r.you].name, partner: CAST.people[r.partner].name,
     people: [{ name: CAST.people[r.you].name, you: true }, { name: CAST.people[r.partner].name, ai: true }],
     ...result, judges: verdicts.judges, ms: Date.now() - r.started,
   };
@@ -98,22 +105,27 @@ export async function finishDemo(id, answers) {
 const str = (v, max) => String(v ?? "").trim().slice(0, max);
 const lines = (v) => (Array.isArray(v) ? v : String(v ?? "").split("\n")).map((x) => str(x, 200)).filter(Boolean).slice(0, 30);
 
-/** Picks questions for two real people; both twins start guessing in the background. */
-export function startPair({ names = [], relation = "friend", online = [], seed = Date.now() % 100000, env } = {}) {
+/**
+ * Picks questions for two real people; their twins start guessing in the background.
+ * check "first": the first person is joining and has no twin yet; the second vouches for them.
+ */
+export function startPair({ names = [], relation = "friend", online = [], check = "random", seed = Date.now() % 100000, env } = {}) {
   const [a, b] = [0, 1].map((i) => ({ name: str(names[i], 40), online: lines(online[i]) }));
   if (!a.name || !b.name) throw fail(400, "Write both names.");
   if (a.name.toLowerCase() === b.name.toLowerCase()) throw fail(400, "Use two different names: the questions name each of you.");
   if (!RELATIONS.includes(relation)) throw fail(400, "Pick how you know each other.");
-  // relation is what b is to a (the question bank's convention: [MEMBER] is [NEWCOMER]'s relation)
+  if (!CHECKS.includes(check)) throw fail(400, "Pick a first check or a random check.");
+  // relation is what b is to a (the question bank's convention: [MEMBER] is [NEWCOMER]'s relation, and a is the newcomer)
   const questions = pickQuestions(relation, { a: a.name, b: b.name }, seed), n = questions.length;
   const rel = [label(relation), inverse(relation)];
   const sides = [{ me: a, other: b, relation: rel[0], questions }, { me: b, other: a, relation: rel[1], questions }];
-  const pending = Promise.all(sides.map((s) => chatJSON({ role: "twin", ...twinPrompt(s), validate: cleanAnswers("guesses", n), mock: () => mockTwin(s, n), temperature: 0.3, env })));
+  const hasTwin = [check !== "first", true];
+  const pending = Promise.all(sides.map((s, i) => (hasTwin[i] ? chatJSON({ role: "twin", ...twinPrompt(s), validate: cleanAnswers("guesses", n), mock: () => mockTwin(s, n), temperature: 0.3, env }) : null)));
   pending.catch(() => {});
-  const { id } = keep({ id: randomUUID(), kind: "pair", people: [a, b], relation, questions, pending, env, started: Date.now() });
+  const { id } = keep({ id: randomUUID(), kind: "pair", check, people: [a, b], relation, questions, pending, env, started: Date.now() });
   return {
-    id, questions, need: needed(n),
-    people: [{ name: a.name, relation: rel[0], online: a.online.length }, { name: b.name, relation: rel[1], online: b.online.length }],
+    id, check, questions, need: needed(n),
+    people: [a, b].map((p, i) => ({ name: p.name, relation: rel[i], online: p.online.length, twin: hasTwin[i] })),
   };
 }
 
@@ -126,11 +138,15 @@ export async function finishPair(id, answers) {
   const [A, B] = answers.map((x, i) => cleanSide(x, n, r.people[i].name));
   const [tA, tB] = await r.pending;
   const [nA, nB] = r.people.map((p) => p.name);
-  const verdicts = await judgeRounds(r.questions, (i) => [[A[i], B[i], [nA, nB]], [A[i], tA.data[i], [nA, nA]], [B[i], tB.data[i], [nB, nB]]], r.env);
+  const verdicts = await judgeRounds(r.questions, (i) => [
+    [A[i], B[i], [nA, nB]],
+    ...(tA ? [[A[i], tA.data[i], [nA, nA]]] : []),
+    ...(tB ? [[B[i], tB.data[i], [nB, nB]]] : []),
+  ], r.env);
   rounds.delete(id);
-  const result = score({ questions: r.questions, answers: [A, B], twins: [tA.data, tB.data], verdicts: verdicts.rows });
+  const result = score({ questions: r.questions, answers: [A, B], twins: [tA?.data ?? null, tB?.data ?? null], verdicts: verdicts.rows });
   return {
-    kind: "pair", relation: label(r.relation), people: r.people.map((p) => ({ name: p.name, online: p.online.length })),
+    kind: "pair", check: r.check, relation: label(r.relation), people: r.people.map((p, i) => ({ name: p.name, online: p.online.length, twin: Boolean([tA, tB][i]) })),
     ...result, judges: verdicts.judges, ms: Date.now() - r.started,
   };
 }

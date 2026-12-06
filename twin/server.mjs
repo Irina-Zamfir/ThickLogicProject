@@ -9,8 +9,9 @@
 //   POST /api/duel/start      questions; the AI people and your twin start answering
 //   POST /api/duel/finish     {"id", "answers": [[...3], x5]}: the judge's verdict
 //   GET  /demo                the interactive demo: play a made-up person (as them or as an impostor), or check two real people
-//   GET  /api/demo/options, POST /api/demo/start {"pair","side","mode"}, POST /api/demo/finish {"id","answers"}
-//   POST /api/demo/pair/start {"names":[a,b],"relation","online":[[...],[...]]}, POST /api/demo/pair/finish {"id","answers":[A,B]}
+//   GET  /api/demo/options, POST /api/demo/start {"pair","side","mode","check"}, POST /api/demo/finish {"id","answers"}
+//   POST /api/demo/pair/start {"names":[a,b],"relation","online":[[...],[...]],"check"}, POST /api/demo/pair/finish {"id","answers":[A,B]}
+//   check: "first" (the first person is joining and has no twin yet) or "random" (a later check; everyone has a twin)
 import { createServer } from "node:http";
 import { existsSync, readFileSync } from "node:fs";
 import { SCENARIOS, runCheck } from "./live/check.mjs";
@@ -70,7 +71,7 @@ createServer(async (req, res) => {
       const problem = Object.values(publicConfig()).find((c) => c.problem)?.problem;
       if (problem) return json(400, { error: problem });
       const body = await readBody();
-      try { return json(200, url.pathname.includes("/pair/") ? startPair(body) : startDemo({ pair: body.pair, side: body.side, mode: body.mode })); }
+      try { return json(200, url.pathname.includes("/pair/") ? startPair(body) : startDemo({ pair: body.pair, side: body.side, mode: body.mode, check: body.check })); }
       catch (e) { return json(e.status ?? 400, { error: e.message }); }
     }
     if (/^\/api\/demo\/(pair\/)?finish$/.test(url.pathname) && req.method === "POST") {

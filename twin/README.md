@@ -98,8 +98,12 @@ The scenarios that should fail are:
 ## Try it: the interactive demo
 Open **http://localhost:8790/demo** (with `node twin/server.mjs` running). The start screen explains the check in 3 steps and offers two ways to play.
 
+Both ask **which check it is**, because a twin needs history on the phone:
+- **first check:** someone is joining. Their phone has no history yet, so they have no twin, and only the match with the person vouching for them counts. That person is already on the app, so their twin still guesses;
+- **random check, later:** everyone has used the app for a while, so everyone has a twin.
+
 **Check two real people.** Two people take turns on one screen.
-1. Write both names and how you know each other. Optionally, add a few lines of each person's online life for their twin; with nothing, the twin can only guess what's typical.
+1. Pick the check, then write both names and how you know each other; on a first check, the first person is the one joining. Optionally, add a few lines of online life for each person who has a twin; with nothing, the twin can only guess what's typical.
 2. The first person answers 5 questions in private.
 3. The screen hides their answers, and the second person answers the same questions.
 4. The judge compares the two people with each other, and each person with their own twin.

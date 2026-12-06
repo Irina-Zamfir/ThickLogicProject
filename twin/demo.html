@@ -83,9 +83,10 @@ input[type=text]:focus,select:focus,textarea:focus{border-color:var(--ink)}
 .person[aria-busy=true]{opacity:.6;cursor:progress}
 
 /* pair: setup */
-.names{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;margin:16px 0 14px}
-.names .and{color:var(--mut)}
-@media(max-width:520px){.names{grid-template-columns:1fr}.names .and{display:none}}
+.label{font-weight:700;margin:14px 0 0}
+.names{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:12px;margin:14px 0}
+.names label{display:grid;gap:4px;font-size:14px;font-weight:500}
+.names input{font-weight:400}
 .relrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;font-size:17px;margin-bottom:18px}
 .relrow select{width:auto;min-width:11em}
 details.more{border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:18px;background:var(--bg)}
@@ -110,7 +111,8 @@ details.more[open] summary{margin-bottom:10px}
 .brief ul{margin:0;padding-left:18px;font-size:14.5px}
 .brief li{margin-bottom:5px}
 .badge{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;border-radius:999px;padding:2px 10px;border:1.5px solid currentColor}
-.badge.real{color:var(--green)}.badge.impostor{color:var(--red)}
+.badge.real{color:var(--green)}.badge.impostor{color:var(--red)}.badge.when{color:var(--mut)}
+.meter.none{border-style:dashed;background:transparent}
 .qa{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
 .qa b{display:block;margin-bottom:8px}
 .qa .n{color:var(--red);margin-right:4px}
@@ -195,7 +197,7 @@ footer{margin-top:36px;font-size:13px;color:var(--mut)}
     <ol class="how">
       <li><span class="n">1</span><b>Answer apart</b><span>Both people get the same questions, like "Name 3 gifts you gave each other", and answer alone.</span></li>
       <li><span class="n">2</span><b>Match on details</b><span>A judge looks for answers that name the same thing. Only specific ones count: "Gran's lemon curd" does, "cake" doesn't.</span></li>
-      <li><span class="n">3</span><b>Beat your twin</b><span>Your twin is an AI that has seen only your online life. If it can predict all your answers, you're flagged as an AI.</span></li>
+      <li><span class="n">3</span><b>Beat your twin</b><span>Once you've used the app for a while, your phone has a twin: an AI that has seen only your online life. In later random checks, if it predicts all your answers, you're flagged as an AI. Your first check, when you join, has no twin yet.</span></li>
     </ol>
     <div class="choices">
       <button class="choice" data-go="pair"><span class="tag">2 players · one screen</span><b>Check two real people</b><span>You and someone you know. Pass the screen between you: each of you answers in private, then see how you did.</span><span class="go">Start →</span></button>
@@ -211,6 +213,10 @@ footer{margin-top:36px;font-size:13px;color:var(--mut)}
       <button type="button" data-mode="real" aria-pressed="true"><b>The real person</b><span>You get their memories. You should pass.</span></button>
       <button type="button" data-mode="impostor" aria-pressed="false"><b>An impostor</b><span>You only get their internet activity. Try to fool it.</span></button>
     </div>
+    <div class="seg" role="group" aria-label="Which check is this?">
+      <button type="button" data-ccheck="first" aria-pressed="false"><b>Their first check</b><span>They're joining: no history on their phone yet, so no twin.</span></button>
+      <button type="button" data-ccheck="random" aria-pressed="true"><b>A random check, later</b><span>They've used the app for a while: their twin is watching.</span></button>
+    </div>
     <div class="cast" id="castList"></div>
     <p class="err" id="castErr" role="alert"></p>
   </section>
@@ -221,17 +227,21 @@ footer{margin-top:36px;font-size:13px;color:var(--mut)}
       <h2 tabindex="-1">Who's taking the check?</h2>
       <p class="hint">Two people who really know each other. You'll take turns on this screen.</p>
       <form id="setupForm" novalidate>
+        <p class="label">Which check is this?</p>
+        <div class="seg" role="group" aria-label="Which check is this?">
+          <button type="button" data-pcheck="first" aria-pressed="true"><b>Someone's joining</b><span>The first check. The new person's phone has no history yet, so they have no twin.</span></button>
+          <button type="button" data-pcheck="random" aria-pressed="false"><b>A random check, later</b><span>Both have used the app for a while, so both have a twin watching.</span></button>
+        </div>
         <div class="names">
-          <input type="text" id="nameA" maxlength="40" placeholder="First person's name" autocomplete="off" aria-label="First person's name">
-          <span class="and">and</span>
-          <input type="text" id="nameB" maxlength="40" placeholder="Second person's name" autocomplete="off" aria-label="Second person's name">
+          <label><span id="nameAL">Who's joining?</span><input type="text" id="nameA" maxlength="40" autocomplete="off"></label>
+          <label><span id="nameBL">Who vouches for them?</span><input type="text" id="nameB" maxlength="40" autocomplete="off"></label>
         </div>
         <div class="relrow"><span id="relB">The second person</span><span>is</span><span id="relA">the first person's</span><select id="relation" aria-label="How you know each other"></select></div>
         <details class="more">
-          <summary>Give the twins something to work with (optional)</summary>
-          <p class="hint">Each of you has a twin: an AI that tries to predict your answers from your online life, and sees nothing else. Write a few things anyone could find about you: posts, check-ins, music, shopping. One per line. Leave it empty and the twin can only guess what's typical, which still catches generic answers.</p>
+          <summary id="moreSum">Give the twins something to work with (optional)</summary>
+          <p class="hint" id="moreText"></p>
           <div class="twocol">
-            <label><span id="onlineAL">Online, about the first person</span><textarea id="onlineA" placeholder="Instagram: climbing photos&#10;Spotify: Arctic Monkeys&#10;Checks in at the same café most mornings"></textarea></label>
+            <label id="onlineAWrap"><span id="onlineAL">Online, about the first person</span><textarea id="onlineA" placeholder="Instagram: climbing photos&#10;Spotify: Arctic Monkeys&#10;Checks in at the same café most mornings"></textarea></label>
             <label><span id="onlineBL">Online, about the second person</span><textarea id="onlineB" placeholder="Strava: Sunday runs by the canal&#10;Posts about their dog, Pickle&#10;Bought a sourdough starter kit"></textarea></label>
           </div>
         </details>
@@ -295,7 +305,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const first = (name) => String(name).split(" ")[0];
 const SCREENS = ["home", "cast", "setup", "handoff", "answer", "wait", "result"];
-let opts = null, flow = null, mode = "real", castPick = null, round = null, pair = null;
+let opts = null, flow = null, mode = "real", castCheck = "random", pairCheck = "first", castPick = null, round = null, pair = null;
 
 const api = async (path, body) => {
   const res = await fetch(path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {});
@@ -346,10 +356,16 @@ function renderCast() {
       <b>${esc(me.name)}</b><span class="rel">${esc(first(other.name))} is your ${esc(rel)}</span><span class="about">${esc(me.about)}</span></button>`;
   $("castList").innerHTML = opts.pairs.map((p) => `<div class="pair"><h3>${esc(p.label)}</h3><div class="people">${person(p, "a", p.a, p.b, p.relA)}${person(p, "b", p.b, p.a, p.relB)}</div></div>`).join("");
 }
-document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
-  mode = b.dataset.mode;
-  document.querySelectorAll("[data-mode]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-}));
+// a group of toggle buttons sharing one data attribute; returns a setter
+const toggles = (attr, onPick) => {
+  const all = () => document.querySelectorAll(`[data-${attr}]`);
+  const set = (v) => { all().forEach((x) => x.setAttribute("aria-pressed", String(x.dataset[attr] === v))); onPick(v); };
+  all().forEach((b) => b.addEventListener("click", () => set(b.dataset[attr])));
+  return set;
+};
+const setMode = toggles("mode", (v) => (mode = v));
+const setCastCheck = toggles("ccheck", (v) => (castCheck = v));
+toggles("pcheck", (v) => { pairCheck = v; updateSetup(); });
 $("castList").addEventListener("click", async (e) => {
   const b = e.target.closest(".person");
   if (!b || b.getAttribute("aria-busy") === "true") return;
@@ -358,15 +374,18 @@ $("castList").addEventListener("click", async (e) => {
   try { await startCast(); } catch (err) { $("castErr").textContent = err.message; }
   finally { b.removeAttribute("aria-busy"); }
 });
-async function startCast(m = mode) {
-  round = await api("/api/demo/start", { ...castPick, mode: m });
-  mode = m;
-  document.querySelectorAll("[data-mode]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.mode === m)));
+async function startCast(m = mode, check = castCheck) {
+  round = await api("/api/demo/start", { ...castPick, mode: m, check });
+  setMode(m); setCastCheck(check);
   const r = round, P = first(r.partner.name), real = r.mode === "real";
+  const when = r.twin
+    ? `A random check: ${esc(first(r.you.name))} has used the app for a while, so their twin is guessing your answers too.`
+    : `${esc(first(r.you.name))}'s first check: they're joining, so there's no twin yet. Only the match with ${esc(P)} counts.`;
   $("brief").hidden = false; $("playGrid").classList.remove("solo");
-  $("brief").innerHTML = `<span class="badge ${r.mode}">${real ? "The real person" : "Impostor"}</span>
+  $("brief").innerHTML = `<span class="badge ${r.mode}">${real ? "The real person" : "Impostor"}</span> <span class="badge when">${r.twin ? "Random check" : "First check"}</span>
     <h2 style="font-size:22px;margin:10px 0 4px">You are ${esc(r.you.name)}</h2><p class="hint">${esc(r.you.about)}</p>
-    <p style="font-size:15px">${real ? `Below is what you remember of life with ${esc(r.partner.name)}, your ${esc(r.partner.relation)}. Use it to answer like ${esc(first(r.you.name))} would.` : `You don't know ${esc(first(r.you.name))}'s life with ${esc(P)}. All you have is what anyone could find online. Try to guess what ${esc(P)} will say.`}</p>` +
+    <p style="font-size:15px">${real ? `Below is what you remember of life with ${esc(r.partner.name)}, your ${esc(r.partner.relation)}. Use it to answer like ${esc(first(r.you.name))} would.` : `You don't know ${esc(first(r.you.name))}'s life with ${esc(P)}. All you have is what anyone could find online. Try to guess what ${esc(P)} will say.`}</p>
+    <p class="hint">${when}</p>` +
     r.brief.groups.map((g) => `<h3>${esc(g.title)}</h3><ul>${g.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`).join("");
   $("ansEyebrow").textContent = real ? `Playing ${r.you.name}` : `Impostor as ${r.you.name}`;
   $("ansTitle").textContent = "Your answers";
@@ -377,11 +396,22 @@ async function startCast(m = mode) {
 
 // ---- pair: setup and turns --------------------------------------------------------------------------------
 function updateSetup() {
-  const a = $("nameA").value.trim() || "the first person", b = $("nameB").value.trim() || "The second person";
-  $("relB").textContent = b.charAt(0).toUpperCase() + b.slice(1);
-  $("relA").textContent = `${a.charAt(0).toUpperCase() + a.slice(1)}'s`;
-  $("onlineAL").textContent = `Online, about ${$("nameA").value.trim() || "the first person"}`;
-  $("onlineBL").textContent = `Online, about ${$("nameB").value.trim() || "the second person"}`;
+  const joining = pairCheck === "first";
+  const nA = $("nameA").value.trim(), nB = $("nameB").value.trim();
+  const a = nA || (joining ? "the new person" : "the first person"), b = nB || (joining ? "The person vouching" : "The second person");
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  $("nameAL").textContent = joining ? "Who's joining?" : "First person";
+  $("nameBL").textContent = joining ? "Who vouches for them? (already on the app)" : "Second person";
+  $("relB").textContent = cap(b);
+  $("relA").textContent = `${cap(a)}'s`;
+  // only people already on the app have a twin
+  $("onlineAWrap").hidden = joining;
+  $("moreSum").textContent = joining ? `Give ${nB || "their"}${nB ? "'s" : ""} twin something to work with (optional)` : "Give the twins something to work with (optional)";
+  $("moreText").textContent = joining
+    ? `${cap(a)} is new, so their phone has no history and no twin yet. ${cap(nB || "the person vouching")} has used the app for a while: their twin tries to predict their answers from their online life, and sees nothing else. Write a few things anyone could find about them: posts, check-ins, music, shopping. One per line. Leave it empty and the twin can only guess what's typical, which still catches generic answers.`
+    : "You've both used the app for a while, so each of you has a twin: an AI that tries to predict your answers from your online life, and sees nothing else. Write a few things anyone could find about you: posts, check-ins, music, shopping. One per line. Leave it empty and the twin can only guess what's typical, which still catches generic answers.";
+  $("onlineAL").textContent = `Online, about ${nA || "the first person"}`;
+  $("onlineBL").textContent = `Online, about ${nB || (joining ? "the person vouching" : "the second person")}`;
 }
 ["nameA", "nameB", "relation"].forEach((id) => $(id).addEventListener("input", updateSetup));
 $("setupForm").addEventListener("submit", async (e) => {
@@ -390,13 +420,13 @@ $("setupForm").addEventListener("submit", async (e) => {
   if (!names[0] || !names[1]) { $("setupErr").textContent = "Write both names."; return; }
   $("setupGo").disabled = true; $("setupErr").textContent = "";
   try {
-    pair = { names, relation: $("relation").value, online: [$("onlineA").value, $("onlineB").value], answers: [] };
+    pair = { names, relation: $("relation").value, check: pairCheck, online: [pairCheck === "first" ? "" : $("onlineA").value, $("onlineB").value], answers: [] };
     await startPairRound();
   } catch (err) { $("setupErr").textContent = err.message; }
   finally { $("setupGo").disabled = false; }
 });
 async function startPairRound() {
-  round = await api("/api/demo/pair/start", { names: pair.names, relation: pair.relation, online: pair.online });
+  round = await api("/api/demo/pair/start", { names: pair.names, relation: pair.relation, online: pair.online, check: pair.check });
   pair.answers = [];
   handoff(0);
 }
@@ -404,10 +434,11 @@ function handoff(turn) {
   const [me, other] = turn === 0 ? pair.names : [pair.names[1], pair.names[0]];
   $("hoAvatar").textContent = me.charAt(0).toUpperCase();
   $("hoTurn").textContent = `Turn ${turn + 1} of 2`;
-  $("hoTitle").textContent = turn === 0 ? `${me} goes first` : `Now hand the screen to ${me}`;
+  const joining = round.check === "first";
+  $("hoTitle").textContent = turn === 0 ? (joining ? `${me} is joining: they go first` : `${me} goes first`) : `Now hand the screen to ${me}`;
   $("hoText").textContent = turn === 0
     ? `${other}, look away. ${me} answers 5 questions about life with ${other}; then it's ${other}'s turn with the same questions.`
-    : `${pair.names[0]}'s answers are hidden. ${other}, no peeking: ${me} answers the same 5 questions.`;
+    : `${pair.names[0]}'s answers are hidden. ${other}, no peeking: ${me} answers the same 5 questions${joining ? `, to vouch for ${pair.names[0]}` : ""}.`;
   $("hoGo").textContent = `I'm ${me}: show my questions`;
   $("hoGo").onclick = () => pairTurn(turn);
   show("handoff", turn + 1);
@@ -488,15 +519,23 @@ function renderResult(r) {
     ai: ["Flagged as AI", `${flaggedText}. Everything you said could be guessed from ${r.you}'s internet activity.`],
   };
   const [title, text] = V[r.verdict];
-  const tail = !pairFlow && r.mode === "impostor" ? (r.verdict === "human" ? " You fooled it this time. Try again: the questions change." : " The impostor was caught.") : "";
+  const joining = r.check === "first";
+  const tail = (!pairFlow && r.mode === "impostor" ? (r.verdict === "human" ? " You fooled it this time. Try again: the questions change." : " The impostor was caught.") : "")
+    + (joining && r.verdict === "human" ? (pairFlow ? ` ${names[0]} can join.` : " You're in.") : "")
+    + (joining && !pairFlow && r.mode === "impostor" && r.verdict === "human" ? " On a first check there's no twin yet, so only the partner can catch an impostor." : "");
   $("verdict").className = `verdict v-${r.verdict}`;
   $("vTitle").textContent = title;
   $("vText").textContent = text + tail;
 
-  // meters: matches, and each twin's hits
+  // meters: matches, and each twin's hits; someone joining has no twin yet, and the meter says so
   const pips = (count, cls, markAt) => `<div class="pips" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<span class="pip ${i < count ? `on ${cls}` : ""} ${i === markAt - 1 ? "mark" : ""}">${i < count ? (cls === "g" ? "✓" : "!") : ""}</span>`).join("")}</div>`;
-  $("meters").innerHTML = `<div class="meter"><div class="t">Personal matches${pairFlow ? "" : ` with ${esc(P)}`}</div>${pips(r.matches, "g", need.matches)}<div class="c"><b>${r.matches} of ${n}</b> · pass needs ${need.matches}</div></div>` +
-    r.twinHits.map((h, j) => h == null ? "" : `<div class="meter"><div class="t">${esc(twinNames[j])} predicted</div>${pips(h, "r", need.twinHits)}<div class="c"><b>${h} of ${n}</b> · flagged as AI at ${need.twinHits}${pairFlow && !r.people[j].online ? ` <span class="hint">(knew nothing about ${esc(names[j])})</span>` : ""}</div></div>`).join("");
+  const noTwin = (j) => `<div class="meter none"><div class="t">${pairFlow ? `${esc(names[j])}'s twin` : "Your twin"}</div><div class="c"><b>None yet</b></div><p class="hint" style="margin:4px 0 0">First check: ${pairFlow ? `${esc(names[j])} is` : "you're"} joining, so ${pairFlow ? "their" : "your"} phone has no history to learn from.</p></div>`;
+  const twinMeters = (pairFlow ? [0, 1] : [0]).map((j) => {
+    const h = r.twinHits[j];
+    if (h == null) return noTwin(j);
+    return `<div class="meter"><div class="t">${esc(twinNames[j])} predicted</div>${pips(h, "r", need.twinHits)}<div class="c"><b>${h} of ${n}</b> · flagged as AI at ${need.twinHits}${pairFlow && !r.people[j].online ? ` <span class="hint">(knew nothing about ${esc(names[j])})</span>` : ""}</div></div>`;
+  });
+  $("meters").innerHTML = `<div class="meter"><div class="t">Personal matches${pairFlow ? "" : ` with ${esc(P)}`}</div>${pips(r.matches, "g", need.matches)}<div class="c"><b>${r.matches} of ${n}</b> · pass needs ${need.matches}</div></div>` + twinMeters.join("");
 
   // one card per question
   const chips = (xs, cls, small) => xs.filter(Boolean).map((x) => `<span class="chip ${small ? "tw " : ""}${cls(x)}">${esc(x)}</span>`).join("") || '<span class="hint">no answer</span>';
@@ -528,7 +567,7 @@ function renderResult(r) {
   // the maths, for the curious
   const w = r.weights, f = (x) => `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(2)}`;
   $("maths").innerHTML = `<p>Each personal match adds <b>${f(w.alpha)}</b> and each question without one adds <b>${f(w.delta)}</b>. A single check proves the bond at <b>${r.tau.toFixed(2)}</b>, which takes ${need.matches} matches of ${n}. This check: <b>${f(r.partnerHalf)}</b>.</p>
-    <p>Each twin is scored on its own: an answer it predicted adds <b>${f(-w.beta)}</b>, one it missed adds <b>${f(w.mu)}</b>. At <b>−${r.tau.toFixed(2)}</b> (${need.twinHits} of ${n}) that person is flagged as an AI. The twin can only flag, never help: a high twin score adds nothing to the proof. This check: ${r.twinHalves.map((L, j) => (L == null ? "" : `${esc(twinNames[j])} <b>${f(L)}</b>`)).filter(Boolean).join(", ")}.</p>
+    <p>Each twin is scored on its own: an answer it predicted adds <b>${f(-w.beta)}</b>, one it missed adds <b>${f(w.mu)}</b>. At <b>−${r.tau.toFixed(2)}</b> (${need.twinHits} of ${n}) that person is flagged as an AI. The twin can only flag, never help: a high twin score adds nothing to the proof. A twin needs history on the phone, so it only exists after someone has used the app for a while: on a first check, the person joining has none, and this half is skipped for them. ${r.twinHalves.some((L) => L != null) ? `This check: ${r.twinHalves.map((L, j) => (L == null ? "" : `${esc(twinNames[j])} <b>${f(L)}</b>`)).filter(Boolean).join(", ")}.` : "This check had no twin."}</p>
     <p>For the twin, any shared answer counts, generic ones too; for proof, only specific ones do. Both rules were measured on simulated people: see the README.</p>`;
 
   // what next

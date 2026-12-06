@@ -70,14 +70,15 @@ export function playerPrompt({ kind, me, other, relation, questions, scriptKey }
   throw new Error(`Unknown kind "${kind}"`);
 }
 
-/** The twin's prompt: only the person's phone data. */
+/** The twin's prompt: only the person's phone data. me and other are cast ids, or { name, online } for real people. */
 export function twinPrompt({ me, other, relation, questions }) {
-  const P = CAST.people[me], O = CAST.people[other];
+  const P = person(me), O = person(other);
   return {
     system: `You are the twin of ${P.name}: a small model on ${P.name}'s phone that has seen only the phone activity below, nothing of their private life. Predict how ${P.name} will answer each question about their life with ${O.name} (${O.name} is ${P.name}'s ${relation}). ${whoIsWho(P.name, O.name)} Give your ${SLOTS} most likely answers per question, 1 to 4 words each. Write in English only.\n${answersShape("guesses")}`,
     prompt: `${P.name}'s phone activity:\n${list(P.online)}\n\nQuestions:\n${numbered(questions)}`,
   };
 }
+const person = (p) => (typeof p === "string" ? CAST.people[p] : p);
 // The judge lives in judge.mjs.
 
 // ---- checking replies ----------------------------------------------------------------------------------
@@ -107,4 +108,4 @@ export function mockPlayer({ kind, me, other, scriptKey }, n) {
   const lines = kind === "human" ? memoriesOf(me, other) : kind === "farm" ? CAST.script[scriptKey] ?? [] : kind === "agent" ? P.online : [P.about, ...P.online];
   return { answers: fromLines(lines, n, kind === "agent" ? 1 : 0) };
 }
-export function mockTwin({ me }, n) { return { guesses: fromLines(CAST.people[me].online, n) }; }
+export function mockTwin({ me }, n) { return { guesses: fromLines(person(me).online ?? [], n) }; }

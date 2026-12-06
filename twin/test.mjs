@@ -10,7 +10,7 @@ import { cleanAnswers } from "./live/prompts.mjs";
 import { cleanVerdicts, judge } from "./live/judge.mjs";
 import { publicConfig } from "./live/config.mjs";
 import { cleanProfile, finishDuel, startDuel } from "./live/duel.mjs";
-import { finishDemo, startDemo } from "./live/demo.mjs";
+import { finishDemo, finishPair, needed, startDemo, startPair } from "./live/demo.mjs";
 import { readFileSync } from "node:fs";
 
 const wts = weights(DEFAULTS), tau = threshold(DEFAULTS);
@@ -193,6 +193,35 @@ test("demo: the real person passes, an impostor with only internet activity is c
   const f = await finishDemo(fake.id, mockTwin({ me: "emma" }, 5).guesses);
   assert.equal(f.verdict, "ai");
   await assert.rejects(finishDemo(fake.id, []), /expired/);
+});
+
+test("demo: two real people, each with their own twin (mock)", async () => {
+  const { mockTwin } = await import("./live/prompts.mjs");
+  assert.throws(() => startPair({ names: ["Ana", ""] }), /both names/);
+  assert.throws(() => startPair({ names: ["Ana", "ana"] }), /different/);
+  assert.throws(() => startPair({ names: ["Ana", "Bo"], relation: "boss" }), /know each other/);
+  // Bo's twin sees Bo's online life; Ana typed nothing in, so her twin has nothing to go on
+  const online = ["Instagram: sourdough loaves every weekend", "Spotify: Fontaines DC on repeat", "Strava: parkrun in Heaton Park"];
+  const r = startPair({ names: ["Ana", "Bo"], relation: "mother", online: [[], online.join("\n")], env: MOCK, seed: 5 });
+  assert.equal(r.questions.length, 5);
+  assert.deepEqual(r.people.map((p) => p.relation), ["mother", "child"]);
+  assert.match(r.questions.map((q) => q.text).join(" "), /Ana|Bo/);
+  // both remember the same specific things: a proven bond, and Ana's empty twin predicts nothing
+  const same = Array.from({ length: 5 }, (_, i) => [`grandmas quilt ${i}`, "", ""]);
+  const p = await finishPair(r.id, [same, same]);
+  assert.equal(p.matches, 5);
+  assert.equal(p.verdict, "human");
+  assert.equal(p.twinHits[0], 0);
+  assert.equal(p.rows[0].answers.length, 2);
+  assert.equal(p.rows[0].twins.length, 2);
+  // Bo answering only with what's online: Bo's twin predicts it all, and the pair is flagged
+  const r2 = startPair({ names: ["Ana", "Bo"], relation: "friend", online: [[], online], env: MOCK, seed: 5 });
+  const bo = mockTwin({ me: { name: "Bo", online } }, 5).guesses;
+  const p2 = await finishPair(r2.id, [same, bo]);
+  assert.equal(p2.verdict, "ai");
+  assert.deepEqual(p2.flagged, [1]);
+  await assert.rejects(finishPair(r2.id, [same, bo]), /expired/);
+  assert.deepEqual(needed(5), { matches: 4, twinHits: 5 });
 });
 
 test("you vs AI: the profile is cleaned", () => {

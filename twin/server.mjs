@@ -8,15 +8,16 @@
 //   PUT  /api/duel/profile    save your profile to twin/me.json
 //   POST /api/duel/start      questions; the AI people and your twin start answering
 //   POST /api/duel/finish     {"id", "answers": [[...3], x5]}: the judge's verdict
-//   GET  /demo                the interactive demo: play one of the made-up people, as them or as an impostor
+//   GET  /demo                the interactive demo: play a made-up person (as them or as an impostor), or check two real people
 //   GET  /api/demo/options, POST /api/demo/start {"pair","side","mode"}, POST /api/demo/finish {"id","answers"}
+//   POST /api/demo/pair/start {"names":[a,b],"relation","online":[[...],[...]]}, POST /api/demo/pair/finish {"id","answers":[A,B]}
 import { createServer } from "node:http";
 import { existsSync, readFileSync } from "node:fs";
 import { SCENARIOS, runCheck } from "./live/check.mjs";
 import { publicConfig } from "./live/config.mjs";
 import { CAST } from "./live/prompts.mjs";
 import { RELATIONS, finishDuel, getDuel, loadProfile, roster, saveProfile, startDuel } from "./live/duel.mjs";
-import { demoOptions, finishDemo, startDemo } from "./live/demo.mjs";
+import { demoOptions, finishDemo, finishPair, startDemo, startPair } from "./live/demo.mjs";
 
 const PORT = Number(process.env.PORT || 8790);
 const here = (f) => new URL(f, import.meta.url);
@@ -63,17 +64,19 @@ createServer(async (req, res) => {
     }
     if (url.pathname === "/api/demo/options" && req.method === "GET") {
       const problem = Object.values(publicConfig()).find((c) => c.problem)?.problem;
-      return json(200, { pairs: demoOptions(), config: publicConfig(), problem });
+      return json(200, { ...demoOptions(), config: publicConfig(), problem });
     }
-    if (url.pathname === "/api/demo/start" && req.method === "POST") {
+    if (/^\/api\/demo\/(pair\/)?start$/.test(url.pathname) && req.method === "POST") {
       const problem = Object.values(publicConfig()).find((c) => c.problem)?.problem;
       if (problem) return json(400, { error: problem });
-      const { pair, side, mode } = await readBody();
-      try { return json(200, startDemo({ pair, side, mode })); } catch (e) { return json(400, { error: e.message }); }
+      const body = await readBody();
+      try { return json(200, url.pathname.includes("/pair/") ? startPair(body) : startDemo({ pair: body.pair, side: body.side, mode: body.mode })); }
+      catch (e) { return json(e.status ?? 400, { error: e.message }); }
     }
-    if (url.pathname === "/api/demo/finish" && req.method === "POST") {
+    if (/^\/api\/demo\/(pair\/)?finish$/.test(url.pathname) && req.method === "POST") {
       const { id, answers } = await readBody();
-      try { return json(200, await finishDemo(id, answers)); } catch (e) { return json(e.status ?? 502, { error: e.message }); }
+      try { return json(200, await (url.pathname.includes("/pair/") ? finishPair : finishDemo)(id, answers)); }
+      catch (e) { return json(e.status ?? 502, { error: e.message }); }
     }
     if (url.pathname === "/api/duel/profile" && req.method === "GET") return json(200, profileView());
     if (url.pathname === "/api/duel/profile" && req.method === "PUT") {

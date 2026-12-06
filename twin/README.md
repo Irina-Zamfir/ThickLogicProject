@@ -3,7 +3,7 @@
 A separate prototype of the design in `alin.md` ("Next, on the side"). It copies the Memory Pairs look, but no code from the rest of the repo, and nothing here is used by the app.
 
 ```bash
-node twin/server.mjs         # the page: http://localhost:8790, and the demo you can play: /demo
+node twin/server.mjs         # the page: http://localhost:8790, and the demo you can play: http://localhost:8790/demo
 node twin/sim.mjs 50         # every scenario on 50 random worlds
 node twin/sim.mjs 50 k=15    # override any number in core/score.mjs or core/sim.mjs
 node --test twin/test.mjs    # the tests
@@ -85,16 +85,28 @@ The scenarios that should fail are:
 - two farm phones sharing a script.
 
 ## Try it: the interactive demo
-Open **http://localhost:8790/demo** (with `node twin/server.mjs` running). You play one of the made-up people in a bond check:
+Open **http://localhost:8790/demo** (with `node twin/server.mjs` running). The start screen explains the check in 3 steps and offers two ways to play.
+
+**Check two real people.** Two people take turns on one screen.
+1. Write both names and how you know each other. Optionally, add a few lines of each person's online life for their twin; with nothing, the twin can only guess what's typical.
+2. The first person answers 5 questions in private.
+3. The screen hides their answers, and the second person answers the same questions.
+4. The judge compares the two people with each other, and each person with their own twin.
+
+A round makes 2 AI calls plus the judge's. Names, answers and the online notes go to the AI provider in `twin/.env`; nothing is saved.
+
+**Play a made-up person.** You pick one of the cast:
 - **as the real person:** you see their shared memories with their partner, and you should pass;
 - **as an impostor:** you see only their internet activity, which is all an attacker or an AI on their phone would have, and you should fail.
 
-While you type, the partner (an AI playing the real one, from their memories) answers the same 5 questions, and your twin guesses your answers from the internet activity. Then the judge compares you with both. The results show:
-- the verdict for this one check;
-- the points from the formula;
-- for each question, which answers matched your partner (specific or generic) and which your twin predicted.
+While you type, the partner (an AI playing the real one, from their memories) answers the same questions, and your twin guesses your answers from the internet activity. A round makes 2 AI calls plus the judge's.
 
-A round makes 3 AI calls plus the judge's.
+**The results** show:
+- the verdict for this one check;
+- how many personal matches there were, against the 4 of 5 a single check needs;
+- how many answers each twin predicted, against the 5 of 5 that flag an AI;
+- for each question, which answers matched (specific or generic) and which a twin predicted;
+- the formula's points, folded away under "How the score works".
 
 Tried on Groq, as Emma with Jack:
 - real, answering from her memories: 4 of 5 specific matches and 0 twin hits, so it passed;
@@ -146,7 +158,7 @@ Things to keep in mind:
 | `check.mjs` | the live-check command line |
 | `live/judge.mjs`, `live/judge-cases.json`, `judge-eval.mjs` | the judge, its labelled test cases, and its test |
 | `live/duel.mjs`, `duel.mjs`, `me.example.json` | You vs AI: your profile, the AI people, a round, and its command line |
-| `demo.html`, `live/demo.mjs` | the interactive demo: play a made-up person, as them or as an impostor |
+| `demo.html`, `live/demo.mjs` | the interactive demo: check two real people, or play a made-up person as them or as an impostor |
 
 ## The formula
 Per question, judging H1: m = H1 matched H2, p = H1 matched their own twin T1. It's one likelihood ratio (human vs AI), split into two halves:

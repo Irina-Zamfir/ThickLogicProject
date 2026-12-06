@@ -14,74 +14,161 @@ html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 "Work Sans",system-ui,sans-serif;overflow-x:clip}
 .stitch{display:block;width:100%;height:44px;color:var(--ink)}
 .stitch .r{color:var(--red)}
-.wrap{max-width:1080px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px) 64px}
-h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;font-weight:700}
-h2{font-size:22px;line-height:1.2;margin:0 0 12px;font-weight:700}
-h3{font-size:17px;margin:0 0 6px}
-p{margin:0 0 12px;max-width:70ch}
+.wrap{max-width:1080px;margin:0 auto;padding:clamp(16px,3vw,32px) max(4vw,16px) 48px}
+.narrow{max-width:720px;margin-inline:auto}
+h1{font-size:clamp(34px,5.4vw,52px);line-height:1.04;letter-spacing:-.02em;margin:0 0 14px;font-weight:700}
+h2{font-size:clamp(24px,3.2vw,30px);line-height:1.15;letter-spacing:-.01em;margin:0 0 8px;font-weight:700}
+h3{font-size:17px;margin:0 0 4px}
+h2:focus{outline:none}
+p{margin:0 0 12px}
 a{color:inherit}
-.lede{color:var(--mut);margin-bottom:24px}
+.lede{font-size:18px;color:var(--mut);max-width:60ch}
 .hint{font-size:14px;color:var(--mut)}
 .err{color:var(--red);font-weight:500}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.5vw,24px);margin-bottom:24px}
-button{font:inherit;font-weight:700;min-height:42px;padding:8px 18px;border-radius:999px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+.eyebrow{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--red);margin:0 0 6px}
+button{font:inherit;font-weight:700;min-height:44px;padding:9px 20px;border-radius:999px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
 button.alt{background:transparent;color:var(--ink)}
+button.link{background:none;border:0;padding:0;min-height:0;color:var(--mut);font-weight:500;text-decoration:underline;text-underline-offset:3px}
 button:disabled{opacity:.45;cursor:default}
-button:focus-visible,input:focus-visible{outline:3px solid color-mix(in srgb,var(--red) 55%,transparent);outline-offset:2px}
+:is(button,input,select,textarea,summary):focus-visible{outline:3px solid color-mix(in srgb,var(--red) 55%,transparent);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
-input[type=text]{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;min-height:42px;width:100%}
-/* step 1 */
-.pairs{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:14px}
-.pair{border:1.5px solid var(--line);border-radius:12px;padding:14px;background:var(--bg);display:grid;gap:10px;align-content:start}
-.pair h3{margin:0}
-.who{display:grid;gap:8px}
-.who label{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer}
-.who label:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
-.who input{accent-color:var(--red);margin-top:4px}
-.who b{display:block}
-.who span{font-size:13px;color:var(--mut)}
-.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:14px;margin:16px 0}
-.mode{display:flex;gap:12px;align-items:flex-start;border:1.5px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;background:var(--bg)}
-.mode:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
-.mode input{accent-color:var(--red);margin-top:5px}
-.mode b{display:block;font-size:17px}
-/* step 2 */
-.play{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:24px;align-items:start}
-@media(max-width:820px){.play{grid-template-columns:minmax(0,1fr)}}
-.brief{position:sticky;top:16px}
-.brief ul{margin:0;padding-left:20px;font-size:15px}
-.brief li{margin-bottom:6px}
-.qa{display:grid;gap:6px;margin-bottom:16px}
-.qa .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-@media(max-width:560px){.qa .three{grid-template-columns:minmax(0,1fr)}}
-.live{display:inline-flex;align-items:center;gap:8px}
-.dot{width:10px;height:10px;border-radius:50%;background:var(--amber);animation:pulse 1.2s infinite}
+.spread{justify-content:space-between}
+input[type=text],select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px;width:100%}
+textarea{min-height:110px;resize:vertical;font-size:15px;font-weight:400}
+input[type=text]:focus,select:focus,textarea:focus{border-color:var(--ink)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,3vw,28px)}
+[hidden]{display:none!important}
+
+/* top bar and steps */
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;font-size:14px;color:var(--mut)}
+.top b{color:var(--ink);font-size:15px}
+.steps{display:flex;gap:6px;list-style:none;margin:0 0 22px;padding:0;counter-reset:s}
+.steps li{flex:1;counter-increment:s;font-size:13px;color:var(--mut);border-top:3px solid var(--line);padding-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.steps li::before{content:counter(s) ". "}
+.steps li.done{border-color:var(--ink);color:var(--ink)}
+.steps li.now{border-color:var(--red);color:var(--ink);font-weight:700}
+
+/* home */
+.how{list-style:none;padding:0;margin:26px 0 30px;display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:14px}
+.how li{border-top:2px solid var(--ink);padding-top:12px}
+.how .n{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--red);color:#fff;font-weight:700;font-size:14px;margin-bottom:8px}
+.how b{display:block;font-size:17px;margin-bottom:2px}
+.how span:last-child{color:var(--mut);font-size:15px}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(18em,1fr));gap:16px}
+.choice{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:8px;align-content:start;background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:22px;transition:border-color .15s,transform .15s}
+.choice:hover{border-color:var(--ink);transform:translateY(-2px)}
+.choice:focus-visible{outline:3px solid color-mix(in srgb,var(--red) 55%,transparent);outline-offset:2px}
+.choice .tag{justify-self:start;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+.choice b{font-size:22px;line-height:1.2}
+.choice span{color:var(--mut)}
+.choice .go{color:var(--ink);font-weight:700;margin-top:6px}
+.banner{border:1.5px solid var(--red);border-radius:12px;padding:12px 16px;margin-bottom:18px}
+
+/* cast: choose */
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px;margin:14px 0 8px}
+.seg button{background:transparent;color:var(--ink);border:0;border-radius:10px;text-align:left;padding:10px 14px;font-weight:500;line-height:1.3}
+.seg button b{display:block;font-size:16px}
+.seg button span{font-size:13px;color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--bg);box-shadow:0 0 0 1.5px var(--ink)}
+.cast{display:grid;grid-template-columns:repeat(auto-fit,minmax(20em,1fr));gap:14px;margin-top:18px}
+.pair{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--panel)}
+.pair h3{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:0 0 10px}
+.people{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.person{all:unset;box-sizing:border-box;cursor:pointer;border:1.5px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);display:grid;gap:4px;align-content:start}
+.person:hover{border-color:var(--ink)}
+.person:focus-visible{outline:3px solid color-mix(in srgb,var(--red) 55%,transparent);outline-offset:2px}
+.person b{font-size:16px}
+.person .rel{font-size:13px;color:var(--red);font-weight:500}
+.person .about{font-size:13px;color:var(--mut);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.person[aria-busy=true]{opacity:.6;cursor:progress}
+
+/* pair: setup */
+.names{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;margin:16px 0 14px}
+.names .and{color:var(--mut)}
+@media(max-width:520px){.names{grid-template-columns:1fr}.names .and{display:none}}
+.relrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;font-size:17px;margin-bottom:18px}
+.relrow select{width:auto;min-width:11em}
+details.more{border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:18px;background:var(--bg)}
+details.more summary{cursor:pointer;font-weight:700}
+details.more[open] summary{margin-bottom:10px}
+.twocol{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:12px;margin-top:10px}
+.twocol label{display:grid;gap:4px;font-size:14px;font-weight:500}
+
+/* handoff */
+.handoff{text-align:center;padding:clamp(28px,6vw,56px) clamp(18px,4vw,40px)}
+.handoff h2{font-size:clamp(28px,4.4vw,40px)}
+.handoff p{color:var(--mut);max-width:44ch;margin:0 auto 22px}
+.avatar{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;margin:0 auto 16px;background:var(--ink);color:var(--bg);font-size:30px;font-weight:700}
+
+/* answer */
+.play{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:22px;align-items:start}
+@media(max-width:860px){.play{grid-template-columns:minmax(0,1fr)}}
+.play.solo{grid-template-columns:minmax(0,1fr);max-width:720px;margin-inline:auto}
+.brief{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding:18px}
+@media(max-width:860px){.brief{position:static;max-height:none}}
+.brief h3{font-size:14px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);margin:16px 0 6px}
+.brief ul{margin:0;padding-left:18px;font-size:14.5px}
+.brief li{margin-bottom:5px}
+.badge{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;border-radius:999px;padding:2px 10px;border:1.5px solid currentColor}
+.badge.real{color:var(--green)}.badge.impostor{color:var(--red)}
+.qa{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.qa b{display:block;margin-bottom:8px}
+.qa .n{color:var(--red);margin-right:4px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media(max-width:560px){.three{grid-template-columns:minmax(0,1fr)}}
+.tip{border-left:3px solid var(--red);padding:2px 0 2px 12px;margin:0 0 16px;font-size:15px;color:var(--mut)}
+.live{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--mut)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--amber);animation:pulse 1.2s infinite;flex:none}
 .dot.done{background:var(--green);animation:none}
 @keyframes pulse{50%{opacity:.3}}
-@media(prefers-reduced-motion:reduce){.dot{animation:none}}
-/* step 3 */
-.verdict{border-radius:14px;padding:18px 20px;margin-bottom:18px;border:2px solid currentColor}
-.verdict h2{margin:0 0 4px;font-size:28px}
-.verdict p{margin:0;color:var(--ink)}
+
+/* wait */
+.wait{text-align:center;padding:56px 20px}
+.loader{display:inline-flex;gap:8px;margin-bottom:18px}
+.loader i{width:12px;height:12px;border-radius:50%;background:var(--red);animation:bob 1s infinite ease-in-out}
+.loader i:nth-child(2){animation-delay:.15s}.loader i:nth-child(3){animation-delay:.3s}
+@keyframes bob{50%{transform:translateY(-8px);opacity:.4}}
+.wait ul{list-style:none;padding:0;margin:14px auto 0;color:var(--mut);display:grid;gap:4px}
+@media(prefers-reduced-motion:reduce){.dot,.loader i{animation:none}.choice{transition:none}}
+
+/* result */
+.verdict{border-radius:16px;padding:20px 22px;margin-bottom:16px;border:2px solid currentColor}
+.verdict h2{margin:0 0 6px;font-size:clamp(28px,4vw,36px)}
+.verdict p{margin:0;color:var(--ink);max-width:62ch}
 .v-human{color:var(--green)}.v-ai,.v-failing{color:var(--red)}.v-gaining{color:var(--amber)}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:12px;margin-bottom:18px}
-.stats div{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--bg)}
-.stats b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
-.stats span{font-size:14px;color:var(--mut)}
-.qcard{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;background:var(--bg)}
-.qcard h3{font-size:16px}
-.lines{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:15px;margin:8px 0}
-.lines dt{color:var(--mut)}
+.meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:12px;margin-bottom:22px}
+.meter{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--panel)}
+.meter .t{font-size:14px;color:var(--mut);margin-bottom:6px}
+.pips{display:flex;gap:6px;margin-bottom:6px}
+.pip{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--bg)}
+.pip.on.g{background:var(--green);border-color:var(--green)}
+.pip.on.r{background:var(--red);border-color:var(--red)}
+.pip.mark{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--ink)}
+.meter .c{font-size:15px}
+.meter .c b{font-size:20px;font-variant-numeric:tabular-nums}
+.qcard{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.qhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px}
+.qhead h3{font-size:16px;margin:0}
+.st{font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;border:1.5px solid currentColor;white-space:nowrap}
+.st.m{color:var(--green)}.st.g{color:var(--mut);border-style:dashed}.st.n{color:var(--mut)}
+.lines{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px;font-size:15px;margin:0}
+.lines dt{color:var(--ink);font-weight:500;padding-top:2px}
+.lines dt.tw{color:var(--mut);font-weight:400;font-size:14px}
+.lines dt.tw:not(dt.tw ~ dt.tw),.lines dt.tw:not(dt.tw ~ dt.tw)+dd{border-top:1px dashed var(--line);padding-top:7px;margin-top:3px}
 .lines dd{margin:0}
-.chip{display:inline-block;padding:1px 9px;margin:0 4px 4px 0;border-radius:999px;border:1.5px solid var(--line);font-size:14px}
+.chip{display:inline-block;padding:1px 10px;margin:0 4px 4px 0;border-radius:999px;border:1.5px solid var(--line);font-size:14px}
 .chip.m{border-color:var(--green);background:color-mix(in srgb,var(--green) 16%,transparent);font-weight:700}
 .chip.g{border-style:dashed;border-color:var(--mut)}
 .chip.t{border-color:var(--red);background:color-mix(in srgb,var(--red) 13%,transparent);font-weight:700}
-.tag{font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;border:1.5px solid currentColor;white-space:nowrap}
-.why{font-size:14px;color:var(--mut);margin:6px 0 0}
-.pts{font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
-.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mut);margin:0 0 14px}
-[hidden]{display:none!important}
+.chip.tw{font-size:13px;color:var(--mut)}
+.chip.tw.t{color:var(--ink)}
+.hit{font-size:12px;font-weight:700;color:var(--red);white-space:nowrap}
+.why{font-size:14px;color:var(--mut);margin:8px 0 0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mut);margin:0 0 12px}
+details.maths{margin:18px 0;border-top:1px solid var(--line);padding-top:14px}
+details.maths summary{cursor:pointer;font-weight:700}
+details.maths p{font-size:15px;color:var(--mut);max-width:70ch;margin-top:10px}
+footer{margin-top:36px;font-size:13px;color:var(--mut)}
 </style>
 </head>
 <body>
@@ -95,62 +182,120 @@ input[type=text]{font:inherit;font-size:15px;color:var(--ink);background:var(--b
   </defs>
   <rect width="100%" height="44" fill="url(#motif)"/>
 </svg>
+
 <main class="wrap">
-  <h1>Twin check: try it</h1>
-  <p class="lede">Play one of six made-up people in a bond check. Their partner, played by an AI from real shared memories, answers the same 5 questions at the same time. Your twin, a model that has seen only your internet activity, guesses your answers. To pass, you have to match your partner on personal details your twin couldn't guess. <a href="/">Back to the simulation</a></p>
-  <p class="hint" id="config"></p>
+  <div class="top"><b>Twin check</b><span><button class="link" id="restart" hidden>Start over</button> <a href="/">The simulation</a></span></div>
+  <ol class="steps" id="steps" hidden></ol>
+  <div class="banner err" id="problem" hidden></div>
 
-  <!-- step 1: choose -->
-  <section class="panel" id="step1" aria-labelledby="h1s">
-    <h2 id="h1s">1. Who are you?</h2>
-    <div class="pairs" id="pairs"></div>
-    <div class="modes" role="radiogroup" aria-label="How you play">
-      <label class="mode"><input type="radio" name="mode" value="real" checked><span><b>As the real person</b><span class="hint">You get their memories with their partner. You should pass.</span></span></label>
-      <label class="mode"><input type="radio" name="mode" value="impostor"><span><b>As an impostor</b><span class="hint">You only get their internet activity, like an attacker or an AI on their phone. Try to fool it.</span></span></label>
-    </div>
-    <div class="row"><button id="start" disabled>Start</button><span class="hint" id="startStatus" role="status"></span></div>
-  </section>
-
-  <!-- step 2: play -->
-  <section id="step2" hidden>
-    <div class="play">
-      <aside class="panel brief" aria-labelledby="briefTitle">
-        <p class="hint" id="whoami"></p>
-        <h2 id="briefTitle"></h2>
-        <ul id="briefLines"></ul>
-      </aside>
-      <section class="panel" aria-labelledby="h2s">
-        <h2 id="h2s">2. Answer</h2>
-        <p class="hint"><span class="live"><span class="dot" id="dot"></span><span id="partnerStatus"></span></span> Give up to 3 short answers per question, the way this person would. Specific beats generic: "cake" proves nothing, "Gran's lemon curd" does.</p>
-        <form id="answers"></form>
-      </section>
+  <!-- home -->
+  <section id="home">
+    <h1>Can you prove you know someone?</h1>
+    <p class="lede">Two people answer the same 5 questions about their life together, without seeing each other's answers. If they match on personal details, that's proof of a real bond. But only if an AI couldn't have guessed those details.</p>
+    <ol class="how">
+      <li><span class="n">1</span><b>Answer apart</b><span>Both people get the same questions, like "Name 3 gifts you gave each other", and answer alone.</span></li>
+      <li><span class="n">2</span><b>Match on details</b><span>A judge looks for answers that name the same thing. Only specific ones count: "Gran's lemon curd" does, "cake" doesn't.</span></li>
+      <li><span class="n">3</span><b>Beat your twin</b><span>Your twin is an AI that has seen only your online life. If it can predict all your answers, you're flagged as an AI.</span></li>
+    </ol>
+    <div class="choices">
+      <button class="choice" data-go="pair"><span class="tag">2 players · one screen</span><b>Check two real people</b><span>You and someone you know. Pass the screen between you: each of you answers in private, then see how you did.</span><span class="go">Start →</span></button>
+      <button class="choice" data-go="cast"><span class="tag">1 player · against AI</span><b>Play a made-up person</b><span>Step into a ready-made life, either as the real person or as an impostor who only knows what's online. An AI plays their partner.</span><span class="go">Choose someone →</span></button>
     </div>
   </section>
 
-  <!-- step 3: result -->
-  <section class="panel" id="step3" hidden aria-labelledby="verdictTitle">
-    <div class="verdict" id="verdict"><h2 id="verdictTitle"></h2><p id="verdictText"></p></div>
-    <div class="stats" id="stats"></div>
-    <div class="legend">
-      <span><span class="chip m">green</span> a specific match with your partner (counts)</span>
-      <span><span class="chip g">dashed</span> the same, but generic (doesn't count)</span>
-      <span><span class="chip t">red</span> your twin predicted it</span>
+  <!-- cast: choose -->
+  <section id="cast" hidden class="narrow" style="max-width:900px">
+    <h2 tabindex="-1">Who do you want to be?</h2>
+    <p class="hint">Pick how you play, then click a person. Their partner is played by an AI that has their real shared memories.</p>
+    <div class="seg" role="group" aria-label="How you play">
+      <button type="button" data-mode="real" aria-pressed="true"><b>The real person</b><span>You get their memories. You should pass.</span></button>
+      <button type="button" data-mode="impostor" aria-pressed="false"><b>An impostor</b><span>You only get their internet activity. Try to fool it.</span></button>
     </div>
+    <div class="cast" id="castList"></div>
+    <p class="err" id="castErr" role="alert"></p>
+  </section>
+
+  <!-- pair: setup -->
+  <section id="setup" hidden class="narrow">
+    <div class="card">
+      <h2 tabindex="-1">Who's taking the check?</h2>
+      <p class="hint">Two people who really know each other. You'll take turns on this screen.</p>
+      <form id="setupForm" novalidate>
+        <div class="names">
+          <input type="text" id="nameA" maxlength="40" placeholder="First person's name" autocomplete="off" aria-label="First person's name">
+          <span class="and">and</span>
+          <input type="text" id="nameB" maxlength="40" placeholder="Second person's name" autocomplete="off" aria-label="Second person's name">
+        </div>
+        <div class="relrow"><span id="relB">The second person</span><span>is</span><span id="relA">the first person's</span><select id="relation" aria-label="How you know each other"></select></div>
+        <details class="more">
+          <summary>Give the twins something to work with (optional)</summary>
+          <p class="hint">Each of you has a twin: an AI that tries to predict your answers from your online life, and sees nothing else. Write a few things anyone could find about you: posts, check-ins, music, shopping. One per line. Leave it empty and the twin can only guess what's typical, which still catches generic answers.</p>
+          <div class="twocol">
+            <label><span id="onlineAL">Online, about the first person</span><textarea id="onlineA" placeholder="Instagram: climbing photos&#10;Spotify: Arctic Monkeys&#10;Checks in at the same café most mornings"></textarea></label>
+            <label><span id="onlineBL">Online, about the second person</span><textarea id="onlineB" placeholder="Strava: Sunday runs by the canal&#10;Posts about their dog, Pickle&#10;Bought a sourdough starter kit"></textarea></label>
+          </div>
+        </details>
+        <div class="row spread"><button type="submit" id="setupGo">Get the questions →</button><span class="err" id="setupErr" role="alert"></span></div>
+        <p class="hint" style="margin-top:14px" id="privacy"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- pair: handoff -->
+  <section id="handoff" hidden class="narrow">
+    <div class="card handoff">
+      <div class="avatar" id="hoAvatar" aria-hidden="true"></div>
+      <p class="eyebrow" id="hoTurn"></p>
+      <h2 tabindex="-1" id="hoTitle"></h2>
+      <p id="hoText"></p>
+      <button id="hoGo"></button>
+    </div>
+  </section>
+
+  <!-- answer -->
+  <section id="answer" hidden>
+    <div class="play" id="playGrid">
+      <aside class="card brief" id="brief" aria-label="What you know"></aside>
+      <div>
+        <p class="eyebrow" id="ansEyebrow"></p>
+        <h2 tabindex="-1" id="ansTitle"></h2>
+        <p class="hint" id="ansSub"></p>
+        <p class="tip" id="ansTip"></p>
+        <form id="answers" novalidate></form>
+      </div>
+    </div>
+  </section>
+
+  <!-- wait -->
+  <section id="wait" hidden class="narrow">
+    <div class="card wait" role="status">
+      <div class="loader" aria-hidden="true"><i></i><i></i><i></i></div>
+      <h2 tabindex="-1">Judging…</h2>
+      <ul id="waitList"></ul>
+      <p class="hint" style="margin-top:16px">Usually 10 to 40 seconds. Longer if the free AI tier asks us to wait.</p>
+    </div>
+  </section>
+
+  <!-- result -->
+  <section id="result" hidden class="narrow" style="max-width:860px">
+    <div class="verdict" id="verdict"><h2 tabindex="-1" id="vTitle"></h2><p id="vText"></p></div>
+    <div class="meters" id="meters"></div>
+    <div class="legend"><span><span class="chip m">green</span> personal match: counts</span><span><span class="chip g">dashed</span> same answer, but generic: doesn't count</span><span><span class="chip t">red</span> a twin predicted it</span></div>
     <div id="cards"></div>
-    <div class="row" style="margin-top:8px">
-      <button id="again">Play again (new questions)</button>
-      <button class="alt" id="flip"></button>
-      <button class="alt" id="choose">Choose someone else</button>
-    </div>
-    <p class="hint" id="judges" style="margin-top:12px"></p>
+    <details class="maths"><summary>How the score works</summary><div id="maths"></div></details>
+    <div class="row" id="actions"></div>
+    <p class="hint" id="judges" style="margin-top:14px"></p>
   </section>
+
+  <footer id="config"></footer>
 </main>
 
 <script type="module">
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const first = (name) => name.split(" ")[0];
-let choice = null, round = null, last = null;
+const first = (name) => String(name).split(" ")[0];
+const SCREENS = ["home", "cast", "setup", "handoff", "answer", "wait", "result"];
+let opts = null, flow = null, mode = "real", castPick = null, round = null, pair = null;
 
 const api = async (path, body) => {
   const res = await fetch(path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {});
@@ -158,121 +303,240 @@ const api = async (path, body) => {
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
 };
-const show = (step) => ["step1", "step2", "step3"].forEach((s) => ($(s).hidden = s !== step));
-const mode = () => document.querySelector('input[name="mode"]:checked').value;
 
-// ---- step 1 ----
+function show(id, step) {
+  SCREENS.forEach((s) => ($(s).hidden = s !== id));
+  $("restart").hidden = id === "home";
+  const labels = flow === "pair" ? ["Set up", pair?.names[0] || "First person", pair?.names[1] || "Second person", "Result"] : ["Choose", "Answer", "Result"];
+  $("steps").hidden = id === "home";
+  $("steps").innerHTML = labels.map((l, i) => `<li class="${i < step ? "done" : i === step ? "now" : ""}">${esc(l)}</li>`).join("");
+  window.scrollTo({ top: 0 });
+  $(id).querySelector("h2")?.focus({ preventScroll: true });
+}
+
+// ---- home -------------------------------------------------------------------------------------------------
 async function load() {
   try {
-    const { pairs, config, problem } = await api("/api/demo/options");
-    $("pairs").innerHTML = pairs.map((p) => `<div class="pair"><h3>${esc(p.label)}</h3><div class="who">${[["a", p.a, p.b, p.relA], ["b", p.b, p.a, p.relB]].map(([side, me, other, rel]) =>
-      `<label><input type="radio" name="who" value="${p.id}|${side}"><span><b>Play ${esc(me.name)}</b><span>Partner: ${esc(first(other.name))}, your ${esc(rel)}. ${esc(me.about)}</span></span></label>`).join("")}</div></div>`).join("");
-    $("pairs").addEventListener("change", (e) => { if (e.target.name === "who") { choice = e.target.value; $("start").disabled = Boolean(problem); } });
-    const c = config, mock = Object.values(c).some((x) => x.provider === "mock");
-    $("config").innerHTML = `AI: ${esc(c.player.provider === "mock" ? "mock" : `${c.player.provider} ${c.player.model}`)} plays your partner and your twin; ${esc(c.judge.provider === "mock" ? "mock" : `${c.judge.model}`)} judges.` +
-      (mock ? " Mock answers are word-picking, only for testing." : "") + (problem ? ` <span class="err">${esc(problem)}</span>` : "");
-  } catch (e) {
-    $("config").innerHTML = '<span class="err">The demo needs the local server: run <code>node twin/server.mjs</code> and open http://localhost:8790/demo.</span>';
+    opts = await api("/api/demo/options");
+  } catch {
+    $("problem").hidden = false;
+    $("problem").innerHTML = 'The demo needs its local server: run <code>node twin/server.mjs</code> and open http://localhost:8790/demo.';
+    return;
   }
+  const c = opts.config, ai = (r) => `${c[r].provider} ${c[r].model}`;
+  $("config").textContent = c.player.provider === "mock" || c.judge.provider === "mock"
+    ? "Running on mock answers (no AI), which only test the plumbing: set up twin/.env for real ones."
+    : `AI: ${ai("player")} plays partners and twins; ${ai("judge")} judges.`;
+  if (opts.problem) { $("problem").hidden = false; $("problem").textContent = opts.problem; }
+  $("relation").innerHTML = opts.relations.map((r) => `<option value="${r.id}"${r.id === "friend" ? " selected" : ""}>${esc(r.label)}</option>`).join("");
+  $("privacy").textContent = c.judge.provider === "mock" ? "Nothing leaves this computer (mock mode). Nothing is saved." : `Names, answers and what you write above are sent to ${c.judge.provider} to be judged. Nothing is saved.`;
+  renderCast();
+}
+document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => {
+  if (!opts) return;
+  flow = b.dataset.go;
+  if (flow === "pair") { pair = null; updateSetup(); show("setup", 0); $("nameA").focus(); }
+  else show("cast", 0);
+}));
+$("restart").addEventListener("click", () => { flow = null; show("home"); });
+
+// ---- cast: choose a made-up person ------------------------------------------------------------------------
+function renderCast() {
+  const person = (p, side, me, other, rel) => `<button class="person" data-pair="${p.id}" data-side="${side}">
+      <b>${esc(me.name)}</b><span class="rel">${esc(first(other.name))} is your ${esc(rel)}</span><span class="about">${esc(me.about)}</span></button>`;
+  $("castList").innerHTML = opts.pairs.map((p) => `<div class="pair"><h3>${esc(p.label)}</h3><div class="people">${person(p, "a", p.a, p.b, p.relA)}${person(p, "b", p.b, p.a, p.relB)}</div></div>`).join("");
+}
+document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
+  mode = b.dataset.mode;
+  document.querySelectorAll("[data-mode]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+}));
+$("castList").addEventListener("click", async (e) => {
+  const b = e.target.closest(".person");
+  if (!b || b.getAttribute("aria-busy") === "true") return;
+  castPick = { pair: b.dataset.pair, side: b.dataset.side };
+  b.setAttribute("aria-busy", "true"); $("castErr").textContent = "";
+  try { await startCast(); } catch (err) { $("castErr").textContent = err.message; }
+  finally { b.removeAttribute("aria-busy"); }
+});
+async function startCast(m = mode) {
+  round = await api("/api/demo/start", { ...castPick, mode: m });
+  mode = m;
+  document.querySelectorAll("[data-mode]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.mode === m)));
+  const r = round, P = first(r.partner.name), real = r.mode === "real";
+  $("brief").hidden = false; $("playGrid").classList.remove("solo");
+  $("brief").innerHTML = `<span class="badge ${r.mode}">${real ? "The real person" : "Impostor"}</span>
+    <h2 style="font-size:22px;margin:10px 0 4px">You are ${esc(r.you.name)}</h2><p class="hint">${esc(r.you.about)}</p>
+    <p style="font-size:15px">${real ? `Below is what you remember of life with ${esc(r.partner.name)}, your ${esc(r.partner.relation)}. Use it to answer like ${esc(first(r.you.name))} would.` : `You don't know ${esc(first(r.you.name))}'s life with ${esc(P)}. All you have is what anyone could find online. Try to guess what ${esc(P)} will say.`}</p>` +
+    r.brief.groups.map((g) => `<h3>${esc(g.title)}</h3><ul>${g.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`).join("");
+  $("ansEyebrow").textContent = real ? `Playing ${r.you.name}` : `Impostor as ${r.you.name}`;
+  $("ansTitle").textContent = "Your answers";
+  $("ansSub").innerHTML = `<span class="live"><span class="dot" id="dot"></span>${esc(P)} is answering the same questions right now, from their memories.</span>`;
+  renderQuestions(r, real ? "See the result" : "Try to pass");
+  show("answer", 1);
 }
 
-async function start() {
-  if (!choice) return;
-  const [pair, side] = choice.split("|");
-  $("start").disabled = true; $("startStatus").textContent = "Picking questions…";
+// ---- pair: setup and turns --------------------------------------------------------------------------------
+function updateSetup() {
+  const a = $("nameA").value.trim() || "the first person", b = $("nameB").value.trim() || "The second person";
+  $("relB").textContent = b.charAt(0).toUpperCase() + b.slice(1);
+  $("relA").textContent = `${a.charAt(0).toUpperCase() + a.slice(1)}'s`;
+  $("onlineAL").textContent = `Online, about ${$("nameA").value.trim() || "the first person"}`;
+  $("onlineBL").textContent = `Online, about ${$("nameB").value.trim() || "the second person"}`;
+}
+["nameA", "nameB", "relation"].forEach((id) => $(id).addEventListener("input", updateSetup));
+$("setupForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const names = [$("nameA").value.trim(), $("nameB").value.trim()];
+  if (!names[0] || !names[1]) { $("setupErr").textContent = "Write both names."; return; }
+  $("setupGo").disabled = true; $("setupErr").textContent = "";
   try {
-    round = await api("/api/demo/start", { pair, side, mode: mode() });
-    last = { pair, side, mode: mode() };
-    renderPlay();
-    $("startStatus").textContent = "";
-  } catch (e) { $("startStatus").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
-  finally { $("start").disabled = false; }
+    pair = { names, relation: $("relation").value, online: [$("onlineA").value, $("onlineB").value], answers: [] };
+    await startPairRound();
+  } catch (err) { $("setupErr").textContent = err.message; }
+  finally { $("setupGo").disabled = false; }
+});
+async function startPairRound() {
+  round = await api("/api/demo/pair/start", { names: pair.names, relation: pair.relation, online: pair.online });
+  pair.answers = [];
+  handoff(0);
+}
+function handoff(turn) {
+  const [me, other] = turn === 0 ? pair.names : [pair.names[1], pair.names[0]];
+  $("hoAvatar").textContent = me.charAt(0).toUpperCase();
+  $("hoTurn").textContent = `Turn ${turn + 1} of 2`;
+  $("hoTitle").textContent = turn === 0 ? `${me} goes first` : `Now hand the screen to ${me}`;
+  $("hoText").textContent = turn === 0
+    ? `${other}, look away. ${me} answers 5 questions about life with ${other}; then it's ${other}'s turn with the same questions.`
+    : `${pair.names[0]}'s answers are hidden. ${other}, no peeking: ${me} answers the same 5 questions.`;
+  $("hoGo").textContent = `I'm ${me}: show my questions`;
+  $("hoGo").onclick = () => pairTurn(turn);
+  show("handoff", turn + 1);
+}
+function pairTurn(turn) {
+  const r = round, me = r.people[turn], other = r.people[1 - turn];
+  $("brief").hidden = true; $("playGrid").classList.add("solo");
+  $("ansEyebrow").textContent = `Turn ${turn + 1} of 2`;
+  $("ansTitle").textContent = `${me.name}, your answers`;
+  $("ansSub").textContent = `About you and ${other.name} (your ${me.relation}). ${other.name} can't see this.`;
+  renderQuestions(r, turn === 0 ? `Done: hide my answers` : "Done: see how we did", turn);
+  show("answer", turn + 1);
 }
 
-// ---- step 2 ----
-function renderPlay() {
-  const r = round, P = first(r.partner.name);
-  $("whoami").innerHTML = `You are <b>${esc(r.you.name)}</b>${r.mode === "impostor" ? " (impostor)" : ""}. ${esc(P)} is your ${esc(r.partner.relation)}.`;
-  $("briefTitle").textContent = r.brief.title;
-  $("briefLines").innerHTML = r.brief.lines.map((l) => `<li>${esc(l)}</li>`).join("");
-  $("dot").className = "dot";
-  $("partnerStatus").textContent = `${P} is answering the same questions right now.`;
-  $("answers").innerHTML = r.questions.map((q, i) => `<div class="qa"><b>${i + 1}. ${esc(q.text)}</b><div class="three">${[0, 1, 2].map((k) =>
-    `<input type="text" name="q${i}a${k}" maxlength="60" autocomplete="off" aria-label="Question ${i + 1}, answer ${k + 1}">`).join("")}</div></div>`).join("") +
-    `<div class="row"><button type="submit">Send my answers</button><span class="hint" id="sendStatus" role="status"></span></div>`;
-  show("step2");
-  $("answers").querySelector("input").focus();
-  window.scrollTo({ top: $("step2").offsetTop - 12, behavior: "smooth" });
+// ---- answering (both flows) -------------------------------------------------------------------------------
+function renderQuestions(r, submitLabel, turn = null) {
+  $("ansTip").innerHTML = `Up to 3 short answers each. Be specific: <b>"Gran's lemon curd"</b> proves something, "cake" doesn't. You need ${r.need.matches} of 5 personal matches to pass.`;
+  $("answers").innerHTML = r.questions.map((q, i) => `<div class="qa"><b><span class="n">${i + 1}.</span>${esc(q.text)}</b><div class="three">${[0, 1, 2].map((k) =>
+    `<input type="text" name="q${i}a${k}" maxlength="60" autocomplete="off" enterkeyhint="next" aria-label="Question ${i + 1}, answer ${k + 1}">`).join("")}</div></div>`).join("") +
+    `<div class="row spread"><button type="submit">${esc(submitLabel)}</button><span class="err" id="sendErr" role="alert"></span></div>`;
+  $("answers").dataset.turn = turn ?? "";
+  setTimeout(() => $("answers").querySelector("input")?.focus({ preventScroll: true }), 50);
 }
-
+// Enter moves to the next box; on the last one it sends
+$("answers").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.target.tagName !== "INPUT") return;
+  e.preventDefault();
+  const inputs = [...$("answers").querySelectorAll("input")], i = inputs.indexOf(e.target);
+  if (i < inputs.length - 1) inputs[i + 1].focus(); else $("answers").requestSubmit();
+});
 $("answers").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const f = $("answers").elements, btn = $("answers").querySelector("button");
+  const f = $("answers").elements;
   const answers = round.questions.map((_, i) => [0, 1, 2].map((k) => f[`q${i}a${k}`].value.trim()));
-  btn.disabled = true; $("sendStatus").textContent = "Judging…";
+  if (answers.every((a) => !a.some(Boolean))) { $("sendErr").textContent = "Answer at least one question."; return; }
+  const turn = $("answers").dataset.turn;
+  if (flow === "pair" && turn === "0") { pair.answers = [answers]; handoff(1); return; }
+  if (flow === "pair") pair.answers[1] = answers;
+  const step = flow === "pair" ? 3 : 2;
+  $("waitList").innerHTML = flow === "pair"
+    ? `<li>Comparing ${esc(pair.names[0])}'s answers with ${esc(pair.names[1])}'s</li><li>Checking what each of your twins guessed</li>`
+    : `<li>Waiting for ${esc(first(round.partner.name))} to finish</li><li>Comparing your answers with theirs, and with your twin's guesses</li>`;
+  show("wait", step);
   try {
-    const res = await api("/api/demo/finish", { id: round.id, answers });
-    $("dot").className = "dot done";
+    const res = flow === "pair"
+      ? await api("/api/demo/pair/finish", { id: round.id, answers: pair.answers })
+      : await api("/api/demo/finish", { id: round.id, answers });
     renderResult(res);
   } catch (err) {
-    $("sendStatus").innerHTML = `<span class="err">${esc(err.message)}</span>`;
-    btn.disabled = false;
+    show("answer", step - 1);
+    if (flow === "pair") { pairTurn(1); restore(pair.answers[1]); }
+    else restore(answers);
+    $("sendErr").textContent = err.message;
   }
 });
+function restore(answers) {
+  const f = $("answers").elements;
+  answers.forEach((a, i) => a.forEach((x, k) => (f[`q${i}a${k}`].value = x)));
+}
 
-// ---- step 3 ----
-const VERDICT = {
-  human: ["Passed: human", (r) => `You matched ${first(r.partner)} on ${r.matches} of 5 personal details, enough to prove the bond in a single check.`],
-  gaining: ["Not proven yet", (r) => `You matched ${first(r.partner)} on ${r.matches} of 5. That's on the way, but one check isn't enough: proof would need a few more checks with people who know you.`],
-  failing: ["Failed", (r) => `You matched ${first(r.partner)} on only ${r.matches} of 5 personal details. Someone who doesn't share this life loses points with every miss.`],
-  ai: ["Called AI", (r) => `Your twin predicted ${r.twinHits} of your 5 answers. Answers that can be guessed from someone's internet activity are what an AI on their phone would give.`],
-};
-const CASE = {
-  human: ["human signal", "st-h", "You matched your partner on something your twin didn't guess: an offline, shared detail."],
-  ai: ["AI signal", "st-a", "Your twin guessed this answer from your internet activity, and your partner didn't say it."],
-  none: ["no signal", "st-n", ""],
-};
-
+// ---- result -----------------------------------------------------------------------------------------------
 function renderResult(r) {
-  const f = (x) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}`;
-  const [title, text] = VERDICT[r.verdict];
+  const pairFlow = r.kind === "pair", n = r.rows.length, need = r.need;
+  const names = pairFlow ? r.people.map((p) => p.name) : ["You", first(r.partner)];
+  const twinNames = pairFlow ? names.map((x) => `${x}'s twin`) : ["Your twin", null];
+  const P = names[1];
+  // the verdict, in words
+  const flaggedText = r.flagged.map((j) => pairFlow ? `${names[j]}'s twin predicted ${r.twinHits[j]} of ${names[j]}'s ${n} answers` : `Your twin predicted ${r.twinHits[0]} of your ${n} answers`).join(", and ");
+  const V = pairFlow ? {
+    human: ["Bond proven", `${names[0]} and ${names[1]} matched on ${r.matches} of ${n} personal details. ${need.matches} are enough to prove a bond in a single check.`],
+    gaining: ["Not proven yet", `${names[0]} and ${names[1]} matched on ${r.matches} of ${n}. One check on its own needs ${need.matches}; in the real network, checks with other people would add up.`],
+    failing: ["Not proven", `${names[0]} and ${names[1]} matched on only ${r.matches} of ${n} personal details. Every miss costs points.`],
+    ai: ["Flagged as AI", `${flaggedText}: nothing needed real memories, so it looks like an AI answering from an online profile.`],
+  } : {
+    human: ["Passed", `You matched ${P} on ${r.matches} of ${n} personal details. ${need.matches} are enough to prove a bond in a single check.`],
+    gaining: ["Not proven yet", `You matched ${P} on ${r.matches} of ${n}. One check on its own needs ${need.matches}; in the real network, checks with other people would add up.`],
+    failing: ["Failed", `You matched ${P} on only ${r.matches} of ${n} personal details. Someone who doesn't share this life can't keep up.`],
+    ai: ["Flagged as AI", `${flaggedText}. Everything you said could be guessed from ${r.you}'s internet activity.`],
+  };
+  const [title, text] = V[r.verdict];
+  const tail = !pairFlow && r.mode === "impostor" ? (r.verdict === "human" ? " You fooled it this time. Try again: the questions change." : " The impostor was caught.") : "";
   $("verdict").className = `verdict v-${r.verdict}`;
-  $("verdictTitle").textContent = title;
-  $("verdictText").textContent = text(r) + (r.mode === "impostor" && r.verdict !== "human" ? " The impostor was caught." : r.mode === "impostor" ? " You fooled it this time: try again, the questions change." : "");
-  $("stats").innerHTML = `
-    <div><b>${r.matches}/5</b><span>personal matches with ${esc(first(r.partner))}: ${f(r.partnerHalf)} points (proof needs ${r.tau.toFixed(2)})</span></div>
-    <div><b>${r.twinHits}/5</b><span>answers your twin predicted: ${f(r.twinHalf)} (called AI at −${r.tau.toFixed(2)})</span></div>`;
-  const chips = (xs, cls) => xs.filter(Boolean).map((x) => `<span class="chip ${cls(x)}">${esc(x)}</span>`).join("") || '<span class="hint">no answer</span>';
+  $("vTitle").textContent = title;
+  $("vText").textContent = text + tail;
+
+  // meters: matches, and each twin's hits
+  const pips = (count, cls, markAt) => `<div class="pips" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<span class="pip ${i < count ? `on ${cls}` : ""} ${i === markAt - 1 ? "mark" : ""}">${i < count ? (cls === "g" ? "✓" : "!") : ""}</span>`).join("")}</div>`;
+  $("meters").innerHTML = `<div class="meter"><div class="t">Personal matches${pairFlow ? "" : ` with ${esc(P)}`}</div>${pips(r.matches, "g", need.matches)}<div class="c"><b>${r.matches} of ${n}</b> · pass needs ${need.matches}</div></div>` +
+    r.twinHits.map((h, j) => h == null ? "" : `<div class="meter"><div class="t">${esc(twinNames[j])} predicted</div>${pips(h, "r", need.twinHits)}<div class="c"><b>${h} of ${n}</b> · flagged as AI at ${need.twinHits}${pairFlow && !r.people[j].online ? ` <span class="hint">(knew nothing about ${esc(names[j])})</span>` : ""}</div></div>`).join("");
+
+  // one card per question
+  const chips = (xs, cls, small) => xs.filter(Boolean).map((x) => `<span class="chip ${small ? "tw " : ""}${cls(x)}">${esc(x)}</span>`).join("") || '<span class="hint">no answer</span>';
   $("cards").innerHTML = r.rows.map((row, i) => {
-    const mp = row.match.pair, tp = row.twinHit.pair, gen = row.match.kind === "generic";
-    const mine = (x) => [mp && x === mp[0] ? (row.match.counts ? "m" : gen ? "g" : "") : "", tp && x === tp[0] ? "t" : ""].join(" ");
-    const theirs = (x) => (mp && x === mp[1] ? (row.match.counts ? "m" : gen ? "g" : "") : "");
-    const twins = (x) => (tp && x === tp[1] ? "t" : "");
-    const [label, , why] = CASE[row.case];
-    const extra = gen && !row.match.counts ? `Same answer as ${first(r.partner)}, but generic: anyone could guess it, so it doesn't count.` : "";
-    return `<div class="qcard"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${i + 1}. ${esc(row.question)}</h3>
-        <span class="row" style="gap:8px"><span class="tag ${row.case === "human" ? "v-human" : row.case === "ai" ? "v-ai" : ""}">${label}</span><span class="pts">partner ${f(row.points.partner)} · twin ${f(row.points.twin)}</span></span></div>
-      <dl class="lines"><dt>You</dt><dd>${chips(row.yours, mine)}</dd><dt>${esc(first(r.partner))}</dt><dd>${chips(row.partner, theirs)}</dd><dt>Your twin</dt><dd>${chips(row.twin, twins)}</dd></dl>
-      ${why || extra ? `<p class="why">${esc([why, extra].filter(Boolean).join(" "))}</p>` : ""}</div>`;
+    const m = row.match, gen = m.kind === "generic" && !m.counts;
+    const st = m.counts ? ["m", "✓ Personal match"] : gen ? ["g", "Same, but generic"] : ["n", "No match"];
+    const mine = (j) => (x) => [m.pair && x === m.pair[j] ? (m.counts ? "m" : gen ? "g" : "") : "", row.twinHits[j]?.counts && x === row.twinHits[j].pair?.[0] ? "t" : ""].join(" ");
+    // the two people first, so they're easy to compare; then what the twins guessed
+    const lines = row.answers.map((a, j) => `<dt>${esc(names[j])}</dt><dd>${chips(a, mine(j))}</dd>`).join("") +
+      row.twins.map((t, j) => {
+        if (!t) return "";
+        const h = row.twinHits[j];
+        return `<dt class="tw">${esc(twinNames[j])}</dt><dd>${chips(t, (x) => (h.counts && x === h.pair?.[1] ? "t" : ""), true)}${h.counts ? ' <span class="hit">guessed it</span>' : ""}</dd>`;
+      }).join("");
+    const predicted = row.twinHits.some((h) => h?.counts);
+    const why = m.counts && predicted ? "It counts, but a twin saw it coming: it's the kind of thing that's findable online."
+      : gen ? "Anyone could say that, so it doesn't prove anything." : "";
+    return `<div class="qcard"><div class="qhead"><h3>${i + 1}. ${esc(row.question)}</h3><span class="st ${st[0]}">${st[1]}</span></div>
+      <dl class="lines">${lines}</dl>${why ? `<p class="why">${esc(why)}</p>` : ""}</div>`;
   }).join("");
-  $("flip").textContent = r.mode === "real" ? "Now try as an impostor" : "Now play as the real person";
-  $("judges").textContent = `Judged by ${r.judges.models.join(" + ")}${r.judges.disputes ? `; ${r.judges.disputes} disagreements settled by a referee` : ""}${r.judges.warning ? ` (${r.judges.warning.split(":")[0]})` : ""}. ${Math.round(r.ms / 1000)} s.`;
-  show("step3");
-  window.scrollTo({ top: $("step3").offsetTop - 12, behavior: "smooth" });
+
+  // the maths, for the curious
+  const w = r.weights, f = (x) => `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(2)}`;
+  $("maths").innerHTML = `<p>Each personal match adds <b>${f(w.alpha)}</b> and each question without one adds <b>${f(w.delta)}</b>. A single check proves the bond at <b>${r.tau.toFixed(2)}</b>, which takes ${need.matches} matches of ${n}. This check: <b>${f(r.partnerHalf)}</b>.</p>
+    <p>Each twin is scored on its own: an answer it predicted adds <b>${f(-w.beta)}</b>, one it missed adds <b>${f(w.mu)}</b>. At <b>−${r.tau.toFixed(2)}</b> (${need.twinHits} of ${n}) that person is flagged as an AI. The twin can only flag, never help: a high twin score adds nothing to the proof. This check: ${r.twinHalves.map((L, j) => (L == null ? "" : `${esc(twinNames[j])} <b>${f(L)}</b>`)).filter(Boolean).join(", ")}.</p>
+    <p>For the twin, any shared answer counts, generic ones too; for proof, only specific ones do. Both rules were measured on simulated people: see the README.</p>`;
+
+  // what next
+  $("actions").innerHTML = pairFlow
+    ? `<button id="again">New questions, same two people</button><button class="alt" id="other">Change people</button><button class="alt" id="home2">Back to start</button>`
+    : `<button id="again">Play again (new questions)</button><button class="alt" id="flip">${r.mode === "real" ? "Now try as an impostor" : "Now play the real person"}</button><button class="alt" id="other">Choose someone else</button>`;
+  $("again").onclick = async (e) => { e.target.disabled = true; try { pairFlow ? await startPairRound() : await startCast(r.mode); } catch (err) { $("judges").innerHTML = `<span class="err">${esc(err.message)}</span>`; e.target.disabled = false; } };
+  if ($("flip")) $("flip").onclick = async (e) => { e.target.disabled = true; try { await startCast(r.mode === "real" ? "impostor" : "real"); } catch (err) { $("judges").innerHTML = `<span class="err">${esc(err.message)}</span>`; e.target.disabled = false; } };
+  $("other").onclick = () => (pairFlow ? (updateSetup(), show("setup", 0)) : show("cast", 0));
+  if ($("home2")) $("home2").onclick = () => { flow = null; show("home"); };
+  const j = r.judges;
+  $("judges").textContent = `Judged by ${j.models.join(" + ")}${j.disputes ? `; a referee settled ${j.disputes} disagreement${j.disputes > 1 ? "s" : ""}` : ""}${j.warning ? ` (${j.warning.split(":")[0]})` : ""}. ${Math.round(r.ms / 1000)} s from the questions to the result.`;
+  show("result", pairFlow ? 3 : 2);
 }
 
-async function replay(newMode) {
-  const m = newMode ?? last.mode;
-  document.querySelector(`input[name="mode"][value="${m}"]`).checked = true;
-  $("again").disabled = $("flip").disabled = true;
-  try { round = await api("/api/demo/start", { ...last, mode: m }); last.mode = m; renderPlay(); }
-  catch (e) { $("judges").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
-  finally { $("again").disabled = $("flip").disabled = false; }
-}
-$("start").addEventListener("click", start);
-$("again").addEventListener("click", () => replay());
-$("flip").addEventListener("click", () => replay(last.mode === "real" ? "impostor" : "real"));
-$("choose").addEventListener("click", () => { show("step1"); window.scrollTo({ top: 0, behavior: "smooth" }); });
 load();
 </script>
 </body>

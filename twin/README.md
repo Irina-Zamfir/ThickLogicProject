@@ -127,6 +127,29 @@ Tried on Groq, as Emma with Jack:
 - real, answering from her memories: 4 of 5 specific matches and 0 twin hits, so it passed;
 - impostor, answering from her online activity: 0 of 5 matches and 4 of 5 twin hits, so it failed.
 
+## On stage: a round that's already judged
+A live check takes too long for a 5-minute talk. Open **http://localhost:8790/stage** instead: it plays back a round that was recorded and judged before the talk, one question at a time. It makes no AI calls, so nothing can be slow or fail on stage.
+
+The slides:
+1. the cast: the person joining, the person vouching for them, and an AI posing as the joining person, with what is public about them;
+2. the 5 questions, with the three sets of answers side by side; the matches light up and the score adds up;
+3. who gets in;
+4. the twin: later, on random checks, it predicts the AI's answers but not the real person's;
+5. the close.
+
+Keys, which suit a presentation clicker:
+- next: → or Space or Enter, or click;
+- back: ← or Backspace, or right-click;
+- Home and End jump to the first and last slide;
+- F is full screen, T switches light and dark, E switches between the recorded round and the example, and ? shows the keys.
+
+**Record your own round before the talk.**
+1. In `/demo`, choose **Check two real people** and a **first check**, and play both people.
+2. On the result, open **Use this round on the stage**, paste a few lines of what's public about the person joining, and press **Save for the stage**.
+3. The AI impostor then answers using only those lines, the twin guesses, and the judge compares everything. The round goes into `twin/stage-data/round.json`, which is git-ignored because it holds real answers.
+
+Without a recorded round, the stage shows the example (`twin/stage-data/example.json`). In the example, Emma joins and Jack vouches for her, and AI plays both of them from their memories. To make it again, run `node twin/stage.mjs example`; to print the round that is saved now, run `node twin/stage.mjs`.
+
 ## You vs AI
 You answer a bond check yourself, about you and a real person in your life. AI people made from prompts pretend to be that person and try to give the same answers as you. Your twin guesses your answers from your phone data, and the judge decides who matched you.
 
@@ -174,6 +197,7 @@ Things to keep in mind:
 | `live/judge.mjs`, `live/judge-cases.json`, `judge-eval.mjs` | the judge, its labelled test cases, and its test |
 | `live/duel.mjs`, `duel.mjs`, `me.example.json` | You vs AI: your profile, the AI people, a round, and its command line |
 | `demo.html`, `live/demo.mjs` | the interactive demo: check two real people, or play a made-up person as them or as an impostor |
+| `stage.html`, `live/stage.mjs`, `stage.mjs`, `stage-data/` | the stage demo: build, save and play back a judged round, and its command line |
 
 ## The formula
 Per question, judging H1: m = H1 matched H2, p = H1 matched their own twin T1. It's one likelihood ratio (human vs AI), split into two halves:

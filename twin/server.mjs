@@ -12,13 +12,16 @@
 //   GET  /api/demo/options, POST /api/demo/start {"pair","side","mode","check"}, POST /api/demo/finish {"id","answers"}
 //   POST /api/demo/pair/start {"names":[a,b],"relation","online":[[...],[...]],"check"}, POST /api/demo/pair/finish {"id","answers":[A,B]}
 //   check: "first" (the first person is joining and has no twin yet) or "random" (a later check; everyone has a twin)
+//   GET  /stage               the stage demo: a saved, judged round revealed question by question (no AI calls)
+//   GET  /api/stage[?example] the recorded round (or the example), POST /api/stage/save {"id","public"} records one
 import { createServer } from "node:http";
 import { existsSync, readFileSync } from "node:fs";
 import { SCENARIOS, runCheck } from "./live/check.mjs";
 import { publicConfig } from "./live/config.mjs";
 import { CAST } from "./live/prompts.mjs";
 import { RELATIONS, finishDuel, getDuel, loadProfile, roster, saveProfile, startDuel } from "./live/duel.mjs";
-import { demoOptions, finishDemo, finishPair, startDemo, startPair } from "./live/demo.mjs";
+import { demoOptions, finishDemo, finishPair, finishedPair, startDemo, startPair } from "./live/demo.mjs";
+import { buildStage, loadStage, saveStage } from "./live/stage.mjs";
 
 const PORT = Number(process.env.PORT || 8790);
 const here = (f) => new URL(f, import.meta.url);
@@ -79,6 +82,22 @@ createServer(async (req, res) => {
       try { return json(200, await (url.pathname.includes("/pair/") ? finishPair : finishDemo)(id, answers)); }
       catch (e) { return json(e.status ?? 502, { error: e.message }); }
     }
+    if (url.pathname === "/api/stage" && req.method === "GET") {
+      const s = loadStage({ example: url.searchParams.has("example") });
+      return s ? json(200, s) : json(404, { error: "No stage round yet: run  node twin/stage.mjs example" });
+    }
+    if (url.pathname === "/api/stage/save" && req.method === "POST") {
+      const { id, public: pub } = await readBody();
+      const f = finishedPair(id);
+      if (!f) return json(404, { error: "That round is gone (rounds are kept for an hour). Play a new one." });
+      const publicLines = String(pub ?? "").split("\n").map((x) => x.trim().slice(0, 200)).filter(Boolean).slice(0, 30);
+      if (publicLines.length < 2) return json(400, { error: `Paste a few lines of what's public about ${f.names[0]}: the AI impostor gets only this.` });
+      if (busy) return json(429, { error: "Something else is running. Try again in a moment." });
+      busy = true;
+      try { const round = await buildStage({ ...f, publicLines }); saveStage(round); return json(200, { ok: true, summary: round.summary }); }
+      catch (e) { return json(502, { error: e.message }); }
+      finally { busy = false; }
+    }
     if (url.pathname === "/api/duel/profile" && req.method === "GET") return json(200, profileView());
     if (url.pathname === "/api/duel/profile" && req.method === "PUT") {
       try { saveProfile(await readBody()); } catch (e) { return json(e.status ?? 400, { error: e.message }); }
@@ -105,6 +124,7 @@ createServer(async (req, res) => {
   if (req.method !== "GET") return send(405, "text/plain", "Method not allowed");
   if (url.pathname === "/" || url.pathname === "/index.html") return send(200, "text/html; charset=utf-8", readFileSync(here("./page.html")));
   if (url.pathname === "/demo") return send(200, "text/html; charset=utf-8", readFileSync(here("./demo.html")));
+  if (url.pathname === "/stage") return send(200, "text/html; charset=utf-8", readFileSync(here("./stage.html")));
   const m = url.pathname.match(/^\/core\/([a-z]+\.mjs)$/);
   if (m && existsSync(here(`./core/${m[1]}`))) return send(200, "text/javascript; charset=utf-8", readFileSync(here(`./core/${m[1]}`)));
   send(404, "text/plain", "Not found");

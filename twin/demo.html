@@ -295,6 +295,12 @@ footer{margin-top:36px;font-size:13px;color:var(--mut)}
     <details class="maths"><summary>How the score works</summary><div id="maths"></div></details>
     <div class="row" id="actions"></div>
     <p class="hint" id="judges" style="margin-top:14px"></p>
+    <details class="more" id="stageSave" hidden style="margin-top:18px">
+      <summary>Use this round on the stage</summary>
+      <p class="hint">The stage demo (<a href="/stage" target="_blank">/stage</a>) replays this check with nothing live. It adds an AI that tries to pass as <b class="stJ"></b> using only what's public about them, and <b class="stJ"></b>'s twin, learning from the same. Paste what anyone could find: LinkedIn, Instagram, posts, one per line.</p>
+      <label class="twocol" style="display:grid;gap:4px;font-size:14px;font-weight:500"><span>What's public about <span class="stJ"></span></span><textarea id="stagePublic" placeholder="LinkedIn: student at the Politehnica, computer science&#10;Instagram: hiking photos, mostly Bucegi&#10;GitHub: hackathon projects"></textarea></label>
+      <div class="row" style="margin-top:12px"><button type="button" id="stageGo">Save for the stage</button><span class="hint" id="stageStatus" role="status"></span></div>
+    </details>
   </section>
 
   <footer id="config"></footer>
@@ -578,6 +584,22 @@ function renderResult(r) {
   if ($("flip")) $("flip").onclick = async (e) => { e.target.disabled = true; try { await startCast(r.mode === "real" ? "impostor" : "real"); } catch (err) { $("judges").innerHTML = `<span class="err">${esc(err.message)}</span>`; e.target.disabled = false; } };
   $("other").onclick = () => (pairFlow ? (updateSetup(), show("setup", 0)) : show("cast", 0));
   if ($("home2")) $("home2").onclick = () => { flow = null; show("home"); };
+  // a two-person round can become the stage round
+  $("stageSave").hidden = !pairFlow;
+  if (pairFlow) {
+    document.querySelectorAll(".stJ").forEach((x) => (x.textContent = names[0]));
+    if (!$("stagePublic").value.trim()) $("stagePublic").value = pair.online[0] ?? "";
+    $("stageStatus").textContent = "";
+    $("stageGo").disabled = false;
+    $("stageGo").onclick = async () => {
+      $("stageGo").disabled = true;
+      $("stageStatus").textContent = `An AI is answering as ${names[0]}, the twin is guessing, the judge is deciding… (up to a minute)`;
+      try {
+        const s = await api("/api/stage/save", { id: round.id, public: $("stagePublic").value });
+        $("stageStatus").innerHTML = `Saved. The AI matched ${s.summary.matches.fake} of 5; the twin predicted ${esc(names[0])} ${s.summary.twinHits.real} of 5 and the AI ${s.summary.twinHits.fake} of 5. <a href="/stage" target="_blank">Open the stage</a>`;
+      } catch (err) { $("stageStatus").innerHTML = `<span class="err">${esc(err.message)}</span>`; $("stageGo").disabled = false; }
+    };
+  }
   const j = r.judges;
   $("judges").textContent = `Judged by ${j.models.join(" + ")}${j.disputes ? `; a referee settled ${j.disputes} disagreement${j.disputes > 1 ? "s" : ""}` : ""}${j.warning ? ` (${j.warning.split(":")[0]})` : ""}. ${Math.round(r.ms / 1000)} s from the questions to the result.`;
   show("result", pairFlow ? 3 : 2);

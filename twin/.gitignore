@@ -2,3 +2,5 @@
 runs/
 # your own profile for "You vs AI": personal, never committed
 me.json
+# a recorded stage round holds real people's answers: never committed (the example is)
+stage-data/round.json

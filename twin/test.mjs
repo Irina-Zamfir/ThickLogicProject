@@ -260,6 +260,33 @@ test("demo: in a first check the person joining has no twin yet; the one vouchin
   assert.notEqual(f.verdict, "ai");
 });
 
+test("stage: a finished two-person round becomes a judged stage round (mock)", async () => {
+  const { buildStage, checksToFlag, loadStage } = await import("./live/stage.mjs");
+  const { finishedPair } = await import("./live/demo.mjs");
+  // the twin's evidence adds up across checks
+  assert.equal(checksToFlag(5, 5), 1);
+  assert.equal(checksToFlag(4, 5), 2);
+  assert.equal(checksToFlag(1, 5), null);
+  // play a round, then build the stage round from it, as POST /api/stage/save does
+  const r = startPair({ names: ["Ana", "Bo"], relation: "friend", check: "first", env: MOCK, seed: 5 });
+  const same = Array.from({ length: 5 }, (_, i) => [`grandmas quilt ${i}`, "", ""]);
+  await finishPair(r.id, [same, same]);
+  const f = finishedPair(r.id);
+  assert.deepEqual(f.names, ["Ana", "Bo"]);
+  const pub = ["Instagram: sourdough loaves every weekend", "Spotify: Fontaines DC on repeat", "Strava: parkrun in Heaton Park"];
+  const s = await buildStage({ ...f, publicLines: pub });
+  assert.equal(s.questions.length, 5);
+  assert.deepEqual(s.summary.matches, { real: 5, fake: 0 });
+  assert.deepEqual(s.summary.passes, { real: true, fake: false });
+  // the mock AI answers from the same public lines the twin learned from: the twin predicts it, not Ana
+  assert.equal(s.summary.twinHits.real, 0);
+  assert.equal(s.summary.twinHits.fake, 5);
+  assert.equal(s.summary.checksToFlag.fake, 1);
+  assert.equal(s.people.joining.name, "Ana");
+  // the committed example loads
+  assert.equal(loadStage({ example: true }).round.questions.length, 5);
+});
+
 test("you vs AI: the profile is cleaned", () => {
   assert.throws(() => cleanProfile({ name: "", partner: { name: "x" } }), /name/);
   const p = cleanProfile({ name: " Me ", partner: { name: "You", relation: "boss", memories: "a\n\nb" }, public: "x\ny", attackers: [{ name: "A", knows: ["phone", "secrets"], prompt: "p" }, { name: "empty" }] });

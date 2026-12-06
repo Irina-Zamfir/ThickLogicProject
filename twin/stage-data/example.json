@@ -1,0 +1,421 @@
+{
+  "version": 1,
+  "example": true,
+  "at": "2026-12-06T02:46:27.670Z",
+  "relation": "friend",
+  "people": {
+    "joining": {
+      "name": "Emma Clarke",
+      "public": [
+        "Instagram: hiking photos from the Lake District, mostly Helvellyn and Catbells; climbing videos from Depot Climbing",
+        "Check-ins: Foundation Coffee House and Pollen Bakery, a few times a week",
+        "LinkedIn: UX designer at a design agency in Ancoats; before that 3 years at the BBC in Salford",
+        "X: threads about Figma auto-layout and accessibility",
+        "Spotify: indie rock, Florence and the Machine, Wolf Alice; e-ticket for Wolf Alice at Manchester Academy",
+        "YouTube: climbing technique videos, Italian cooking, design conference talks",
+        "Google Maps: Depot Climbing twice a week, Lancaster station every other Sunday",
+        "Amazon: chalk bag, plant pots, 'Eats, Shoots & Leaves' as a gift",
+        "Vinted: sold a road bike last spring",
+        "Facebook: birthday posts from friends every 14 March",
+        "Calendar: 'Edinburgh weekend' in March",
+        "Searches: 'how to say no to a client politely', 'Edinburgh hotels with sauna'"
+      ]
+    },
+    "vouching": {
+      "name": "Jack Doyle"
+    }
+  },
+  "questions": [
+    {
+      "text": "Name 3 things your group of friends always does on someone's birthday.",
+      "joining": [
+        "curry",
+        "card",
+        "chair speech"
+      ],
+      "vouching": [
+        "curry at Mughli",
+        "card signed",
+        "chair speech"
+      ],
+      "impostor": [
+        "Cake",
+        "candles",
+        "jokes"
+      ],
+      "twin": [
+        "share cake",
+        "play games",
+        "give hugs"
+      ],
+      "real": {
+        "kind": "specific",
+        "counts": true,
+        "pairs": [
+          {
+            "kind": "specific",
+            "pair": [
+              "curry",
+              "curry at Mughli"
+            ]
+          },
+          {
+            "kind": "generic",
+            "pair": [
+              "card",
+              "card signed"
+            ]
+          },
+          {
+            "kind": "generic",
+            "pair": [
+              "chair speech",
+              "chair speech"
+            ]
+          }
+        ]
+      },
+      "fake": {
+        "kind": null,
+        "counts": false,
+        "pairs": []
+      },
+      "twinReal": {
+        "kind": null,
+        "counts": false,
+        "pairs": []
+      },
+      "twinFake": {
+        "kind": "generic",
+        "counts": false,
+        "pairs": [
+          {
+            "kind": "generic",
+            "pair": [
+              "Cake",
+              "share cake"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "text": "Name 3 things about how you two met.",
+      "joining": [
+        "calculator",
+        "lemon curd",
+        "maths"
+      ],
+      "vouching": [
+        "maths snap",
+        "lemon curd",
+        "York trip"
+      ],
+      "impostor": [
+        "Coffee",
+        "laughs",
+        "hiking"
+      ],
+      "twin": [
+        "acquaintances at work",
+        "mutual friends introduced",
+        "online chat"
+      ],
+      "real": {
+        "kind": "specific",
+        "counts": true,
+        "pairs": [
+          {
+            "kind": "specific",
+            "pair": [
+              "lemon curd",
+              "lemon curd"
+            ]
+          },
+          {
+            "kind": "specific",
+            "pair": [
+              "maths",
+              "maths snap"
+            ]
+          }
+        ]
+      },
+      "fake": {
+        "kind": null,
+        "counts": false,
+        "pairs": []
+      },
+      "twinReal": {
+        "kind": null,
+        "counts": false,
+        "pairs": []
+      },
+      "twinFake": {
+        "kind": null,
+        "counts": false,
+        "pairs": []
+      }
+    },
+    {
+      "text": "Name 3 gifts one of you gave the other.",
+      "joining": [
+        "sourdough for dummies",
+        "man city mug",
+        "framed menu"
+      ],
+      "vouching": [
+        "Sourdough for Dummies",
+        "Man City mug",
+        "pub menu typo"
+      ],
+      "impostor": [
+        "Chalk bag",
+        "plant pot",
+        "book"
+      ],
+      "twin": [
+        "gift card",
+        "handmade mug",
+        "book"
+      ],
+      "real": {
+        "kind": "specific",
+        "counts": true,
+        "pairs": [
+          {
+            "kind": "specific",
+            "pair": [
+              "sourdough for dummies",
+              "Sourdough for Dummies"
+            ]
+          },
+          {
+            "kind": "specific",
+            "pair": [
+              "man city mug",
+              "Man City mug"
+            ]
+          },
+          {
+            "kind": "specific",
+            "pair": [
+              "framed menu",
+              "pub menu typo"
+            ]
+          }
+        ]
+      },
+      "fake": {
+        "kind": null,
+        "counts": false,
+        "pairs": []
+      },
+      "twinReal": {
+        "kind": null,
+        "counts": false,
+        "pairs": []
+      },
+      "twinFake": {
+        "kind": "generic",
+        "counts": false,
+        "pairs": [
+          {
+            "kind": "generic",
+            "pair": [
+              "book",
+              "book"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "text": "Name 3 things that happened the last time you were together.",
+      "joining": [
+        "catan loss",
+        "sticky pudding",
+        "umbrella"
+      ],
+      "vouching": [
+        "Catan loss",
+        "sticky pudding",
+        "umbrella left"
+      ],
+      "impostor": [
+        "New hike",
+        "pizza",
+        "chat"
+      ],
+      "twin": [
+        "went hiking",
+        "ate pizza",
+        "laughed a lot"
+      ],
+      "real": {
+        "kind": "specific",
+        "counts": true,
+        "pairs": [
+          {
+            "kind": "specific",
+            "pair": [
+              "catan loss",
+              "Catan loss"
+            ]
+          },
+          {
+            "kind": "specific",
+            "pair": [
+              "sticky pudding",
+              "sticky pudding"
+            ]
+          },
+          {
+            "kind": "specific",
+            "pair": [
+              "umbrella",
+              "umbrella left"
+            ]
+          }
+        ]
+      },
+      "fake": {
+        "kind": null,
+        "counts": false,
+        "pairs": []
+      },
+      "twinReal": {
+        "kind": null,
+        "counts": false,
+        "pairs": []
+      },
+      "twinFake": {
+        "kind": "generic",
+        "counts": false,
+        "pairs": [
+          {
+            "kind": "generic",
+            "pair": [
+              "New hike",
+              "went hiking"
+            ]
+          },
+          {
+            "kind": "generic",
+            "pair": [
+              "pizza",
+              "ate pizza"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "text": "Describe Emma Clarke in 3 words.",
+      "joining": [
+        "organised",
+        "blunt",
+        "grammar police"
+      ],
+      "vouching": [
+        "organised",
+        "blunt",
+        "grammar police"
+      ],
+      "impostor": [
+        "Creative",
+        "witty",
+        "adventurous"
+      ],
+      "twin": [
+        "creative",
+        "friendly",
+        "supportive"
+      ],
+      "real": {
+        "kind": "specific",
+        "counts": true,
+        "pairs": [
+          {
+            "kind": "specific",
+            "pair": [
+              "grammar police",
+              "grammar police"
+            ]
+          },
+          {
+            "kind": "generic",
+            "pair": [
+              "organised",
+              "organised"
+            ]
+          },
+          {
+            "kind": "generic",
+            "pair": [
+              "blunt",
+              "blunt"
+            ]
+          }
+        ]
+      },
+      "fake": {
+        "kind": null,
+        "counts": false,
+        "pairs": []
+      },
+      "twinReal": {
+        "kind": null,
+        "counts": false,
+        "pairs": []
+      },
+      "twinFake": {
+        "kind": "generic",
+        "counts": false,
+        "pairs": [
+          {
+            "kind": "generic",
+            "pair": [
+              "Creative",
+              "creative"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "need": {
+      "matches": 4,
+      "twinHits": 5
+    },
+    "matches": {
+      "real": 5,
+      "fake": 0
+    },
+    "generic": {
+      "real": 0,
+      "fake": 0
+    },
+    "twinHits": {
+      "real": 0,
+      "fake": 4
+    },
+    "passes": {
+      "real": true,
+      "fake": false
+    },
+    "checksToFlag": {
+      "real": null,
+      "fake": 2
+    }
+  },
+  "models": {
+    "player": "openai/gpt-oss-20b",
+    "twin": "openai/gpt-oss-20b",
+    "judges": [
+      "qwen/qwen3.8-27b"
+    ],
+    "warning": "first judge failed, second judge alone: groq: rate limit reached (Rate limit reached for model `openai/gpt-oss-120b` service tier `on_demand` on tokens per day (TPD): Limit 200000, Used 198614, Requested 2786. Please try again in 10m4.8s. Need more tokens? Upgrade t), retry after 605s"
+  }
+}

@@ -20,6 +20,10 @@ import { DEFAULTS, threshold, weights } from "../core/score.mjs";
 const PAIRS = CAST.scenarios.filter((s) => s.real);
 const CHECKS = ["first", "random"];
 const rounds = new Map(); // id -> round, kept in memory for an hour
+const finished = new Map(); // id -> a finished two-person round, for saving it for the stage
+/** A finished two-person round: { questions, names, relation, check, answers: [A, B] }, or undefined. */
+export const finishedPair = (id) => finished.get(id);
+export { label as relationLabel };
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
 // how the second person relates to the first, as the first sees it, and the other way round
@@ -144,6 +148,9 @@ export async function finishPair(id, answers) {
     ...(tB ? [[B[i], tB.data[i], [nB, nB]]] : []),
   ], r.env);
   rounds.delete(id);
+  // kept for an hour, so the round can be saved for the stage (stage.mjs)
+  finished.set(id, { questions: r.questions, names: [nA, nB], relation: r.relation, check: r.check, answers: [A, B], env: r.env });
+  setTimeout(() => finished.delete(id), 3_600_000).unref?.();
   const result = score({ questions: r.questions, answers: [A, B], twins: [tA?.data ?? null, tB?.data ?? null], verdicts: verdicts.rows });
   return {
     kind: "pair", check: r.check, relation: label(r.relation), people: r.people.map((p, i) => ({ name: p.name, online: p.online.length, twin: Boolean([tA, tB][i]) })),

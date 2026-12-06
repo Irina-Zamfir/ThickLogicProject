@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twin check: on stage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;500;700&display=swap">
+<style>
+/* Same look as page.html (copied from Memory Pairs), sized for a projector: everything scales with the window. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121110);--ink:light-dark(#161514,#f2efea);--mut:light-dark(#5f5a55,#aaa39b);--red:light-dark(#c4122f,#f0485e);--line:light-dark(#e3ded8,#34302c);--panel:light-dark(#faf8f5,#1b1917);--green:light-dark(#178a3e,#34c46a);--amber:light-dark(#9a6700,#f2c230)}
+:root.light{color-scheme:light}:root.dark{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:500 min(2.1vw,3.7vh)/1.4 "Work Sans",system-ui,sans-serif;overflow:hidden;cursor:default;user-select:none}
+.stitch{position:fixed;inset:0 0 auto;width:100%;height:4.4vh;color:var(--ink)}
+.stitch .r{color:var(--red)}
+#stage{position:fixed;inset:4.4vh 0 0;padding:4.5vh 5vw 7vh;display:flex;flex-direction:column}
+h1{font-size:2.6em;line-height:1.05;letter-spacing:-.02em;margin:0 0 .35em;font-weight:700}
+h2{font-size:1.7em;line-height:1.15;letter-spacing:-.01em;margin:0 0 .5em;font-weight:700}
+p{margin:0 0 .6em;max-width:46em}
+.mut{color:var(--mut)}
+.tag{font-size:.62em;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--red);margin-bottom:.6em;display:flex;justify-content:space-between;gap:1em}
+.tag span:last-child{color:var(--mut)}
+.grow{flex:1;min-height:0}
+.center{display:flex;flex-direction:column;justify-content:center}
+
+/* three people side by side: the real one, the one vouching, the AI */
+.trio{display:grid;grid-template-columns:1fr 1fr 1fr;gap:2.2vw;align-items:stretch}
+.who{border:.12em solid var(--line);border-radius:.7em;padding:.8em 1em;background:var(--panel);display:flex;flex-direction:column;gap:.35em}
+.who.v{border-color:var(--ink)}
+.who.ai{border-style:dashed}
+.who h3{margin:0;font-size:1.05em;display:flex;align-items:center;gap:.45em}
+.who .role{font-size:.66em;color:var(--mut);font-weight:500}
+.dot{width:.7em;height:.7em;border-radius:50%;flex:none;background:var(--ink)}
+.ai .dot{background:transparent;border:.14em solid var(--red)}
+.v .dot{background:var(--mut)}
+.knows{font-size:.62em;color:var(--mut);margin:.2em 0 0;padding-left:1.1em}
+.knows li{margin-bottom:.15em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* question slides */
+.q{font-size:1.75em;line-height:1.18;font-weight:700;margin:0 0 .8em;max-width:30em}
+.chips{display:flex;flex-direction:column;gap:.35em;align-items:flex-start}
+.chip{display:inline-block;padding:.12em .7em;border-radius:999px;border:.1em solid var(--line);font-size:.95em;background:var(--bg);transition:background .4s,border-color .4s}
+.judged .chip.m{border-color:var(--green);background:color-mix(in srgb,var(--green) 18%,var(--bg));font-weight:700}
+.judged .chip.g{border-style:dashed;border-color:var(--mut)}
+.judged .chip.t{border-color:var(--red);background:color-mix(in srgb,var(--red) 14%,var(--bg));font-weight:700}
+.res{font-size:.72em;font-weight:700;margin-top:auto;padding-top:.5em;opacity:0;transition:opacity .4s}
+.judged .res{opacity:1}
+.res.ok{color:var(--green)}.res.no{color:var(--red)}.res.gen{color:var(--mut)}
+.in{opacity:0;transform:translateY(.4em);animation:in .45s forwards}
+.d1{animation-delay:.15s}.d2{animation-delay:.45s}.d3{animation-delay:.75s}
+@keyframes in{to{opacity:1;transform:none}}
+
+/* running tally */
+.tally{display:grid;grid-template-columns:1fr 1fr;gap:2.2vw;margin-top:1.4em;font-size:.75em}
+.tally div{display:flex;align-items:center;gap:.6em}
+.pips{display:inline-flex;gap:.35em}
+.pip{width:1.2em;height:1.2em;border-radius:50%;border:.14em solid var(--line);display:inline-grid;place-items:center;font-size:.75em;font-weight:700;color:var(--bg);transition:background .4s,border-color .4s}
+.pip.on{background:var(--green);border-color:var(--green)}
+.pip.red{background:var(--red);border-color:var(--red)}
+.pip.bar{box-shadow:0 0 0 .14em var(--bg),0 0 0 .28em var(--mut)}
+
+/* verdicts */
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:2.5vw}
+.big{border:.16em solid currentColor;border-radius:.8em;padding:1em 1.2em}
+.big h2{font-size:2.1em;margin:.1em 0 .2em}
+.big p{color:var(--ink);font-size:.85em;margin:0}
+.big .n{font-size:.8em;color:var(--mut);font-weight:700}
+.ok{color:var(--green)}.no{color:var(--red)}
+.ex{font-size:.72em;color:var(--mut);margin-top:1.2em}
+.ex b{color:var(--ink)}
+.twinrows{display:grid;grid-template-columns:auto auto auto 1fr;gap:.7em 1.1em;align-items:center;margin:1.4em 0 0}
+.twinrows .th{grid-column:1/-1;font-size:.7em;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.tr{display:contents}
+.tr .pips{font-size:1.3em}
+.tr .cnt{font-size:1.15em;white-space:nowrap}
+.tr .note{font-size:.72em;color:var(--mut)}
+.close{font-size:3.2em;line-height:1.05;letter-spacing:-.02em;font-weight:700;margin:0 0 .4em;max-width:14em}
+.close em{font-style:normal;color:var(--red)}
+
+/* footer: where we are, and what this round is */
+.foot{position:fixed;left:5vw;right:5vw;bottom:2.2vh;display:flex;justify-content:space-between;align-items:center;font-size:.55em;color:var(--mut)}
+.prog{display:flex;gap:.4em}
+.prog i{width:.55em;height:.55em;border-radius:50%;background:var(--line)}
+.prog i.now{background:var(--red)}
+.help{position:fixed;right:5vw;bottom:6vh;font-size:.55em;color:var(--mut);background:var(--panel);border:1px solid var(--line);border-radius:.6em;padding:.6em .9em;display:none}
+.help.show{display:block}
+@media(prefers-reduced-motion:reduce){.in{animation:none;opacity:1;transform:none}.chip,.pip,.res{transition:none}}
+</style>
+</head>
+<body>
+<svg class="stitch" aria-hidden="true" preserveAspectRatio="none">
+  <defs>
+    <pattern id="xs" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></pattern>
+    <pattern id="motif" width="96" height="44" patternUnits="userSpaceOnUse">
+      <g fill="url(#xs)"><rect x="0" y="0" width="96" height="6"/><rect x="0" y="38" width="96" height="6"/></g>
+      <g class="r" fill="url(#xs)"><path d="M48 8l14 14-14 14-14-14z"/><rect x="12" y="18" width="12" height="8"/><rect x="72" y="18" width="12" height="8"/></g>
+    </pattern>
+  </defs>
+  <rect width="100%" height="100%" fill="url(#motif)"/>
+</svg>
+<main id="stage" aria-live="polite"></main>
+<div class="foot"><span id="about"></span><span class="prog" id="prog"></span></div>
+<div class="help" id="help">→ / space / click: next · ← : back · F: full screen · T: light or dark · E: example round · ?: this help</div>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const first = (name) => String(name).split(" ")[0];
+let R = null, slides = [], at = 0;
+
+async function load() {
+  const example = new URLSearchParams(location.search).has("example");
+  try {
+    const res = await fetch(`/api/stage${example ? "?example" : ""}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    R = data.round;
+    const when = new Date(R.at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    $("about").textContent = data.recorded ? `A real check, run before the talk (${when}) and judged by AI` : "Example round: made-up people, played by AI";
+  } catch (e) {
+    $("stage").innerHTML = `<div class="center grow"><h2>No stage round</h2><p class="mut">${esc(e.message || "Start the server: node twin/server.mjs")}</p></div>`;
+    return;
+  }
+  build();
+  const h = Number(location.hash.slice(1));
+  go(Number.isInteger(h) && h >= 0 && h < slides.length ? h : 0, false);
+}
+
+function build() {
+  const J = first(R.people.joining.name), V = first(R.people.vouching.name), Q = R.questions, n = Q.length, S = R.summary;
+  const AI = `AI posing as ${J}`;
+  const cls = (pairs, side, x, kinds = { specific: "m", generic: "g" }) => kinds[pairs.find((p) => p.pair[side] === x)?.kind] ?? "";
+  const chips = (xs, f) => `<div class="chips">${xs.filter(Boolean).map((x) => `<span class="chip ${f(x)}">${esc(x)}</span>`).join("") || '<span class="mut">no answer</span>'}</div>`;
+  const res = (v) => v.counts ? '<div class="res ok">✓ Personal match</div>' : v.kind === "generic" ? '<div class="res gen">≈ Same, but anyone could say it</div>' : '<div class="res no">✗ No match</div>';
+  const pips = (k, filled, bar, red) => `<span class="pips">${Array.from({ length: n }, (_, i) => `<i class="pip ${i < filled ? (red ? "red" : "on") : ""} ${i === bar - 1 ? "bar" : ""}">${i < filled && !red ? "✓" : ""}</i>`).join("")}</span>`;
+  const tag = (right) => `<div class="tag"><span>First check · ${esc(J)} is joining</span><span>${right}</span></div>`;
+
+  slides = [];
+  const add = (render, meta = {}) => slides.push({ render, meta });
+  // 0. who's who
+  add(() => `${tag("")}<h1 class="in">${esc(J)} wants to join.</h1>
+    <p class="in d1">${esc(V)} already knows ${esc(J)}, so ${esc(V)} answers 5 questions about their life together. ${esc(J)} answers the same questions, separately.</p>
+    <p class="in d2">But someone else is joining as ${esc(J)} too: <b>an AI that has read everything ${esc(J)} ever posted.</b></p>
+    <div class="trio in d3" style="margin-top:.8em;align-items:start">
+      <div class="who"><h3><span class="dot"></span>${esc(J)}</h3><span class="role">the real one: remembers their life together</span></div>
+      <div class="who v"><h3><span class="dot"></span>${esc(V)}</h3><span class="role">${esc(J)}'s ${esc(R.relation)}, already on the app: vouches</span></div>
+      <div class="who ai"><h3><span class="dot"></span>${esc(AI)}</h3><span class="role">knows everything public, like:</span>
+        <ul class="knows">${R.people.joining.public.slice(0, 3).map((l) => `<li>${esc(l)}</li>`).join("")}</ul></div>
+    </div>`);
+
+  // 1-5. one question each: the real one and the AI, each against the person vouching
+  Q.forEach((q, i) => add((animate) => {
+    const before = Q.slice(0, i + 1);
+    const mR = before.filter((x) => x.real.counts).length, mF = before.filter((x) => x.fake.counts).length;
+    const vouch = (x) => cls(q.real.pairs, 1, x) || cls(q.fake.pairs, 1, x);
+    return `${tag(`Question ${i + 1} of ${n}`)}<div class="q in">${esc(q.text)}</div>
+      <div class="trio grow" id="cols">
+        <div class="who in d1"><h3><span class="dot"></span>${esc(J)}</h3>${chips(q.joining, (x) => cls(q.real.pairs, 0, x))}${res(q.real)}</div>
+        <div class="who v in d2"><h3><span class="dot"></span>${esc(V)}</h3>${chips(q.vouching, vouch)}</div>
+        <div class="who ai in d3"><h3><span class="dot"></span>${esc(AI)}</h3>${chips(q.impostor, (x) => cls(q.fake.pairs, 0, x))}${res(q.fake)}</div>
+      </div>
+      <div class="tally"><div>${esc(J)} ${pips(n, animate ? mR - (q.real.counts ? 1 : 0) : mR, S.need.matches)}</div><div style="justify-content:flex-end">${pips(n, animate ? mF - (q.fake.counts ? 1 : 0) : mF, S.need.matches)} ${esc(AI)}</div></div>`;
+  }, { judge: true, tally: () => [Q.slice(0, i + 1).filter((x) => x.real.counts).length, Q.slice(0, i + 1).filter((x) => x.fake.counts).length] }));
+
+  // 6. the first check's verdict
+  add(() => {
+    const genNote = S.generic.fake ? `It only matched ${S.generic.fake === 1 ? "one thing" : `${S.generic.fake} things`} anyone could guess.` : "Nothing it found online was part of their shared life.";
+    return `${tag("Result")}<h1 class="in">Who gets in?</h1>
+      <div class="duo in d1" style="margin-top:.6em">
+        <div class="big ${S.passes.real ? "ok" : "no"}"><div class="n">${esc(J)}</div><h2>${S.passes.real ? "Joins" : "Not yet"}</h2><p>${S.matches.real} of ${n} personal matches with ${esc(V)}. Passing needs ${S.need.matches}.</p></div>
+        <div class="big ${S.passes.fake ? "ok" : "no"}"><div class="n">${esc(AI)}</div><h2>${S.passes.fake ? "Got in" : "Rejected"}</h2><p>${S.matches.fake} of ${n} personal matches. ${genNote}</p></div>
+      </div>
+      <p class="ex in d2">Everything online about ${esc(J)}, and it still doesn't know what ${esc(J)} and ${esc(V)} lived through together.</p>`;
+  });
+
+  // 7. later: the twin
+  add((animate) => {
+    const ex = Q.find((q) => q.twinFake.pairs.length);
+    const exPair = ex?.twinFake.pairs[0]?.pair;
+    const flag = (k) => S.checksToFlag[k] == null ? "never flagged: memories can't be guessed from a profile" : S.checksToFlag[k] === 1 ? "flagged as AI at this check" : `at this rate, flagged as AI by random check ${S.checksToFlag[k]}`;
+    return `<div class="tag"><span>Months later · a random check</span><span>The twin</span></div>
+      <h1 class="in">Now ${esc(J)}'s phone has a twin.</h1>
+      <p class="in d1">A small model on the phone that learned from ${esc(J)}'s online life, and nothing else. Before any answer is shown, it guesses. If it can predict you, your answers prove nothing.</p>
+      <div class="twinrows in d2">
+        <span class="mut th">Answers the twin predicted</span>
+        <div class="tr"><b>${esc(J)}</b>${pips(n, animate ? 0 : S.twinHits.real, 0, true)}<b class="cnt">${S.twinHits.real} of ${n}</b><span class="note">${flag("real")}</span></div>
+        <div class="tr"><b>${esc(AI)}</b>${pips(n, animate ? 0 : S.twinHits.fake, 0, true)}<b class="cnt no">${S.twinHits.fake} of ${n}</b><span class="note">${flag("fake")}</span></div>
+      </div>
+      ${exPair ? `<p class="ex in d3">“${esc(ex.text)}” The twin guessed <b>${esc(exPair[1])}</b>; the AI said <b>${esc(exPair[0])}</b>. It only knew what the twin knows.</p>` : ""}`;
+  }, { twin: true });
+
+  // 8. close
+  add(() => `<div class="grow center"><div class="close in">Not what you know.<br><em>Who knows you.</em></div>
+    <p class="in d1 mut" style="font-size:1.1em">In 50 years you won't prove you're human with a password or your face. You'll prove it by having people who remember you.</p></div>`);
+}
+
+function go(i, animate = true) {
+  at = Math.max(0, Math.min(slides.length - 1, i));
+  history.replaceState(null, "", `${location.search}#${at}`);
+  const { render, meta } = slides[at];
+  $("stage").innerHTML = render(animate);
+  if (!animate) $("stage").querySelectorAll(".in").forEach((e) => (e.style.animation = "none", e.style.opacity = 1, e.style.transform = "none"));
+  $("prog").innerHTML = slides.map((_, k) => `<i class="${k === at ? "now" : ""}"></i>`).join("");
+  clearTimeout(go.t);
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const finish = () => {
+    // the judge's verdict lands a moment after the answers, and the tally catches up
+    $("stage").classList.add("judged");
+    if (meta.tally) {
+      const [r, f] = meta.tally(), rows = $("stage").querySelectorAll(".tally .pips");
+      fill(rows[0], r, "on", "✓"); fill(rows[1], f, "on", "✓");
+    }
+    if (meta.twin) {
+      const rows = $("stage").querySelectorAll(".tr .pips");
+      fill(rows[0], R.summary.twinHits.real, "red", ""); fill(rows[1], R.summary.twinHits.fake, "red", "");
+    }
+  };
+  $("stage").classList.remove("judged");
+  if (animate && !reduce && (meta.judge || meta.twin)) go.t = setTimeout(finish, meta.twin ? 1500 : 1300); else finish();
+}
+function fill(row, count, cls, mark) {
+  [...(row?.children ?? [])].forEach((p, i) => { if (i < count) { p.classList.add(cls); p.textContent = mark; } });
+}
+const next = () => go(at + 1), prev = () => go(at - 1, false);
+addEventListener("keydown", (e) => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  if (["ArrowRight", " ", "PageDown", "Enter", "ArrowDown"].includes(e.key)) { e.preventDefault(); next(); }
+  else if (["ArrowLeft", "PageUp", "Backspace", "ArrowUp"].includes(e.key)) { e.preventDefault(); prev(); }
+  else if (e.key === "Home") go(0, false);
+  else if (e.key === "End") go(slides.length - 1, false);
+  else if (e.key === "f" || e.key === "F") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+  else if (e.key === "t" || e.key === "T") { const r = document.documentElement; const dark = matchMedia("(prefers-color-scheme: dark)").matches; const now = r.classList.contains("dark") || (!r.classList.contains("light") && dark); r.classList.toggle("dark", !now); r.classList.toggle("light", now); }
+  else if (e.key === "e" || e.key === "E") { const u = new URL(location.href); u.searchParams.has("example") ? u.searchParams.delete("example") : u.searchParams.set("example", ""); u.hash = ""; location.href = u.toString(); }
+  else if (e.key === "?") $("help").classList.toggle("show");
+});
+addEventListener("click", (e) => { if (e.button === 0) next(); });
+addEventListener("contextmenu", (e) => { e.preventDefault(); prev(); });
+
+load();
+</script>
+</body>
+</html>

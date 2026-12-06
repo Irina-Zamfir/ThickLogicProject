@@ -2,6 +2,8 @@
 
 One browser tab: **http://localhost:8790/stage?pitch** (F for full screen). It has 8 slides, about 4:45 in total, with 15 seconds to spare.
 
+The story in one line: CAPTCHAs no longer stop AI, so prove you're human through the people who know you. We show it live, then show how it stays honest (random checks and the twin), how it holds up against fake accounts (the network), and how any app uses it (VideoApp). It's free public infrastructure.
+
 The pitch leaves out the simulation's figures and says what happens in words. The full deck, **/stage** (24 slides), keeps every number for questions afterwards.
 
 | who | does |
@@ -11,6 +13,14 @@ The pitch leaves out the simulation's figures and says what happens in words. Th
 | **Irina** | vouches for Alin in the live round; VideoApp and the close |
 
 Whoever is speaking holds the clicker. Irina needs the mouse for VideoApp.
+
+**Where everyone stands.** The laptop is at the front, facing the presenters, with the projector behind. Raisa stands at the laptop from the idea through the live round, so she can click the card, type the room's guesses and press Reveal. Alin and Irina stand on either side and step up to type during the live round. Irina takes the laptop for VideoApp.
+
+**Handovers**, so nobody has to wonder who's next:
+- Alin, after the hook: "Raisa has our answer."
+- Raisa, into the live round: "Let's do one for real."
+- Raisa, after the reveal: "That's getting in. Alin, how do you stay in?"
+- Alin, after the score: "So what does an app actually see? Irina."
 
 ## Minute by minute
 
@@ -24,6 +34,13 @@ Whoever is speaking holds the clicker. Irina needs the mouse for VideoApp.
 | 3:25 | 6 · the network, one simulated year | Alin | 1 (the score) |
 | 3:50 | 7 · VideoApp | Irina | mouse |
 | 4:30 | 8 · the close | Irina | 0 |
+
+**Time checkpoints.** Raisa watches the clock during the live round; Alin watches it after.
+- **2:20: off the live slide.** If you're at 2:40 and the judge hasn't answered, say "it falls back to exact matches", read whatever's there, and move on.
+- **3:50: VideoApp starts.** If it's 4:05 or later, Irina skips the sign-in and tells the story from the panel on the right, in two sentences.
+- **4:30: the close.** It's always said, even if something else was cut.
+
+If you're behind at the twin slide, Alin drops the second half of the small-network slide (the farm) and goes straight to the year.
 
 The lines below are a guide. Say them in your own words, but keep the order.
 
@@ -72,8 +89,11 @@ After Allow, the clicker works again. If it doesn't, click the panel on the righ
 | no internet | The live round falls back to exact matches. VideoApp needs the database, so narrate from the panel. Fonts fall back to the system font. |
 
 ## Checklist
-**Before the day**
-- Rehearse the whole thing three times with a timer.
+**Before the day: three rehearsals**
+1. **Read-through, 20 minutes.** Each person reads their lines from this page with a timer. Cut whatever runs over its time; don't speed up.
+2. **Run with the laptop, twice.** Use `/stage?pitch&rehearse`. Practise the handovers, walking up to type, the clicker, and Irina's VideoApp sign-in with the scroll to Allow.
+3. **Dress rehearsal.** Stand where you'll stand, with someone timing and someone asking three questions from the list at the bottom.
+
 - Rehearse at **http://localhost:8790/stage?pitch&rehearse**. Its live round deals 3 other questions from the bank, different each time and never the 3 cards in `twin/me.json` (`stage.questions`), so the real round stays unrehearsed. Don't open the real live slide (`/stage?pitch` without `&rehearse`) to practise.
 - Don't run `node twin/stage.mjs example` or `checks` again before the pitch: the slides are built from the example as it is now.
 
@@ -85,6 +105,14 @@ After Allow, the clicker works again. If it doesn't, click the panel on the righ
 - Pick the theme for the projector with T (light is usually easier to read), then press Home to go back to slide 1.
 
 ## Questions afterwards
+Each person owns some topics, so answers don't overlap. Answer in one or two sentences, then stop.
+
+| who | answers questions about |
+|---|---|
+| **Alin** | attacks (fake-account farms, paid accomplices, an AI answering for someone), the twin, the network and the score |
+| **Irina** | apps and the gateway (what an app gets, privacy, how an app connects), who runs it and who pays |
+| **Raisa** | the questions and the judge (how questions are picked, what counts as a match, misremembering), the live round |
+
 Open the full deck for the details; each link below jumps to a slide. Its figures come from a simulation; say so if you show them.
 - *How do you stop fake accounts vouching for each other?* Trust only flows in from real people, and pruning removes what can't re-verify: http://localhost:8790/stage#15 (the small network), then #16 (the year) and #17 (pruning).
 - *What does an app learn about me?* Only whether you're human, and a risk level. Never who vouched or what anyone answered: /stage#18 (what apps see), #19 (VideoApp).

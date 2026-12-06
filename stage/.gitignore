@@ -1,0 +1,6 @@
+# the real people on stage and their online details: personal, never committed
+people.json
+# every live round, with the answers people typed
+runs/
+# the key in the phone links
+.phone-key

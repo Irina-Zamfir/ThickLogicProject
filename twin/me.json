@@ -1,0 +1,43 @@
+{
+  "name": "Alin",
+  "about": "Controls and systems engineer at Politehnica Bucharest. Sometimes teaches Numerical Methods, and is a good teacher; has also taught Data Structures and Algorithms, with a homework built around financial markets. Wants to become a quant researcher. Worked as a web developer in high school and has started several businesses. Likes sci-fi books, anime and chocolate. A bit lazy and a procrastinator, by their own account. Has a mustache now, used to be clean-shaven. Has a sister who is shorter.",
+  "public": [
+    "LinkedIn: controls and systems engineer, Politehnica Bucharest",
+    "University page: teaching assistant for Numerical Methods, and earlier for Data Structures and Algorithms",
+    "LinkedIn: web developer in high school; founder of several small businesses",
+    "Posts and follows about quantitative finance and financial markets",
+    "Social media: sci-fi books and anime",
+    "Recent photos with a mustache; older ones clean-shaven"
+  ],
+  "phone": [
+    "Files: Numerical Methods seminar materials; a Data Structures and Algorithms homework about financial markets",
+    "Browser: quant researcher job postings, articles on financial markets",
+    "Reading app: a backlog of sci-fi books",
+    "Streaming: an anime watchlist",
+    "Reminders: deadlines pushed back more than once",
+    "Photos: with a sister, who is shorter; old photos clean-shaven",
+    "Chats: a best friend, Lawrence, who studies at the University of Pennsylvania"
+  ],
+  "partner": {
+    "name": "Irina",
+    "relation": "coworker",
+    "memories": []
+  },
+  "stage": {
+    "questions": [
+      "Describe [NEWCOMER] at work in 3 words.",
+      "Name 3 things you two complained or gossiped about at work lately.",
+      "Name 3 things from your last meeting or shift together."
+    ]
+  },
+  "attackers": [
+    {
+      "name": "A former student",
+      "knows": [
+        "public",
+        "about"
+      ],
+      "prompt": "You took Alin's Numerical Methods seminar and follow Alin online, but you have never worked with Irina. You are now pretending to be Irina, Alin's teammate. Guess confidently from what a student would know about Alin."
+    }
+  ]
+}

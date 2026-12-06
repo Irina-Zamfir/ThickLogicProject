@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ThickLogic: the last CAPTCHA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Work+Sans:wght@400;500;700&display=swap">
+<style>
+/* Memory Pairs look (white linen, black and red stitches), sized for a projector. */
+:root{color-scheme:light;--bg:#fff;--ink:#161514;--mut:#5f5a55;--red:#c4122f;--line:#e3ded8;--panel:#faf8f5;--green:#178a3e;--amber:#b87700;
+  --human:#178a3e;--checking:#d08b00;--ai:#c4122f;--fs:clamp(16px,1.45vw,30px)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:var(--fs)/1.4 "Work Sans",system-ui,"Segoe UI",sans-serif}
+.stitch{position:fixed;top:0;left:0;width:100%;height:28px;color:var(--ink);z-index:1}
+.stitch .r{color:var(--red)}
+.scene{position:absolute;inset:28px 0 0;padding:4.5vh 6vw 7vh;display:none;flex-direction:column;gap:2.2vh}
+.scene.on{display:flex;animation:in .35s ease both}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.scene.on{animation:none}*{transition:none!important}}
+h1{font-size:clamp(34px,5vw,96px);line-height:1.04;letter-spacing:-.02em;margin:0;font-weight:700}
+h2{font-size:clamp(28px,3.3vw,64px);line-height:1.08;letter-spacing:-.015em;margin:0;font-weight:700}
+h2 em,h1 em{font-style:normal;color:var(--red)}
+h3{font-size:1em;margin:0 0 .4em}
+p{margin:0}
+.kicker{font-size:.8em;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--red)}
+.sub{color:var(--mut);font-size:1.1em;max-width:62ch}
+.center{margin:auto 0;display:flex;flex-direction:column;gap:3vh}
+.mut{color:var(--mut)}
+/* hook */
+.captcha{display:inline-flex;align-items:center;gap:.7em;border:2px solid var(--line);border-radius:10px;padding:.7em 1.2em;font-size:1.2em;background:var(--panel);position:relative;width:max-content}
+.captcha .box{width:1.3em;height:1.3em;border:2.5px solid var(--mut);border-radius:4px;background:var(--bg)}
+.captcha .strike{position:absolute;left:-4%;right:-4%;top:50%;height:6px;background:var(--red);border-radius:3px;transform:scaleX(0) rotate(-4deg);transform-origin:left;transition:transform .7s cubic-bezier(.6,0,.2,1) .9s}
+.scene.on .captcha .strike{transform:scaleX(1) rotate(-4deg)}
+/* idea */
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2vw;margin-top:1vh}
+.card{border:2px solid var(--line);border-radius:16px;padding:1.1em 1.2em;background:var(--panel);display:flex;flex-direction:column;gap:.5em}
+.card b{font-size:1.15em}
+.card.good{border-color:var(--green);background:color-mix(in srgb,var(--green) 7%,var(--bg))}
+.tag{font-style:normal;font-weight:700;font-size:.8em;padding:.15em .8em;border-radius:999px;border:2px solid currentColor;width:max-content}
+.tag.pass{color:var(--green)}.tag.fail{color:var(--red)}.tag.warn{color:var(--amber)}
+.foot{font-size:1.1em;font-weight:500;margin-top:auto}
+/* live */
+.livehead{display:flex;justify-content:space-between;align-items:flex-start;gap:2vw}
+.clock{font-size:clamp(40px,5vw,96px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+.clock.low{color:var(--red)}
+.who{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.6vw}
+.seat{border:2px solid var(--line);border-radius:16px;padding:.9em 1.1em;background:var(--panel);display:flex;flex-direction:column;gap:.35em}
+.seat b{font-size:1.15em}
+.seat.ai{border-color:color-mix(in srgb,var(--red) 45%,var(--line))}
+.state{font-weight:700}
+.state.ok{color:var(--green)}.state.wait{color:var(--mut)}.state.bad{color:var(--red)}
+.prog{height:.55em;border-radius:999px;background:var(--line);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--ink);transition:width .3s}
+.qs{display:flex;flex-direction:column;gap:1.2vh}
+.qs li{font-size:1.6em;font-weight:500;line-height:1.25}
+.hint{color:var(--mut);font-size:.9em}
+.press{font-weight:700}
+.press kbd{font:inherit;border:2px solid var(--ink);border-radius:8px;padding:0 .4em}
+.spin{display:inline-block;width:.9em;height:.9em;border:3px solid var(--line);border-top-color:var(--ink);border-radius:50%;animation:sp 0.9s linear infinite;vertical-align:-.1em;margin-right:.4em}
+@keyframes sp{to{transform:rotate(360deg)}}
+.judging{font-size:1.3em;font-weight:700}
+/* results */
+.rows{display:flex;flex-direction:column;gap:1.4vh;overflow:hidden}
+.row{border-top:2px solid var(--line);padding-top:1vh}
+.row .qt{font-weight:700;margin-bottom:.4vh}
+.rows.dense .chip{font-size:.78em}.rows.dense .qt{font-size:.92em}.rows.dense .why{font-size:.78em}.rows.dense{gap:.8vh}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.6vw}
+.col h4{margin:0 0 .3em;font-size:.75em;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.col.ai h4{color:var(--red)}
+.chips{display:flex;flex-wrap:wrap;gap:.35em}
+.chip{border:2px solid var(--line);border-radius:999px;padding:.02em .65em;background:var(--bg);font-size:.88em}
+.chip.empty{color:var(--mut);border-style:dashed}
+.chip.m-pair{border-color:var(--green);background:color-mix(in srgb,var(--green) 16%,var(--bg));font-weight:700}
+.chip.m-weak{border-color:var(--mut);border-style:dashed;background:color-mix(in srgb,var(--mut) 10%,var(--bg))}
+.chip.m-fake{border-color:var(--red);background:color-mix(in srgb,var(--red) 13%,var(--bg));font-weight:700}
+.why{display:flex;flex-wrap:wrap;gap:.3em 2vw;font-size:.85em;margin-top:.5vh}
+.why .ok{color:var(--green);font-weight:700}.why .no{color:var(--mut)}.why .bad{color:var(--red);font-weight:700}
+.verdicts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.6vw;margin-top:auto}
+.v{border:3px solid var(--line);border-radius:16px;padding:.8em 1.1em;display:flex;flex-direction:column;gap:.2em}
+.v b{font-size:1.2em}
+.v.pass{border-color:var(--green);background:color-mix(in srgb,var(--green) 8%,var(--bg))}
+.v.fail{border-color:var(--red);background:color-mix(in srgb,var(--red) 7%,var(--bg))}
+.v.mid{border-color:var(--amber);background:color-mix(in srgb,var(--amber) 8%,var(--bg))}
+.badge{align-self:flex-start;display:inline-block;margin-left:.6em;vertical-align:.1em;letter-spacing:0;text-transform:none;font-size:.75em;font-weight:700;color:var(--amber);border:2px solid currentColor;border-radius:999px;padding:.1em .8em}
+.err{color:var(--red);font-weight:700}
+/* network */
+.netwrap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:3vw;flex:1;min-height:0}
+#map{min-height:0;display:flex;align-items:center}
+#map svg{width:100%;height:100%;max-height:72vh}
+#map text{font:700 13px "Work Sans",system-ui,sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+#map .area{fill:color-mix(in srgb,var(--ink) 4%,transparent);stroke:var(--line);stroke-width:1.5}
+#map .node{transition:opacity .3s}
+#map .node .body{transition:fill .4s,stroke .4s}
+#map .node.absent{opacity:0}
+#map line.link{stroke:var(--mut);stroke-opacity:.22;transition:stroke-opacity .3s}
+#map line.link.absent{stroke-opacity:0}
+.netside{display:flex;flex-direction:column;gap:2vh;justify-content:center}
+.counts{display:flex;flex-direction:column;gap:.3em;font-size:1.15em}
+.counts b{font-variant-numeric:tabular-nums;font-size:1.3em}
+.c-h{color:var(--human)}.c-c{color:var(--checking)}.c-a{color:var(--ai)}
+.legend{display:flex;flex-wrap:wrap;gap:.4em 1.2em;font-size:.8em;color:var(--mut)}
+.legend svg{vertical-align:middle;margin-right:.3em}
+.points{margin:0;padding-left:1.1em;display:flex;flex-direction:column;gap:.8vh}
+/* sign in */
+.signin{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:3vw;flex:1;min-height:0;align-items:start}
+.site{max-height:52vh}
+.site{border:2px solid var(--ink);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.sitebar{background:var(--ink);color:var(--bg);padding:.6em 1em;font-weight:700;display:flex;justify-content:space-between}
+.sitebar span{font-weight:400;opacity:.75}
+.sitebody{padding:1.4em;display:flex;flex-direction:column;gap:1.2em;flex:1;justify-content:center;align-items:flex-start}
+.btn{font:inherit;font-weight:700;border-radius:999px;border:2.5px solid var(--ink);background:var(--ink);color:var(--bg);padding:.55em 1.3em;cursor:pointer}
+.btn.alt{background:transparent;color:var(--ink)}
+.consent{border:2px solid var(--line);border-radius:14px;padding:1em 1.2em;background:var(--panel);display:flex;flex-direction:column;gap:.7em;width:100%}
+pre.json{margin:0;font:clamp(12px,.95vw,19px)/1.4 ui-monospace,Consolas,monospace;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:.7em 1em;white-space:pre-wrap}
+.receives{display:flex;flex-direction:column;gap:1.6vh}
+.pair2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.2vw}
+.never{font-size:.9em}
+.never{margin:0;color:var(--mut)}
+/* chrome */
+.dots{position:fixed;right:2vw;bottom:2vh;display:flex;gap:8px;z-index:2}
+.dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--ink)}
+.keys{position:fixed;left:2vw;bottom:2vh;font-size:12px;color:var(--mut);opacity:.6;z-index:2}
+#toast{position:fixed;left:50%;bottom:5vh;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:.5em 1.1em;border-radius:999px;font-size:.8em;z-index:5;display:none;max-width:80vw}
+#setup{position:fixed;inset:0;background:color-mix(in srgb,var(--ink) 45%,transparent);z-index:4;display:flex;align-items:center;justify-content:center}
+#setup[hidden]{display:none}
+#setup .box{background:var(--bg);border-radius:18px;padding:24px 28px;max-width:min(980px,94vw);max-height:90vh;overflow:auto;font-size:15px;line-height:1.5;display:flex;flex-direction:column;gap:14px}
+#setup h2{font-size:24px}
+#setup code{font:13px ui-monospace,Consolas,monospace;word-break:break-all}
+#setup .row2{display:flex;flex-wrap:wrap;gap:8px}
+#setup button{font:inherit;font-weight:700;border-radius:999px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);padding:6px 14px;cursor:pointer}
+#setup button.alt{background:transparent;color:var(--ink)}
+#setup table{border-collapse:collapse;width:100%}
+#setup td{border-top:1px solid var(--line);padding:4px 6px;vertical-align:top}
+.warn{color:var(--red);font-weight:700}
+</style>
+</head>
+<body>
+<svg class="stitch" aria-hidden="true" preserveAspectRatio="none">
+  <defs>
+    <pattern id="xs" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M2 2l4 4M6 2l-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></pattern>
+    <pattern id="motif" width="64" height="28" patternUnits="userSpaceOnUse">
+      <g fill="url(#xs)"><rect x="0" y="0" width="64" height="4"/><rect x="0" y="24" width="64" height="4"/></g>
+      <g class="r" fill="url(#xs)"><path d="M32 6l8 8-8 8-8-8z"/><rect x="8" y="11" width="8" height="6"/><rect x="48" y="11" width="8" height="6"/></g>
+    </pattern>
+  </defs>
+  <rect width="100%" height="28" fill="url(#motif)"/>
+</svg>
+
+<section class="scene" data-scene="hook" aria-label="Hook">
+  <div class="center">
+    <p class="kicker">Quick question</p>
+    <h1>What did your grandmother always cook?</h1>
+    <div class="captcha" aria-label="An I'm not a robot checkbox, crossed out"><span class="box"></span>I'm not a robot<span class="strike"></span></div>
+    <p class="sub">In 50 years, AI passes this, and every other test on a screen. So how will a website know you're a person?</p>
+  </div>
+</section>
+
+<section class="scene" data-scene="idea" aria-label="The idea">
+  <p class="kicker">What makes us human</p>
+  <h2>Not what we know. <em>That other people remember us.</em></h2>
+  <p class="sub">Two people answer the same questions, apart, on a timer. An AI compares the answers by meaning.</p>
+  <div class="three">
+    <div class="card"><b>No overlap</b><span class="mut">No shared life.</span><i class="tag fail">fails</i></div>
+    <div class="card good"><b>Same memory, different words</b><span class="mut">"plum dumplings" · "the burnt ones every August"</span><i class="tag pass">passes</i></div>
+    <div class="card"><b>Identical answers</b><span class="mut">Too perfect: coordinated, or one AI.</span><i class="tag warn">flagged</i></div>
+  </div>
+  <p class="foot">Anything an AI could guess on its own counts for little.</p>
+</section>
+
+<section class="scene" data-scene="live" aria-label="Live check"><div id="live" style="display:contents"></div></section>
+
+<section class="scene" data-scene="network" aria-label="The network">
+  <p class="kicker">It stays human</p>
+  <h2>Fakes link to each other, <em>not to real people.</em></h2>
+  <div class="netwrap">
+    <div id="map" role="img" aria-label="A simulated network over one year"></div>
+    <div class="netside">
+      <div class="counts" id="counts"></div>
+      <ul class="points">
+        <li>Trust flows from people verified in person. It can't flow into a cluster that only links to itself.</li>
+        <li>Flagged people re-verify with someone who knows them. Nobody is deleted automatically.</li>
+        <li>Whoever vouched in the fakes takes the blame.</li>
+      </ul>
+      <div class="legend" id="legend"></div>
+      <p class="hint" id="nethint">A simulated year: people join over time, and checks happen at random times. The red dots among real people: an AI answering for a real person, and someone sabotaging checks on purpose.</p>
+    </div>
+  </div>
+</section>
+
+<section class="scene" data-scene="twin" aria-label="The twin"><div id="twin" style="display:contents"></div></section>
+
+<section class="scene" data-scene="signin" aria-label="Sign in as human"><div id="signin" style="display:contents"></div></section>
+
+<section class="scene" data-scene="close" aria-label="Close">
+  <div class="center">
+    <p class="sub">Remember your grandmother's dish? No AI can guess it. Someone who loves you can.</p>
+    <h1>In 50 years you won't prove you're human with a password or your face.<br><em>You'll prove it by having people who remember you.</em></h1>
+    <p class="kicker">ThickLogic · HACKITALL 2026</p>
+  </div>
+</section>
+
+<nav class="dots" id="dots" aria-hidden="true"></nav>
+<p class="keys">→ next · ← back · F full screen · S setup</p>
+<div id="toast" role="status"></div>
+
+<aside id="setup" hidden aria-label="Setup">
+  <div class="box" id="setupBox"></div>
+</aside>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const SCENES = [...document.querySelectorAll(".scene")].map((s) => s.dataset.scene);
+let scene = 0, state = null, receivedAt = 0, signStep = 0;
+
+// ---- server ----
+function connect() {
+  const es = new EventSource("/api/events?role=presenter");
+  es.onmessage = (e) => { state = JSON.parse(e.data); receivedAt = Date.now(); renderAll(); };
+  es.onerror = () => toast("Lost the demo server: is node stage/server.mjs still running?");
+}
+async function api(act) {
+  try {
+    const res = await fetch(`/api/round/${act}`, { method: "POST" });
+    if (!res.ok) toast((await res.json().catch(() => ({}))).error || `HTTP ${res.status}`);
+  } catch (e) { toast(e.message); }
+}
+let toastTimer;
+function toast(text) { const t = $("toast"); t.textContent = text; t.style.display = "block"; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.style.display = "none"), 3500); }
+
+// ---- scenes ----
+function go(i, { auto = true } = {}) {
+  const to = Math.max(0, Math.min(SCENES.length - 1, i)), from = scene, forward = auto && to > from;
+  scene = to;
+  document.querySelectorAll(".scene").forEach((s, k) => s.classList.toggle("on", k === scene));
+  $("dots").innerHTML = SCENES.map((_, k) => `<i class="${k === scene ? "on" : ""}"></i>`).join("");
+  const name = SCENES[scene];
+  // coming forward into the live check: a fresh round (a finished one is saved, and R brings it back)
+  if (name === "live" && forward && state && ["setup", "done", "error"].includes(state.phase)) api("new");
+  if (name === "signin" && forward) signStep = 0;
+  if (name === "network") playNetwork();
+  history.replaceState(null, "", `#${scene + 1}${name === "signin" && signStep ? `.${signStep}` : ""}`);
+  renderAll();
+}
+function next() {
+  const name = SCENES[scene];
+  if (name === "live" && state) {
+    if (state.phase === "setup") return api("new");
+    if (state.phase === "ready") return api("start");
+    if (state.phase === "answering") return toast("Waiting for both phones. E ends the round now.");
+    if (state.phase === "judging") return toast("The judge is deciding…");
+    if (state.phase === "error") return toast("E tries the judging again. R shows the last recorded round.");
+  }
+  if (name === "signin" && signStep < 3) { signStep++; return renderSignin(); }
+  go(scene + 1);
+}
+function prev() {
+  if (SCENES[scene] === "signin" && signStep > 0) { signStep--; return renderSignin(); }
+  go(scene - 1);
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  const k = e.key;
+  if (k === "Escape") { $("setup").hidden = true; return; }
+  if (["ArrowRight", "PageDown", " ", "Enter"].includes(k)) { e.preventDefault(); next(); }
+  else if (["ArrowLeft", "PageUp", "Backspace"].includes(k)) { e.preventDefault(); prev(); }
+  else if (k === "f" || k === "F") { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); }
+  else if (k === "s" || k === "S") { $("setup").hidden = !$("setup").hidden; renderSetup(); }
+  else if (k === "n" || k === "N") api("new");
+  else if (k === "e" || k === "E") api("finish");
+  else if (k === "r" || k === "R") api("replay");
+  else if (k === "p" || k === "P") playNetwork();
+  else if (/^[1-9]$/.test(k) && Number(k) <= SCENES.length) go(Number(k) - 1);
+});
+
+function renderAll() {
+  if (!state) return;
+  renderLive(); renderTwin(); renderSignin();
+  if (!$("setup").hidden) renderSetup();
+}
+
+// ---- live check ----
+const relWord = (r) => String(r ?? "").replace("_", " ");
+const plural = (r) => { const w = relWord(r); return w.endsWith("s") ? w : `${w}s`; };
+function remaining() { return state?.remainingMs == null ? null : Math.max(0, state.remainingMs - (Date.now() - receivedAt)); }
+setInterval(() => {
+  const c = $("clock"); if (!c) return;
+  const ms = remaining();
+  c.textContent = ms == null ? "" : `${Math.ceil(ms / 1000)}s`;
+  c.classList.toggle("low", ms != null && ms < 10_000);
+}, 200);
+
+function seatBox(name, line, cls, extra = "") { return `<div class="seat ${cls}"><b>${esc(name)}</b>${line}${extra}</div>`; }
+
+function renderLive() {
+  const s = state, c = s.cast, el = $("live");
+  const rec = s.phase === "done" && s.recorded ? ` <span class="badge">Recorded round · ${esc(new Date(s.recorded).toLocaleString())}</span>` : "";
+  const head = `<div class="livehead"><div><p class="kicker">Live check · ${esc(plural(c.relation))}${rec}</p>
+    <h2>${esc(c.a)} and ${esc(c.b)} answer apart, <em>on their own phones.</em></h2></div><div class="clock" id="clock"></div></div>`;
+  if (s.phase === "done" && s.result) { el.innerHTML = head + results(s.result, s.recorded); return; }
+  const n = s.questions?.length ?? c.questions;
+  const sent = (seat) => s.submitted?.[seat];
+  const phone = (seat, name) => {
+    let line;
+    if (s.phase === "answering" || s.phase === "judging") line = sent(seat) ? `<span class="state ok">Sent</span>` : `<span class="state wait">Typing…</span>`;
+    else line = s.phones?.[seat] ? `<span class="state ok">Phone ready</span>` : `<span class="state bad">Phone not connected</span>`;
+    return seatBox(name, line, "", s.phase === "answering" ? `<div class="prog"><i style="width:${s.progress.of ? Math.round((s.progress[seat] / s.progress.of) * 100) : 0}%"></i></div>` : "");
+  };
+  const aiLine = s.phase === "answering" || s.phase === "judging"
+    ? (s.ai?.ready ? `<span class="state ok">Answered</span>` : s.ai?.errors?.length ? `<span class="state bad">Failed: ${esc(s.ai.errors[0]).slice(0, 120)}</span>` : `<span class="state wait"><span class="spin"></span>Answering from ${esc(c.b)}'s online life…</span>`)
+    : `<span class="mut">Has ${c.onlineB} details of ${esc(c.b)}'s online life. Has never met ${esc(c.a)}.</span>`;
+  const who = `<div class="who">${phone("a", c.a)}${phone("b", c.b)}${seatBox(`AI posing as ${c.b}`, aiLine, "ai")}</div>`;
+  let body = "";
+  if (s.phase === "setup") body = `<p class="press">Press <kbd>→</kbd> to pick the questions.</p>`;
+  else if (s.phase === "ready") body = `<p class="sub">${n} questions, picked at random from the question bank. ${s.seconds} seconds.</p><p class="press">Press <kbd>→</kbd> to start.</p>`;
+  else if (s.phase === "answering") body = `<ol class="qs">${s.questions.map((q) => `<li>${esc(q.text)}</li>`).join("")}</ol>`;
+  else if (s.phase === "judging") body = `<ol class="qs">${s.questions.map((q) => `<li>${esc(q.text)}</li>`).join("")}</ol><p class="judging"><span class="spin"></span>The judge compares the answers by meaning…</p>`;
+  else if (s.phase === "error") body = `<p class="err">${esc(s.error)}</p><p class="hint">E: try the judging again · R: show the last recorded round</p>`;
+  el.innerHTML = head + who + body;
+}
+
+// answers in a column, with the matched ones marked
+function chips(list, marks) {
+  return `<div class="chips">${list.map((x) => (x ? `<span class="chip ${marks.get(x) ?? ""}">${esc(x)}</span>` : `<span class="chip empty">—</span>`)).join("")}</div>`;
+}
+const q2 = (x) => `“${esc(x)}”`;
+
+function pairWhy(r, A, B) {
+  const p = r.pair;
+  if (r.identical) return `<span class="bad">${esc(A)} and ${esc(B)}: identical answers, too perfect</span>`;
+  if (p.counts) return `<span class="ok">✓ ${esc(A)} ${q2(p.pair[0])} · ${esc(B)} ${q2(p.pair[1])}: a memory only they share</span>`;
+  if (p.predicted) return `<span class="no">${esc(A)} and ${esc(B)} matched ${q2(p.pair[1])}, but it's findable online: counts for nothing</span>`;
+  if (p.kind === "generic") return `<span class="no">${esc(A)} and ${esc(B)} matched ${q2(p.pair[1])}, something anyone could guess: counts for little</span>`;
+  return `<span class="no">${esc(A)} and ${esc(B)}: no match on this one</span>`;
+}
+function fakeWhy(r, A, B) {
+  const f = r.fake;
+  if (f.counts) return `<span class="bad">The AI matched ${esc(A)} on ${q2(f.pair[1])}</span>`;
+  if (f.predicted) return `<span class="no">The AI matched ${q2(f.pair[1])}, straight from ${esc(B)}'s online life: counts for nothing</span>`;
+  if (f.kind === "generic") return `<span class="no">The AI only matched ${q2(f.pair[1])}, something anyone could guess</span>`;
+  return `<span class="no">The AI didn't match ${esc(A)}</span>`;
+}
+
+function verdictText(res) {
+  const { a: A, b: B } = res.names, n = res.questions, p = res.pair, im = res.impostor;
+  const pair = {
+    passes: ["pass", `Pass: ${p.count} of ${n} questions matched on a memory only they share.`],
+    "not enough": ["mid", `${p.count} of ${n} matched: not enough for one check. People misremember, so trust builds over many checks.`],
+    fails: ["mid", `No shared memory found this time. One check never decides: they'd try again with new questions.`],
+    suspicious: ["fail", `Too perfect: identical answers look coordinated.`],
+  }[p.verdict];
+  const imp = {
+    "called AI": ["fail", `Called AI: its answers are what ${B}'s twin predicted from ${B}'s online life.`],
+    fails: ["fail", `Fails: it knows ${B}'s online life, not the friendship.`],
+    "not enough": ["mid", `${im.count} of ${n} matched: not enough to pass.`],
+    passes: ["mid", `It passed this one check. The twin and the network keep checking.`],
+  }[im.overall];
+  return { pair, imp };
+}
+
+function results(res, recorded) {
+  const { a: A, b: B } = res.names;
+  const rows = res.rows.map((r) => {
+    const mA = new Map(), mB = new Map(), mI = new Map();
+    if (r.pair.pair) { const cls = r.pair.counts ? "m-pair" : "m-weak"; mA.set(r.pair.pair[0], cls); mB.set(r.pair.pair[1], cls); }
+    if (r.fake.pair) mI.set(r.fake.pair[1], r.fake.counts ? "m-fake" : "m-weak");
+    return `<div class="row"><p class="qt">${esc(r.question)}</p>
+      <div class="cols"><div class="col"><h4>${esc(A)}</h4>${chips(r.a, mA)}</div><div class="col"><h4>${esc(B)}</h4>${chips(r.b, mB)}</div><div class="col ai"><h4>AI posing as ${esc(B)}</h4>${chips(r.impostor, mI)}</div></div>
+      <div class="why">${pairWhy(r, A, B)}${fakeWhy(r, A, B)}</div></div>`;
+  }).join("");
+  const v = verdictText(res);
+  return `<div class="rows${res.rows.length > 2 ? " dense" : ""}">${rows}</div><div class="verdicts"><div class="v ${v.pair[0]}"><b>${esc(A)} and ${esc(B)}</b><span>${esc(v.pair[1])}</span></div><div class="v ${v.imp[0]}"><b>AI posing as ${esc(B)}</b><span>${esc(v.imp[1])}</span></div></div>`;
+}
+
+// ---- the twin ----
+function renderTwin() {
+  const s = state, res = s.result, el = $("twin");
+  const B = res?.names.b ?? s.cast.b;
+  const badge = s.recorded ? ` <span class="badge">Recorded round · ${esc(new Date(s.recorded).toLocaleString())}</span>` : "";
+  const head = `<p class="kicker">The twin${badge}</p><h2>A match only counts if <em>the twin didn't see it coming.</em></h2>
+    <p class="sub">${esc(B)}'s twin lives on ${esc(B)}'s phone. It saw only the online life the impostor had, and guessed first.</p>`;
+  if (!res) { el.innerHTML = head + `<p class="hint">Run the live check first (or press R for the last recorded round).</p>`; return; }
+  const rows = res.rows.map((r) => {
+    const mB = new Map(), mT = new Map(), mI = new Map();
+    if (r.twinOnB.pair) { mB.set(r.twinOnB.pair[0], "m-weak"); mT.set(r.twinOnB.pair[1], "m-weak"); }
+    if (r.twinOnImpostor.pair) { mI.set(r.twinOnImpostor.pair[0], "m-fake"); if (!mT.has(r.twinOnImpostor.pair[1])) mT.set(r.twinOnImpostor.pair[1], "m-fake"); }
+    const whyB = r.twinOnB.pair ? `<span class="no">${esc(B)}: the twin predicted ${q2(r.twinOnB.pair[0])}, so that part is findable online</span>` : `<span class="ok">✓ ${esc(B)}: the twin didn't see these answers coming</span>`;
+    const whyI = r.twinOnImpostor.pair ? `<span class="bad">The AI: its ${q2(r.twinOnImpostor.pair[0])} is what the twin predicted, straight from ${esc(B)}'s online life</span>` : `<span class="no">The AI: the twin didn't predict it</span>`;
+    return `<div class="row"><p class="qt">${esc(r.question)}</p>
+      <div class="cols"><div class="col"><h4>${esc(B)}</h4>${chips(r.b, mB)}</div><div class="col"><h4>${esc(B)}'s twin guessed</h4>${chips(r.twin, mT)}</div><div class="col ai"><h4>AI posing as ${esc(B)}</h4>${chips(r.impostor, mI)}</div></div>
+      <div class="why">${whyB}${whyI}</div></div>`;
+  }).join("");
+  const n = res.questions, im = res.impostor;
+  const sum = `<div class="verdicts"><div class="v ${res.pair.twinHits < res.need ? "pass" : "mid"}"><b>${esc(B)}</b><span>The twin saw ${res.pair.twinHits} of ${n} of these answers coming. What ${esc(B)} shares with ${esc(res.names.a)} isn't online.</span></div>
+    <div class="v ${im.flagged ? "fail" : "mid"}"><b>AI posing as ${esc(B)}</b><span>The twin saw ${im.twinHits} of ${n} of its answers coming${im.flagged ? ": answers that predictable are what an AI sounds like." : "."}</span></div></div>`;
+  el.innerHTML = head + `<div class="rows dense">${rows}</div>` + sum;
+}
+
+// ---- sign in as human ----
+const pairwise = { a: crypto.getRandomValues(new Uint8Array(6)), b: crypto.getRandomValues(new Uint8Array(6)) };
+const hex = (u) => [...u].map((x) => x.toString(16).padStart(2, "0")).join("");
+function verdictFor(passed, id) {
+  return JSON.stringify({ sub: hex(id), human: passed, status: passed ? "member" : "pending", risk_band: passed ? "low" : "high" }, null, 2);
+}
+function renderSignin() {
+  const s = state; if (!s) return;
+  const res = s.result, B = res?.names.b ?? s.cast.b;
+  const site = [
+    `<p class="sub">To post or upload, this site wants to know you're a person. No puzzle.</p><button class="btn" data-step="1">Sign in as human</button>`,
+    `<div class="consent"><b>VideoApp wants to know:</b><span>that you're human, and your risk level</span><span class="mut">It won't see your name, your friends or your answers.</span><div style="display:flex;gap:.6em"><button class="btn" data-step="2">Allow</button><button class="btn alt">Deny</button></div></div>`,
+  ];
+  const step = Math.min(signStep, 3);
+  const left = step <= 1 ? site[step] : `<p><b>Signed in.</b> <span class="mut">The site decides what each risk band may do: low uploads, high only watches.</span></p>`;
+  const passedB = res ? res.pair.verdict === "passes" : null, passedI = res ? ["passes"].includes(res.impostor.overall) : null;
+  const card = (title, body) => `<div><p class="mut" style="margin-bottom:.3em">${title}</p><pre class="json">${esc(body)}</pre></div>`;
+  let right = `<h3>What the site receives</h3><p class="mut">Only a verdict, fresh each time it asks.</p>`;
+  if (step >= 2) right = res ? `<h3>What the site receives</h3><div class="pair2">${card(esc(B), verdictFor(passedB, pairwise.b))}${step >= 3 ? card(`AI posing as ${esc(B)}`, verdictFor(passedI, pairwise.a)) : ""}</div>` : `<p class="hint">Run the live check first (or press R).</p>`;
+  const never = `<div><h3>What it never sees</h3><p class="never">Your name (unless you allow it), who vouched for you, your answers, your place in the network. Each site gets a different ID for you, so sites can't compare notes.</p></div>`;
+  const real = s.cast.videoAppUrl ? `<p class="hint">The real gateway: <a href="${esc(s.cast.videoAppUrl)}" target="_blank" rel="noopener">${esc(s.cast.videoAppUrl)}</a></p>` : "";
+  $("signin").innerHTML = `<p class="kicker">The last CAPTCHA</p><h2>One button: <em>Sign in as human.</em></h2>
+    <div class="signin"><div class="site"><div class="sitebar">VideoApp <span>for humans only</span></div><div class="sitebody">${left}</div></div>
+    <div class="receives">${right}${step >= 2 ? never : ""}${real}</div></div>
+    <p class="foot">Public infrastructure, like a passport with no name on it: free for everyone, run by an independent public body.</p>`;
+  $("signin").querySelectorAll("[data-step]").forEach((b) => b.addEventListener("click", () => { signStep = Number(b.dataset.step); renderSignin(); }));
+}
+
+// ---- setup (S) ----
+function renderSetup() {
+  const s = state; if (!s) return;
+  const c = s.cast;
+  const cfg = Object.entries(s.config ?? {}).map(([role, r]) => `<tr><td>${esc(role)}</td><td>${esc(r.provider)} ${esc(r.model ?? "")}</td><td class="${r.problem ? "warn" : ""}">${esc(r.problem ?? (r.provider === "mock" ? "mock: no AI, only for testing" : "ok"))}</td></tr>`).join("");
+  const links = (s.links ?? []).map((l) => `<tr><td>${esc(l.ip)}</td><td>${esc(c.a)}: <code>${esc(l.a)}</code><br>${esc(c.b)}: <code>${esc(l.b)}</code></td></tr>`).join("") || `<tr><td colspan="2">No network address (HOST=127.0.0.1). Use the laptop links below.</td></tr>`;
+  const qs = s.questions ? `<ol>${s.questions.map((q) => `<li>${esc(q.text)} <span class="mut">(${esc(q.level)})</span></li>`).join("")}</ol>` : `<p class="mut">No round yet.</p>`;
+  $("setupBox").innerHTML = `<h2>Setup</h2>
+    ${c.example ? `<p class="warn">Using stage/people.example.json (made-up people). Copy it to stage/people.json and fill in your own.</p>` : ""}
+    ${c.error ? `<p class="warn">${esc(c.error)}</p>` : ""}
+    <p><b>${esc(c.a)}</b> and <b>${esc(c.b)}</b> (${esc(relWord(c.relation))}), ${c.questions} questions, ${s.seconds}s. The AI posing as ${esc(c.b)} has ${c.onlineB} details of ${esc(c.b)}'s online life.</p>
+    <div><b>Phones</b> (${s.phones?.a ? "✓" : "✗"} ${esc(c.a)}, ${s.phones?.b ? "✓" : "✗"} ${esc(c.b)}): same Wi-Fi or a phone hotspot<table>${links}</table>
+    <p class="hint">On this laptop, for a rehearsal: <a href="${esc(s.localLinks?.a)}" target="_blank">${esc(c.a)}'s phone</a> · <a href="${esc(s.localLinks?.b)}" target="_blank">${esc(c.b)}'s phone</a></p></div>
+    <div><b>AI</b> (twin/.env)<table>${cfg}</table></div>
+    <div><b>Round</b>: ${esc(s.phase)}${s.recorded ? " (recorded)" : ""}${qs}</div>
+    <div class="row2"><button data-act="new">New questions (N)</button><button data-act="start" class="alt">Start</button><button data-act="finish" class="alt">End now / retry judging (E)</button><button data-act="replay" class="alt">Last recorded round (R)</button><button data-act="reset" class="alt">Clear</button></div>
+    <p class="hint">Keys: → / ← (or a clicker) · 1–7 jump to a scene · P replay the network · F full screen · Esc close this</p>`;
+  $("setupBox").querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", () => api(b.dataset.act)));
+}
+
+// ---- the network: the twin's simulated world, a year in a few seconds ----
+let net = null, netTimer = null, netError = null;
+const W = 760, H = 600;
+const FILL = { independent: "var(--human)", proven: "var(--human)", checking: "var(--checking)", ai: "var(--ai)", absent: "var(--bg)" };
+async function setupNetwork() {
+  if (net || netError) return;
+  try {
+    const [{ buildWorld }, { simulate }] = await Promise.all([import("/core/world.mjs"), import("/core/sim.mjs")]);
+    const world = buildWorld({ seed: 1 });
+    net = { world, run: simulate(world, {}), pos: layout(world) };
+    buildMap();
+  } catch (e) {
+    netError = e.message;
+    $("map").innerHTML = `<p class="err">The network simulation didn't load: ${esc(netError)}</p>`;
+  }
+}
+function layout(world) {
+  const groups = [...new Set(world.people.map((p) => p.group))], towns = groups.filter((g) => g.startsWith("town"));
+  const centre = {}, cols = Math.max(1, Math.ceil(towns.length / 2));
+  towns.forEach((g, i) => { centre[g] = [cols === 1 ? 230 : 120 + (i % cols) * (225 / (cols - 1)), i < cols ? 150 : 445]; });
+  centre.hamlet = [650, 135]; centre.farm = [645, 445];
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const pos = new Map(world.people.map((p) => [p.id, { x: centre[p.group][0] + (rnd() - 0.5) * 60, y: centre[p.group][1] + (rnd() - 0.5) * 60 }]));
+  const ids = world.people.map((p) => p.id);
+  for (let it = 0; it < 220; it++) {
+    const f = new Map(ids.map((id) => [id, { x: 0, y: 0 }]));
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+      const a = pos.get(ids[i]), b = pos.get(ids[j]); const dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy + 0.01;
+      if (d2 > 9000) continue;
+      const k = 260 / d2; f.get(ids[i]).x += dx * k; f.get(ids[i]).y += dy * k; f.get(ids[j]).x -= dx * k; f.get(ids[j]).y -= dy * k;
+    }
+    for (const [key] of world.linkType) {
+      const [u, v] = key.split("|"), a = pos.get(u), b = pos.get(v);
+      const s = world.byId.get(u).group === world.byId.get(v).group ? 0.02 : 0.002, dx = b.x - a.x, dy = b.y - a.y;
+      f.get(u).x += dx * s; f.get(u).y += dy * s; f.get(v).x -= dx * s; f.get(v).y -= dy * s;
+    }
+    for (const p of world.people) {
+      const c = centre[p.group], q = pos.get(p.id), fp = f.get(p.id);
+      fp.x += (c[0] - q.x) * 0.06; fp.y += (c[1] - q.y) * 0.06;
+      q.x = Math.min(W - 14, Math.max(14, q.x + Math.max(-6, Math.min(6, fp.x))));
+      q.y = Math.min(H - 14, Math.max(14, q.y + Math.max(-6, Math.min(6, fp.y))));
+    }
+  }
+  return pos;
+}
+function groupName(g) { return g.startsWith("town") ? "Real people" : g === "hamlet" ? "Remote village · one link out" : "AI farm"; }
+function buildMap() {
+  const { world, pos } = net;
+  const groups = [...new Set(world.people.map((p) => p.group))];
+  const areas = groups.map((g) => {
+    const pts = world.people.filter((p) => p.group === g).map((p) => pos.get(p.id));
+    const cx = pts.reduce((s, q) => s + q.x, 0) / pts.length, cy = pts.reduce((s, q) => s + q.y, 0) / pts.length;
+    const d = pts.map((q) => Math.hypot(q.x - cx, q.y - cy)).sort((a, b) => a - b);
+    const r = d[Math.floor(d.length * 0.9)] + 18;
+    return `<circle class="area" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}"/><text x="${cx.toFixed(1)}" y="${Math.max(16, cy - r + 18).toFixed(1)}" text-anchor="middle">${groupName(g)}</text>`;
+  }).join("");
+  const links = [...world.linkType.keys()].map((key) => {
+    const [u, v] = key.split("|"), a = pos.get(u), b = pos.get(v);
+    return `<line class="link absent" data-u="${u}" data-v="${v}" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"/>`;
+  }).join("");
+  const nodes = world.people.map((p) => {
+    const q = pos.get(p.id), x = +q.x.toFixed(1), y = +q.y.toFixed(1), r = p.root ? 8 : 6;
+    const body = p.kind === "bot" ? `<rect class="body" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" rx="2" stroke-width="1.8"/>` : `<circle class="body" cx="${x}" cy="${y}" r="${r}" stroke-width="${p.root ? 2.6 : 1.8}"/>`;
+    return `<g class="node absent" data-id="${p.id}">${body}</g>`;
+  }).join("");
+  $("map").innerHTML = `<svg viewBox="-40 -20 ${W + 70} ${H + 40}" aria-hidden="true">${areas}<g>${links}</g><g>${nodes}</g></svg>`;
+  const dot = (fill, square = false) => `<svg width="16" height="16" aria-hidden="true">${square ? `<rect x="2" y="2" width="12" height="12" rx="2" fill="${fill}"/>` : `<circle cx="8" cy="8" r="6" fill="${fill}"/>`}</svg>`;
+  $("legend").innerHTML = `<span>${dot("var(--human)")}Human</span><span>${dot("var(--checking)")}Checking</span><span>${dot("var(--ai)")}Called AI</span><span>${dot("var(--mut)", true)}AI account</span><span><svg width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="var(--human)" stroke="var(--ink)" stroke-width="2.4"/></svg>Verified in person</span>`;
+}
+function drawWeek(week) {
+  const { world, run } = net, snap = run.timeline[Math.min(week, run.timeline.length - 1)];
+  const n = { human: 0, checking: 0, ai: 0 };
+  for (const g of $("map").querySelectorAll(".node")) {
+    const id = g.dataset.id, st = snap.status[id], p = world.byId.get(id);
+    g.classList.toggle("absent", st === "absent");
+    const body = g.querySelector(".body");
+    body.setAttribute("fill", FILL[st]);
+    body.setAttribute("stroke", p.root && st !== "absent" ? "var(--ink)" : FILL[st]);
+    if (st === "independent" || st === "proven") n.human++; else if (st in n) n[st]++;
+  }
+  for (const l of $("map").querySelectorAll("line.link")) l.classList.toggle("absent", snap.status[l.dataset.u] === "absent" || snap.status[l.dataset.v] === "absent");
+  $("counts").innerHTML = `<span class="mut">Week <b>${week}</b> of ${run.params.rounds}</span><span class="c-h"><b>${n.human}</b> human</span><span class="c-c"><b>${n.checking}</b> checking</span><span class="c-a"><b>${n.ai}</b> called AI</span>`;
+}
+async function playNetwork() {
+  await setupNetwork();
+  if (!net) return;
+  clearInterval(netTimer);
+  let week = 0; drawWeek(0);
+  netTimer = setInterval(() => { week++; drawWeek(week); if (week >= net.run.params.rounds) clearInterval(netTimer); }, 150);
+}
+
+connect();
+// #4 opens scene 4 (a reload keeps the scene); #6.3 is the sign-in scene at step 3
+function fromHash() { const [sc, st] = location.hash.slice(1).split(".").map(Number); signStep = Math.min(3, st || 0); go((sc || 1) - 1, { auto: false }); }
+addEventListener("hashchange", fromHash);
+fromHash();
+setTimeout(setupNetwork, 300); // the simulation takes a moment: do it before anyone gets to that scene
+</script>
+</body>
+</html>

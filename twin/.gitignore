@@ -1,6 +1,7 @@
 .env
 runs/
-# your own profile for "You vs AI": personal, never committed
+# your own profile for "You vs AI": personal. Alin's is committed on purpose (the stage's live round uses it);
+# once tracked, this rule no longer applies to it
 me.json
 # a recorded stage round holds real people's answers: never committed (the example is)
 stage-data/round.json

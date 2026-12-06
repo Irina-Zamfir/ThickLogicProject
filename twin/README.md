@@ -213,7 +213,7 @@ node twin/duel.mjs models    # the models your provider offers
 ```
 The page has the same thing, under **You vs AI**, with a form for your profile.
 
-Your profile is `twin/me.json`. To start it, copy `twin/me.example.json` (a made-up person) or fill in the form. It is git-ignored, and it is sent only to the AI provider set in `twin/.env`. Rounds are saved in `twin/runs/`. The form doesn't show the stage's live cards (`stage.questions`), and saving it keeps them.
+Your profile is `twin/me.json`. To start it, copy `twin/me.example.json` (a made-up person) or fill in the form. It is git-ignored, except that Alin's is committed for the stage's live round, so a save from the form changes that file. It is sent only to the AI provider set in `twin/.env`. Rounds are saved in `twin/runs/`. The form doesn't show the stage's live cards (`stage.questions`), and saving it keeps them.
 
 Things to keep in mind:
 - The players are simulations of people. A model playing someone who has memories is not proof of what real people remember.

@@ -1,0 +1,23 @@
+{
+  "_help": "Copy to stage/people.json (git-ignored) and fill in. a and b are the two people on stage; b is the one the AI pretends to be. 'online' is only what anyone could find about b online: public profiles, posts, tagged photos, the team page. The AI impostor and b's twin both get exactly this list. relation is one of the question bank's relations (friend, coworker, sibling, ...). questions: 1 to 5. seconds: time for all questions together.",
+  "relation": "friend",
+  "questions": 2,
+  "seconds": 60,
+  "videoAppUrl": "http://localhost:3000/demo/videoapp",
+  "a": { "name": "Ana" },
+  "b": {
+    "name": "Mara",
+    "online": [
+      "Studies computer science at the Politehnica University of Bucharest",
+      "Tagged with Ana on the HACKITALL 2026 team page",
+      "Posts photos from Vama Veche every summer",
+      "Follows three specialty coffee shops in Bucharest",
+      "Shared a playlist of Romanian indie bands",
+      "Has a public Instagram account for a cat named Pixel",
+      "Volunteers at a dog shelter on weekends",
+      "Posted about learning to make sarmale at Easter",
+      "Checks in at a climbing gym twice a week",
+      "Liked several posts about the Untold festival in Cluj"
+    ]
+  }
+}
